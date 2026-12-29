@@ -151,12 +151,20 @@ class Picker:
         try:
             self.game = inspect_game(path) if path else None
         except Notice as exc:
-            if self.game:
-                self.review("未更换作品。" + str(exc))
-                self.back.focus_set()
-                return
             note = str(exc)
+            if self.game:
+                try:
+                    self.game.verify()
+                except InvalidGame as previous:
+                    self.game = None
+                    note = "上次选择已失效。" + str(previous)
+                except Notice as previous:
+                    note = "未更换作品。上次选择暂时无法核对。" + str(previous)
+                else:
+                    note = "未更换作品。" + note
         self.review(note)
+        if self.game and note:
+            self.back.focus_set()
 
     def review(self, note=""):
         self.session.close()
@@ -208,6 +216,9 @@ class Picker:
             self.game.verify()
         except InvalidGame as exc:
             self.select(None, str(exc))
+            return
+        except Notice as exc:
+            self.review(str(exc))
             return
         self.reset("02  核对信号", self.review)
         current = self.generation

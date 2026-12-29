@@ -358,6 +358,57 @@ for (const html of games) {
 """
         subprocess.run(["node", "-e", script], input=json.dumps(data).encode(), timeout=15, check=True)
 
+    def test_cli_diagnostics_hide_paths_and_ids_and_keep_game_errors(self):
+        from io import StringIO
+        import play_live
+
+        args = ["play_live.py", "private-file.html", "--source-id", "private-id", "--channel", "CH1"]
+        for error, hint in (
+            (FileNotFoundError(2, "private-error", args[1]), "找不到作品"),
+            (PermissionError("private-error"), play_live.UNREADABLE_GAME),
+            (projects.ToolError("invalid_project", "请核对作品和插件版本。"), "请核对作品和插件版本。"),
+            (None, "Quote"),
+        ):
+            argv = args if error else args + ["private-fragment"]
+            err = StringIO()
+            with self.subTest(error=error), patch.multiple(sys, argv=argv, stderr=err), \
+                    patch.object(play_live, "validated_page", side_effect=error) as read, \
+                    patch.object(play_live.ThreadingHTTPServer, "__init__") as bind, \
+                    self.assertRaises(SystemExit) as stopped:
+                play_live.main()
+            self.assertEqual(stopped.exception.code, 2)
+            self.assertIn(hint, err.getvalue())
+            self.assertNotIn("private-", err.getvalue())
+            bind.assert_not_called()
+            if error is None:
+                read.assert_not_called()
+
+    def test_cli_bind_failure_is_private_and_distinct_from_a_locked_game(self):
+        from io import StringIO
+        import play_live
+
+        args = ["play_live.py", "private-file.html", "--source-id", "private-id", "--channel", "CH1"]
+        err = StringIO()
+        with patch.multiple(sys, argv=args, stderr=err), \
+                patch.object(play_live, "validated_page", return_value=b"</head>"), \
+                patch.object(play_live.ThreadingHTTPServer, "__init__", side_effect=PermissionError("private-bind")), \
+                self.assertRaises(SystemExit) as stopped:
+            play_live.main()
+        self.assertEqual(stopped.exception.code, 2)
+        self.assertIn("回环", err.getvalue())
+        self.assertNotIn("private-", err.getvalue())
+
+    def test_incomplete_launcher_has_no_traceback_or_install_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "private-package.py"
+            shutil.copyfile(PLUGIN / "play_live.py", script)
+            result = subprocess.run([sys.executable, "-IBS", "-X", "utf8", str(script), "--help"],
+                                    capture_output=True, encoding="utf8", timeout=10)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("重新解压", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertNotIn("private-package", result.stderr)
+
     def test_browser_failure_keeps_the_local_url_available_until_ctrl_c(self):
         from io import StringIO
         import play_live

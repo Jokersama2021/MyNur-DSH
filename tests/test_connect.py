@@ -109,6 +109,9 @@ class ConnectTest(unittest.TestCase):
                     code, log = self.run_cli("--inspect", str(path))
                     self.assertEqual(code, 1)
                     self.assertIn(hint, log)
+                    if filename in ("Lab.html", "Replay.html", "00-Start.html"):
+                        self.assertIn("若是", log)
+                        self.assertIn("损坏", log)
                     self.assertNotIn("private-marker", log)
             probe.assert_not_called()
             host.assert_not_called()
@@ -264,6 +267,60 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             browser.assert_called_once_with(instance.url)
             instance.shutdown.assert_called_once()
             instance.__exit__.assert_called_once()
+
+    def test_busy_game_can_be_retried_without_looking_up_sources_or_binding(self):
+        import errno
+        from contextlib import ExitStack
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        picker = connect_ui.Picker.__new__(connect_ui.Picker)
+        picker.game = chosen = connect.inspect_game(self.file)
+        picker.review, picker.session = Mock(), ExitStack()
+        picker.message, picker.go, picker.view = Mock(), Mock(), Mock()
+        for error in (OSError(errno.EACCES, "private-marker", str(self.file)),
+                      OSError(errno.EBUSY, "private-marker", str(self.file)),
+                      PermissionError(errno.EACCES, "locked during read")):
+            with self.subTest(error=error), patch.object(projects, "load_game", side_effect=error), \
+                    patch.object(connect_ui, "Thread") as thread, \
+                    patch.object(play_live.ThreadingHTTPServer, "__init__") as bind:
+                self.assertEqual(self.run_cli("--inspect", str(self.file)), (1, connect.UNREADABLE_GAME + "\n"))
+                picker.scan()
+                picker.review.assert_called_with(connect.UNREADABLE_GAME)
+                self.assertIs(picker.game, chosen)
+                picker.launch(demo_source(), "CH1")
+                self.assertEqual(picker.message.configure.call_args.kwargs["text"], connect.UNREADABLE_GAME)
+                self.assertIs(picker.game, chosen)
+                thread.assert_not_called()
+                bind.assert_not_called()
+        chosen.verify()
+        with patch.object(play_live.ThreadingHTTPServer, "__init__", side_effect=PermissionError("private-bind")):
+            picker.launch(demo_source(), "CH1")
+            self.assertIn("回环", picker.message.configure.call_args.kwargs["text"])
+
+    def test_failed_replacement_keeps_only_a_still_valid_or_busy_selection(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        picker = connect_ui.Picker.__new__(connect_ui.Picker)
+        picker.game = chosen = connect.inspect_game(self.file)
+        picker.root, picker.review, picker.back = Mock(), Mock(), Mock()
+        wrong = self.root / "speed" / self.file.name
+        wrong.write_bytes(b"truncated")
+        with patch.object(connect_ui.filedialog, "askopenfilename", side_effect=["", str(wrong)]):
+            picker.browse()
+            picker.review.assert_not_called()
+            picker.browse()
+        self.assertIs(picker.game, chosen)
+        picker.back.focus_set.assert_called_once()
+        with patch.object(connect.Game, "verify", side_effect=connect.Notice(connect.UNREADABLE_GAME)):
+            picker.select(wrong)
+        self.assertIs(picker.game, chosen)
+        self.assertIn(connect.UNREADABLE_GAME, picker.review.call_args.args[0])
+        self.file.rename(self.root / "moved.html")
+        picker.select(wrong)
+        self.assertIsNone(picker.game)
+        self.assertIn(connect.CHANGED_GAME, picker.review.call_args.args[0])
 
     def test_new_valid_game_substituted_after_confirmation_needs_fresh_selection(self):
         chosen = connect.inspect_game(self.file)

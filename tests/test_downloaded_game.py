@@ -57,7 +57,7 @@ class DownloadedGameTests(unittest.TestCase):
 
         with patch.object(play_live.ThreadingHTTPServer, "__init__", without_socket):
             game = play_live.GameServer(self.file, "synthetic-id", "CH1", producer=producer)
-        bridge = (ROOT / "live.js").read_bytes()
+        bridge = (ROOT / "live.js").read_bytes().replace(b"\r\n", b"\n")
         expected = html.replace(b"</head>", b"<script>" + bridge + b"</script></head>", 1)
         self.assertEqual(game.page, expected)
         producer.assert_not_called()

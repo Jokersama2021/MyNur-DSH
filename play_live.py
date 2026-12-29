@@ -6,6 +6,7 @@ not subscribe. Press Start in the game to begin a new five-second window.
 """
 
 import argparse
+import errno
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -21,8 +22,21 @@ import webbrowser
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mynur_signal import frames
-from projects import ToolError, validated_page
+try:
+    from mynur_signal import frames
+    from projects import ToolError, validated_page
+except (ImportError, SyntaxError, OSError):
+    if __name__ != "__main__":
+        raise
+    raise SystemExit("本机游戏组件不完整，请重新解压完整的连接包或插件。") from None
+
+
+UNREADABLE_GAME = "暂时无法读取作品。请关闭占用文件的程序，检查读取权限后重试。"
+
+
+def read_blocked(exc):
+    return (isinstance(exc, PermissionError) or exc.errno == errno.EBUSY
+            or getattr(exc, "winerror", None) in (32, 33))
 
 
 def _wire_frame(frame, expected):
@@ -92,7 +106,15 @@ class GameServer(ThreadingHTTPServer):
     """One loopback page, one player and no directory or device API."""
 
     def __init__(self, directory, source_id, channel, *, producer=frames, expected_page=None):
-        html = validated_page(Path(directory))
+        # A locked read may have no filename, just like a denied socket bind.
+        try:
+            html = validated_page(Path(directory))
+        except (FileNotFoundError, NotADirectoryError):
+            raise ToolError("not_found", "找不到作品，请核对游戏 HTML 或项目目录的位置。") from None
+        except OSError as exc:
+            if read_blocked(exc):
+                raise ToolError("game_busy", UNREADABLE_GAME) from None
+            raise ToolError("read_failed", "读取作品失败，请检查游戏文件后重试。") from None
         if expected_page is not None and html != expected_page:
             raise ToolError("game_changed", "确认后游戏内容已改变，请重新选择作品。")
         if html.count(b"</head>") != 1:
@@ -183,15 +205,24 @@ class _GameHandler(BaseHTTPRequestHandler):
             stop.set()
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # Unknown arguments can contain parts of a path or source ID.
+        super().error("Check the project, --source-id and --channel. Quote values containing spaces.")
+
+    def fail(self, safe_message):
+        super().error(safe_message)
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = _Parser(prog="play_live.py", description=__doc__)
     parser.add_argument("project", type=Path, help="MyNur game HTML or project directory")
     parser.add_argument("--source-id", required=True, help="exact ID from mynur_signal.py --list")
     parser.add_argument("--channel", required=True, help="exact EEG label, e.g. CH1")
     parser.add_argument("--no-browser", action="store_true", help="print the local URL only")
     args = parser.parse_args()
     if not args.source_id.strip() or not args.channel.strip():
-        parser.error("A nonempty source ID and EEG channel are required.")
+        parser.fail("A nonempty source ID and EEG channel are required.")
     try:
         with GameServer(args.project, args.source_id, args.channel) as game:
             print("Open on this computer. Press Ctrl+C here to quit.", flush=True)
@@ -208,8 +239,10 @@ def main():
             game.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:
         pass
-    except (OSError, ToolError, ValueError) as exc:
-        parser.error(str(exc))
+    except ToolError as exc:
+        parser.fail(str(exc))
+    except (OSError, ValueError):
+        parser.fail("无法运行本机游戏，请检查回环连接后重试。")
 
 
 if __name__ == "__main__":

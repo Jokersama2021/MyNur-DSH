@@ -23,7 +23,7 @@ if __name__ == "__main__":
 INCOMPLETE = "连接器文件不完整，请把整个 MyNur-Connect 压缩包解压到新目录后重试。"
 try:
     from mynur_signal import list_sources
-    from play_live import GameServer, read_bridge
+    from play_live import GameServer, UNREADABLE_GAME, read_blocked, read_bridge
     import projects
     from signals import simulate
 except (ImportError, SyntaxError, OSError):
@@ -53,6 +53,8 @@ class InvalidGame(Notice):
 
 
 def _selection_error(exc):
+    if exc.code == "game_busy":
+        return Notice(UNREADABLE_GAME)
     if exc.code in ("template_unavailable", "bridge_unavailable"):
         return InvalidGame(INCOMPLETE)
     return InvalidGame(CHANGED_GAME)
@@ -74,8 +76,9 @@ class Game:
                 return
         except projects.ToolError as exc:
             raise _selection_error(exc) from None
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            if isinstance(exc, OSError) and read_blocked(exc):
+                raise Notice(UNREADABLE_GAME) from None
         raise InvalidGame(CHANGED_GAME)
 
     @contextmanager
@@ -87,8 +90,6 @@ class Game:
             host = GameServer(self.path, source["source_id"], channel, expected_page=self.page)
         except projects.ToolError as exc:
             raise _selection_error(exc) from None
-        except (FileNotFoundError, NotADirectoryError):
-            raise InvalidGame(CHANGED_GAME) from None
         except (ValueError, OSError):
             raise Notice("无法打开本机游戏，请检查文件及回环连接后重试。") from None
         with host:
@@ -108,11 +109,11 @@ def _game_hint(path):
     """Use names only to explain a failed validation. Never open another file."""
     name = path.name.lower()
     if name.endswith(".zip"):
-        return "请先解压 ZIP，选择游戏的 index.html。用工坊时先点「下载作品」。"
+        return "若是 ZIP，请先解压，选择游戏的 index.html。用工坊时先点「下载作品」。"
     if name == "lab.html" or (name.startswith("mynur-lab-") and name.endswith(".html")):
-        return "选到的是作品工坊。请在工坊点「下载作品」，再来选择下载的游戏 HTML。"
+        return "若是作品工坊，请点「下载作品」后再选游戏 HTML。若是游戏，文件可能损坏，请重新导出。"
     if name in ("00-start.html", "replay.html"):
-        return "这是课堂页面。请打开 Lab.html，点「下载作品」，再选游戏。"
+        return "若是课堂页面，请打开 Lab.html，点「下载作品」后再选游戏。若是游戏，文件可能损坏，请重新导出。"
     if path.suffix.lower() != ".html":
         return "请选择下载的游戏 HTML。若选的是项目目录，请直接选择其中的原版 index.html。课堂包请先打开 Lab.html 下载作品。"
     return BAD_GAME
@@ -132,9 +133,9 @@ def inspect_game(path):
         raise InvalidGame(_game_hint(path)) from None
     except (FileNotFoundError, NotADirectoryError):
         raise InvalidGame(MISSING_GAME if path.suffix.lower() == ".html" else _game_hint(path)) from None
-    except PermissionError:
-        raise InvalidGame("无法读取作品。请检查文件权限，或选择保存在本机的游戏 HTML。") from None
-    except (ValueError, OSError):
+    except (ValueError, OSError) as exc:
+        if isinstance(exc, OSError) and read_blocked(exc):
+            raise InvalidGame(UNREADABLE_GAME) from None
         raise InvalidGame(BAD_GAME) from None
     level, goal = config["threshold"], config["goal"]
     # Scaling the shortest round-trip decimal keeps adjacent thresholds distinct.
