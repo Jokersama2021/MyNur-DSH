@@ -32,7 +32,16 @@ try {
   }));
   async function review(a, b) {
     const before = await snapshot();
+    const active = before.game === 'racer' ? '飞车' : '灯塔';
+    assert.equal(await page.locator('#settings').innerText(), active + '设置');
+    const description = await page.getByRole('button', {name:'下载作品', exact:true}).getAttribute('aria-describedby');
     await enter('#checkDownloads');
+    const editing = history.locator('#historyHelp #' + description);
+    assert.equal(await editing.innerText(), '正在编辑' + active + '。');
+    assert(await editing.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width/2, box.y + box.height/2) === el;
+    }), 'The active game must be visible when history opens');
     assert(await history.evaluate(el => el.matches(':modal') && el.contains(document.activeElement)));
     const list = history.locator('#requestList');
     assert(await list.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -95,6 +104,10 @@ try {
   await enter('#minus');
   const [edited] = await review(name, racer);
   assert.match(edited, /设置已变[\s\S]*当前.*5 星[\s\S]*上次.*6 星/);
+  // Matching titles and settings must still identify which game the download button targets.
+  await enter('[data-game=racer]');
+  assert.equal((await review(name, racer))[0], edited);
+  await enter('[data-game=lighthouse]');
   // Finish undo and a history check before the reset dialog's queued close event.
   await enter('#reset');
   const restoredFocus = await page.locator('#confirm').evaluate(async dialog => {

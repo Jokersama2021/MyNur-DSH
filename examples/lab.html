@@ -272,8 +272,9 @@ noscript { display:block; text-align:center; padding:20px }
   .forecast .row { gap:8px }
   .settings { gap:16px }
   .goalRow { padding-top:16px }
-  .mobile.origin { display:flex; font-size:13px; justify-content:center; gap:6px; margin-bottom:8px; min-height:0; color:var(--sub); font-weight:400; background:none; border:0 }
-  .mobile.origin svg { height:16px; width:16px }
+  .mobile.origin { display:flex; text-wrap:balance; font-size:13px; justify-content:center; gap:6px; margin-bottom:8px; min-height:0; color:var(--sub); font-weight:400; background:none; border:0 }
+  #toControls { color:var(--brand); font-size:14px; padding-inline:6px; min-height:36px;
+    margin-block:-6px; white-space:nowrap; text-decoration:underline; text-underline-offset:3px }
 }
 @media(max-width:480px) {
   .mark { font-size:0; gap:0 }
@@ -402,7 +403,7 @@ noscript { display:block; text-align:center; padding:20px }
         <input id="file" type="file" accept=".html,.htm,text/html" hidden>
         <button id="checkDownloads" aria-haspopup="dialog" aria-controls="downloadHistory">核对下载</button>
         <button id="reopen" aria-label="打开作品" title="选择工坊作品或 MyNur 游戏项目的 index.html，仅在本机读取"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h8v3M3 19h16l3-8H6z"/></svg><span>打开<span class="fileSuffix">作品</span></span></button>
-        <button id="download" aria-label="下载作品" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>下载<span class="fileSuffix">作品</span></span></button>
+        <button id="download" aria-label="下载作品" aria-describedby="editingGame" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>下载<span class="fileSuffix">作品</span></span></button>
       </div>
     </div>
   </div>
@@ -419,7 +420,9 @@ noscript { display:block; text-align:center; padding:20px }
       <p class="hint"><kbd>←</kbd><kbd>→</kbd><span id="steer">转动灯光</span></p>
       <a class="mobile" href="#edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m5 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>改设置</a>
     </div>
-    <p class="mobile origin">合成信号 · 离线运行</p>
+    <p class="mobile origin">合成信号 · 离线运行
+      <button type="button" id="toControls" hidden>查看操控区 ↓</button>
+    </p>
     <!-- The lighthouse instructions use a dialog form. CSP still forbids submissions. -->
     <div class="screen"><span class="loading" aria-hidden="true">正在准备试玩…</span><iframe id="game" title="作品试玩" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe></div>
     <div class="forecast">
@@ -434,7 +437,7 @@ noscript { display:block; text-align:center; padding:20px }
   </section>
   <section class="side" aria-labelledby="settings" id="edit">
     <div class="bar row">
-      <h2 id="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m5 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>作品设置</h2>
+      <h2 id="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m5 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg><span id="settingsName">作品设置</span></h2>
       <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>恢复默认</button>
       <button id="undoReset" aria-label="撤销恢复默认" hidden>撤销</button>
     </div>
@@ -488,7 +491,7 @@ noscript { display:block; text-align:center; padding:20px }
     <form method="dialog"><button autofocus>关闭</button></form>
   </div>
   <div id="requestList">
-    <p id="historyHelp">只记本页每份草稿最近一次请求。重新打开作品后从头记录。请在浏览器下载列表确认是否完成。</p>
+    <p id="historyHelp"><strong id="editingGame"></strong>只记本页每份草稿最近一次请求。重新打开作品后从头记录。请在浏览器下载列表确认是否完成。</p>
   </div>
 </dialog>
 <dialog id="signalsDialog" aria-labelledby="signalsTitle" aria-describedby="signalInfo otherInfo">
@@ -541,15 +544,26 @@ noscript { display:block; text-align:center; padding:20px }
   const picker = byId('file'), notice = byId('notice'), confirm = byId('confirm');
   // The sticky header can grow by several lines after a download or an error.
   const header = document.querySelector('header');
+  const toControls = byId('toControls'), previewBox = document.querySelector('.screen');
   function offsetHeader() {
     // Let a long status message scroll with the page instead of covering the editor.
     const height = Math.ceil(header.getBoundingClientRect().height);
     const tall = height > window.innerHeight * .4;
     header.classList.toggle('tall', tall);
     document.documentElement.style.setProperty('--header-offset', (tall ? 8 : height + 10) + 'px');
+    // Measure from the start of this row so wrapping the button cannot affect its own visibility.
+    const row = toControls.parentElement.getBoundingClientRect();
+    toControls.hidden = !row.height || row.top + scrollY + previewBox.offsetHeight <= innerHeight;
   }
+  toControls.onclick = () => {
+    byId('game').focus({preventScroll:true});
+    previewBox.scrollIntoView({block:'end'});
+  };
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(offsetHeader).observe(header);
+    const observer = new ResizeObserver(offsetHeader);
+    observer.observe(header);
+    observer.observe(previewBox);
+    observer.observe(document.querySelector('#play .bar'));
     window.addEventListener('resize', offsetHeader);
   }
   // A keyboard jump may precede the first resize callback after a notice.
@@ -955,6 +969,8 @@ noscript { display:block; text-align:center; padding:20px }
     // A late compositionend must not write into the newly selected draft.
     composingTitle = false;
     key = next;
+    byId('settingsName').textContent = gameName(key) + '设置';
+    byId('editingGame').textContent = '正在编辑' + gameName(key) + '。';
     for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.game === key));
     games[key].data.scenarios.mixed.forEach((frame, index) => {
       bars[index].style.setProperty('--level', (frame.score * 100) + '%');
@@ -1129,12 +1145,16 @@ noscript { display:block; text-align:center; padding:20px }
     };
     const draft = JSON.stringify(game.draft);
     const unsaved = draft !== JSON.stringify(game.original) && draft !== JSON.stringify(config);
-    if (!convert && !unsaved) return apply();
+    // A clean default can still hold the only copy of an edited draft.
+    const previous = !reset && game.beforeReset;
+    const losesUndo = previous && JSON.stringify(previous.draft) !== JSON.stringify(previous.original);
+    if (!convert && !unsaved && !losesUndo) return apply();
     // Both games can have the same title. Keep the destination above the scrolling details.
     const target = key === next ? '' : gameName(next);
-    byId('confirm-title').textContent = convert
-      ? '用 ' + percent + '% ' + (unsaved ? '替换' + target + '草稿？' : '继续编辑' + target + '？')
-      : '替换' + (target || '这份') + '草稿？';
+    let title = '替换' + (target || '这份') + '草稿？';
+    if (losesUndo) title = '打开' + gameName(next) + '后无法撤销重置';
+    else if (convert) title = '用 ' + percent + '% ' + (unsaved ? '替换' + target + '草稿？' : '继续编辑' + target + '？');
+    byId('confirm-title').textContent = title;
     byId('compare').hidden = !convert;
     if (convert) {
       byId('trial').textContent = scenarioNames[next].mixed + ' · 目标 ' + config.goal + ' 星';
@@ -1145,7 +1165,12 @@ noscript { display:block; text-align:center; padding:20px }
       }
     }
     const lines = [];
-    if (unsaved) {
+    if (losesUndo) {
+      const back = key === next ? '' : '切回' + target + '，';
+      const save = validTitle(previous.draft.title) ? '再下载。' : '补好标题再下载。';
+      lines.push('重置前　' + describe(previous.draft), '打开　' + describe(config),
+        '想保留重置前的草稿，请先取消，' + back + '点「撤销」后' + save);
+    } else if (unsaved) {
       lines.push('草稿　' + describe(game.draft), (reset ? '默认　' : '打开　') + describe(config));
       if (!validTitle(game.draft.title)) {
         const back = key === next ? '' : '切回「' + game.data.config.title + '」';
@@ -1155,8 +1180,8 @@ noscript { display:block; text-align:center; padding:20px }
       lines.push(validTitle(config.title) ? '打开　「' + config.title + '」' : '标题需修改');
     }
     byId('draft-summary').textContent = lines.join('\n');
-    byId('cancel').textContent = unsaved ? '保留草稿' : '取消';
-    byId('replace').textContent = reset ? '恢复默认' : unsaved ? '替换草稿' : '使用副本';
+    byId('cancel').textContent = losesUndo ? '取消打开' : unsaved ? '保留草稿' : '取消';
+    byId('replace').textContent = reset ? '恢复默认' : unsaved ? '替换草稿' : convert ? '使用副本' : '继续打开';
     // Opening the dialog can itself blur the title and flush its last change.
     confirm.showModal();
     // Keep both outcomes visible even when autofocus moves to the cancel button.

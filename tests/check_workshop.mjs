@@ -809,6 +809,54 @@ try {
   await page.locator('#question').waitFor();
   await page.goto(local('Lab.html'));
   assert(await page.evaluate(() => !window.finishRead && !window.ResizeObserver));
+  // A reset keeps a recoverable edit even when the next file matches the defaults.
+  const defaults = await download();
+  const openOverReset = async (incoming, action = '继续打开') => {
+    await file.setInputFiles(incoming);
+    await dialog.waitFor();
+    assert.match(await text('#confirm-title'), /撤销/);
+    assert.equal(await text('#cancel'), '取消打开');
+    assert.equal(await text('#replace'), action);
+  };
+  const resetEdited = async () => {
+    await title.fill('尚未下载的灯塔');
+    await enter('#reset');
+    await dialog.waitFor();
+    await enter('#replace');
+    await dialog.waitFor({state:'hidden'});
+    assert(await undoReset.isVisible());
+  };
+  await resetEdited();
+  await file.setInputFiles(sameNameFile); // No reset history on the racer.
+  await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
+  await checkFileSummary(sameNameFile);
+  await openOverReset(defaults);
+  await enter('#cancel');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await page.getAttribute('[data-game="racer"]', 'aria-pressed'), 'true');
+  await enter('[data-game="lighthouse"]');
+  await enter('#undoReset');
+  assert.equal(await title.inputValue(), '尚未下载的灯塔');
+  await resetEdited();
+  await openOverReset(index);
+  await enter('#replace');
+  await page.locator('#notice').filter({hasText:'已复制'}).waitFor();
+  assert.equal(await text('#percent'), '81%');
+  assert(await undoReset.isHidden());
+  // Resetting an unedited original must not add another confirmation.
+  await enter('#reset');
+  assert(await undoReset.isVisible());
+  await file.setInputFiles(defaults);
+  await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
+  assert(await undoReset.isHidden());
+  await resetEdited();
+  await openOverReset(fractional, '使用副本');
+  assert.match(await dialog.innerText(), /76\.5%/);
+  await enter('#replace'); // One confirmation covers both the undo and rounding.
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await text('#percent'), '77%');
+  assert(await undoReset.isHidden());
+
   // Two games with the same title need distinct summaries after reopening.
   for (const copy of [lighthouseFile, sameNameFile]) {
     await file.setInputFiles(copy);

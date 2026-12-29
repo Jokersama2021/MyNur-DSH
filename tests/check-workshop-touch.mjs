@@ -95,6 +95,31 @@ try {
     const edgeValue = await value();
     assert(Math.abs(edgeValue-50) <= 1);
     await check(edgeValue);
+    // Jump to the controls without navigating, even after rotating a short phone.
+    const jump = page.locator('#toControls');
+    if (width === 320) {
+      await tap('#back');
+      const entries = await page.evaluate(() => history.length);
+      for (const [game, start] of [['lighthouse','#launch'], ['racer','#go']]) {
+        if (game === 'racer') await tap('[data-game=racer]');
+        const launch = page.frameLocator('#game').locator(start);
+        await launch.waitFor();
+        for (const landscape of [false,true]) {
+          await page.setViewportSize(landscape ? {width:height, height:width} : {width,height});
+          await page.evaluate(() => scrollTo(0,0));
+          if (landscape) await jump.press('Enter');
+          else await jump.tap();
+          assert(await page.evaluate(count => history.length === count &&
+            document.activeElement === document.querySelector('#game'), entries));
+          const box = await launch.boundingBox();
+          assert(await page.evaluate(b => b.y >= 0 && b.y+b.height <= innerHeight &&
+            document.elementFromPoint(b.x+b.width/2, b.y+b.height/2)?.id === 'game', box),
+            game + ' start button should be visible and reachable');
+        }
+      }
+      await page.setViewportSize({width:390, height:844});
+    }
+    await jump.waitFor({state:'hidden'});
     await page.close();
   }
   assert.deepEqual(errors, []);
