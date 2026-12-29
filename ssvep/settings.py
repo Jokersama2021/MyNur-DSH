@@ -64,7 +64,8 @@ SETTINGS_SCHEMA = {
                    for key, value in DEFAULTS.items()},
     "required": [],
     "additionalProperties": False,
-    "if": {"properties": {"adapter": {"const": "grid"}}},
+    # An omitted adapter comes from the preset. In particular reader uses console.
+    "if": {"required": ["adapter"], "properties": {"adapter": {"const": "grid"}}},
     "then": {"properties": {
         "commands": {"items": {"enum": DEFAULTS["commands"].copy()}},
         "frequencies_hz": {"maxItems": 4},

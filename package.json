@@ -1,6 +1,6 @@
 {
   "name": "dsh-mynur",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Build offline signal games and SSVEP apps. Rehearse marked trials and grouped validation, with optional local MyNur LSL input.",
   "type": "module",
   "main": "./index.js",

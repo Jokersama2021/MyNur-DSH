@@ -2,7 +2,7 @@
 
 Build standalone SSVEP control apps or two offline signal games. This community plugin uses synthetic input by default.
 
-[Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/dsh-mynur-0.2.0.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/MyNur-Games-0.2.0.zip) · [中文](../README.md)
+[Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/dsh-mynur-0.2.1.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-Games-0.2.1.zip) · [中文](../README.md)
 
 ## Play or generate
 
@@ -10,16 +10,16 @@ Extract the games ZIP and open either `index.html`. In the lighthouse game, move
 
 To use the plugin, install Python 3.10+ and [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Tested with DSH 0.4.0-rc.1.
 
-Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.2.0.
+Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.2.1.
 
 ```text
-https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.0/index.json
+https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.1/index.json
 ```
 
 For a local install, run this command from the download directory and restart the same profile. Substitute `sdk` for `web` if needed.
 
 ```sh
-dsh plugin --profile web add ./dsh-mynur-0.2.0.tgz
+dsh plugin --profile web add ./dsh-mynur-0.2.1.tgz
 ```
 
 Try asking DSH to do the following.
@@ -36,7 +36,7 @@ Try this in DSH.
 
 > Make a MyNur two-target reader in a folder named book. Use 10 Hz for previous and 12 Hz for next. Check the project, try normal input and a dropout, then rehearse a marked experiment.
 
-Alternatively, [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/MyNur-SSVEP-0.2.0.zip) and open the reader directory, or run the first two lines from a source checkout. All scripts use UTF-8. The terminal interface is in Chinese.
+Alternatively, [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-SSVEP-0.2.1.zip) and open the `book` directory, or run the first two lines from a source checkout. All scripts use UTF-8. The terminal interface is in Chinese.
 
 ```sh
 python create_ssvep.py book --preset reader --output-root ./games
@@ -79,7 +79,19 @@ run_control(timeline("mixed"), lambda x: print(f"Level {x:.0%}"), lambda: print(
 
 Every frame carries `tick`, `state`, `valid` and `score`. Use the normalized level only for `ready` frames with five valid seconds. Warming, poor quality and dropout produce a null score. Clear persistent controls when input is invalid or stops.
 
+A [guided example](stage.md) in Chinese turns the grid into a classroom prompt deck by changing only `config.json` and `controls.py`.
+
+## Verify the mapping
+
+The offline classifier can learn reversed labels. Compare the single-window CCA mapping with the planned targets separately, including abstentions. For the reader, swap `frequencies_hz` to `[12, 10]` to reverse the mapping. Keep `commands` in the order `previous`, `next`.
+
+The [offline replay](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-Replay-0.2.1.html) shows the synthetic decisions step by step. Download and open it locally. It does not read EEG or send commands.
+
+The plugin can check an intact 0.2.0 project. Rehearsals use the current plugin with your saved configuration. To update the standalone code, create a separate project and transfer your configuration and reviewed controller.
+
 ## Optional live input
+
+Use normal acquisition only. Stop the receiver before impedance checks. A test signal can also trigger an action. For SSVEP, match `sample_rate_hz` and channel labels to the actual source in `python main.py --list-sources` before checking the stream.
 
 In [Studio](https://mynur.tech/download/), use a simulated device first and explicitly share one EEG channel via LSL. Only share on a trusted network with permission. Install the optional dependencies and a compatible [liblsl](https://github.com/sccn/liblsl/releases) if your platform requires it. Replace the placeholders with the exact ID and channel displayed locally.
 

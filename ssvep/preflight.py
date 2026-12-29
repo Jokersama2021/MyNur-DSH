@@ -23,7 +23,7 @@ def _window_scores(rows, cfg):
     return values
 
 
-def take_window(config, source_id: str) -> list:
+def take_window(config, source_id: str, *, trial: bool = False) -> list:
     """Read the first continuous window from a new subscription, then close it.
 
     When the step does not divide the window, retain the newest rows, as in
@@ -39,7 +39,7 @@ def take_window(config, source_id: str) -> list:
     rows = deque(maxlen=count)
     try:
         with ExitStack() as cleanup:
-            stream = iter(live.live_steps(cfg, source_id))
+            stream = iter(live.live_steps(cfg, source_id, trial=trial))
             if hasattr(stream, "close"):
                 cleanup.callback(stream.close)
             for _ in range((count + step - 1) // step):

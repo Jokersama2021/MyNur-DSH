@@ -2,15 +2,17 @@
 
 从一个能跑的脑机项目开始。先用合成信号试玩，再改频率、通道和控制逻辑。需要设备时，可以在自己的电脑上接收 [MyNur Studio](https://mynur.tech/download/) 共享的 EEG。
 
-[安装插件](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/dsh-mynur-0.2.0.tgz) · [下载两个 Python 项目](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/MyNur-SSVEP-0.2.0.zip) · [直接玩两款网页游戏](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/MyNur-Games-0.2.0.zip) · [English](docs/english.md)
+[离线看一遍动作判定](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-Replay-0.2.1.html) · [安装插件](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/dsh-mynur-0.2.1.tgz) · [下载两个 Python 项目](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-SSVEP-0.2.1.zip) · [直接玩两款网页游戏](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-Games-0.2.1.zip) · [English](docs/english.md)
 
 ## 让 DSH 做一个翻页器
 
-安装 Python 3.10+ 和 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。在下载目录里运行以下命令并重新启动对应的 DSH 配置。SDK 用户将 `web` 换成 `sdk`。从 0.1.0 升级也用同一条命令，原作品保留。
+安装 Python 3.10+ 和 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。运行下面的命令，再重启对应的 DSH 配置。SDK 用户将 `web` 换成 `sdk`。
 
 ```sh
-dsh plugin --profile web add ./dsh-mynur-0.2.0.tgz
+dsh plugin --profile web add -w "https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/dsh-mynur-0.2.1.tgz"
 ```
+
+也可以先下载插件，再在下载目录运行 `dsh plugin --profile web add ./dsh-mynur-0.2.1.tgz`。升级会保留原作品。0.2.0 项目可直接核对，合成试跑使用新版插件和旧配置。要更新作品内核，请新建目录后迁移 `config.json` 和自己审阅过的 `controls.py`。
 
 在新对话中试试这句话。
 
@@ -23,14 +25,19 @@ dsh plugin --profile web add ./dsh-mynur-0.2.0.tgz
 在实验性插件设置启用「自定义插件索引」，到「发现 → 添加索引源」粘贴下面的地址，搜索 `MyNur`。这是项目维护的固定版本索引，需要 Git 和网络。和本地安装任选一种即可。
 
 ```text
-https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.0/index.json
+https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.1/index.json
 ```
+
+## 先看一次断流
+
+下载页首的 HTML 文件并在浏览器打开。选「翻页器」和「中途断流」，用「下一步」看断流前后的变化。第 5 步翻回第一页，第 7 步丢失信号，页码保持不动。恢复后重新积满两秒窗口，再连续确认两次，第 14 步才翻到第二页。页面使用 Python 示例的合成判定，没有硬件连接。
 
 ## 换个项目
 
 | 想做的事 | 模板 | 从哪里改 |
 | --- | --- | --- |
 | 让一个棋子朝四个方向移动 | `grid` | 修改 `config.json` 的目标与命令，或用 `controls.py` 接手动作 |
+| 做课堂提词器 | `grid` 配 `console` | [只改两个文件做「纸桥挑战」](docs/stage.md) |
 | 翻书、换页、切换面板 | `reader` | 改 [文字与翻页逻辑](examples/reader/controls.py) |
 | 设计实验、查看验证结果 | 两款 Python 项目都提供 `experiment.py` | 选带标记或无标记、轮数和重复次数 |
 | 直接玩一局 | `lighthouse`、`racer` | 解压游戏 ZIP，打开 `index.html`，不需要 Python |
@@ -42,7 +49,7 @@ https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.
 
 ## 直接用 Python
 
-也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.2.0.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。
+也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.2.1.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。
 
 ```sh
 python create_ssvep.py compass --output-root ./games
@@ -59,7 +66,7 @@ python games/book/main.py --scenario dropout
 ## 哪些步骤会接收数据
 
 - 插件的 8 个工具只创建和核对作品、演练合成输入。它们不连接设备，不运行用户的控制代码，也不读取录制。宿主可把对话、配置和工具结果交给所选模型，请勿填写身份信息或设备 ID。
-- 真实输入需要用户另行启动本地程序并明确选择 LSL 来源。先在 Studio 核对设备和信号，只在可信网络按需开启共享，结束后关闭。
+- 真实输入需要用户另行启动本地程序并明确选择 LSL 来源。先在 Studio 核对设备、正常采集模式和信号，只在可信网络按需开启共享，结束后关闭。测阻抗前先停止接收，测试波也可能触发动作。
 - 项目不生成闪烁刺激。演练结果只反映软件流程，不能据此推断真实控制效果、注意力或健康状况。
 
 插件在 DSH 0.4.0-rc.1 上验证。卸载用 `dsh plugin --profile web remove dsh-mynur`，生成的作品仍留在本机。本仓库采用 [Apache-2.0](LICENSE)。MyNur Studio 和 Nur 独立发布，不包含在本插件授权内。

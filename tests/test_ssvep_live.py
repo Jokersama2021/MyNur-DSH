@@ -155,6 +155,18 @@ class LiveStepsTests(unittest.TestCase):
         stream.close()
         self.inlet.close_stream.assert_called_once()
 
+    def test_trial_rejects_fresh_tails_with_preconfirmation_samples_on_both_clocks(self):
+        for epoch in (0, EPOCH):
+            for trial, offset, accepted in ((True, 0, True), (True, -0.00001, False),
+                                             (True, -0.15, False), (False, -0.15, True)):
+                with self.subTest(epoch=epoch, trial=trial, offset=offset):
+                    self.packet(epoch=epoch, offset=offset)
+                    stream = live_steps({}, SOURCE, trial=trial)
+                    try:
+                        self.assertIs(next(stream) is not None, accepted)
+                    finally:
+                        stream.close()
+
     def test_outage_resets_real_controller_and_requires_new_full_window(self):
         stream = self.stream()
         controller = Controller({})
@@ -222,6 +234,23 @@ class LiveStepsTests(unittest.TestCase):
         self.assertEqual(list(stream), [None])
         self.inlet.close_stream.assert_called_once()
         self.lsl.resolve_byprop.assert_called_once()
+
+    def test_corrected_age_at_inclusive_limits_and_invalid_first_packet(self):
+        self.inlet.time_correction.return_value = 77123.375
+        self.lsl.local_clock.side_effect = None
+        for local, tail, sign in ((77136.498, 12.923, -1), (77136.499, 13.144, 1)):
+            self.lsl.local_clock.return_value = local
+            for outside in (-1e-6, 0, 1e-9, 1e-6):
+                with self.subTest(local=local, outside=outside):
+                    stream = self.stream()
+                    last = tail + sign * outside
+                    stamps = self.packet()[1]
+                    stamps[:] = [last - i / 250 for i in reversed(range(len(stamps)))]
+                    self.assertEqual(next(stream) is not None, outside <= 0)
+                    if outside > 0:
+                        self.packet(epoch=EPOCH)
+                        self.assertEqual(len(next(stream)), 125)
+                    stream.close()
 
     def test_cancellation_during_receive_never_forwards_a_late_step(self):
         stop = Event()

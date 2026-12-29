@@ -65,12 +65,50 @@ class ProjectTests(unittest.TestCase):
             self.assertEqual(demo["steps"], sum(demo["states"].values()))
         result = self.call("rehearse_experiment")
         self.assertEqual((result["runs"], result["trials"]), (3, 6))
+        self.assertEqual(result["mapping_diagnostic"],
+                         dict(matches=6, total=6, abstentions=0, agreement=1.0))
         self.assertTrue(result["validation"]["passed"] and result["fit"])
         self.assertFalse(result["model_saved"] or result["device_checked"])
         plain = self.call("rehearse_experiment", markers=False)
         self.assertFalse(plain["fit"])
         self.assertIsNone(plain["validation"])
+        self.assertNotIn("mapping_diagnostic", plain)
         self.assertEqual(old, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})
+
+    def test_reader_accepts_explicit_commands_without_overriding_the_adapter(self):
+        schema = next(t["inputSchema"] for t in server.SSVEP_TOOLS if t["name"] == "create_ssvep_project")
+        self.assertIn("adapter", schema["properties"]["config"]["if"]["required"])
+        options = {"commands": ["previous", "next"], "frequencies_hz": [12, 10]}
+        data = self.call("create_ssvep_project", preset="reader", config=options)
+        self.assertEqual(data["parameters"]["adapter"], "console")
+        self.assertEqual(data["parameters"]["frequencies_hz"], [12, 10])
+
+    def test_legacy_templates_must_match_as_a_whole_and_never_run(self):
+        created = self.call("create_ssvep_project")
+        self.assertEqual(created["template_version"], ssvep_projects.VERSION)
+        core = {name: (self.folder / name).read_bytes() for name in ssvep_projects._CORE}
+        main = self.folder / "main.py"
+        core["main.py"] = b"raise RuntimeError('never run')\n"
+        core["experiment.py"] += b"# prior template\n"
+        prior = {ssvep_projects._fingerprint(core): "0.0.1"}
+        main.write_bytes(core["main.py"].replace(b"\n", b"\r\n"))
+        with patch.dict(ssvep_projects._PRIOR_CORES, prior, clear=True):
+            self.call("simulate_ssvep_project", error="core_changed")
+            (self.folder / "experiment.py").write_bytes(core["experiment.py"])
+            (self.folder / "controls.py").write_bytes(b"raise RuntimeError('custom')\n")
+            for name in ("validate_ssvep_project", "simulate_ssvep_project", "rehearse_experiment"):
+                result = self.call(name)
+                self.assertEqual(result["template_version"], "0.0.1")
+                self.assertEqual(result["controller"], "custom")
+                self.assertIn("controls.py", result["notice"])
+                self.assertIn("0.0.1", result["notice"])
+                if name != "validate_ssvep_project":
+                    self.assertEqual(result["simulation_version"], ssvep_projects.VERSION)
+                    self.assertIn(ssvep_projects.VERSION, result["notice"])
+                else:
+                    self.assertNotIn("simulation_version", result)
+            self.assertEqual(main.read_bytes(), core["main.py"].replace(b"\n", b"\r\n"))
+        self.call("validate_ssvep_project", error="core_changed")
 
     def test_failed_validation_never_fits(self):
         self.call("create_ssvep_project", config={"min_score": 1})

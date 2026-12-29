@@ -35,17 +35,21 @@
 在项目目录中运行这个最短示例。`steps` 只产生合成样本。输入为时间在前的二维微伏数组，每次推入一步。若采样中断，要显式传入 `None`。
 
 ```python
+from pathlib import Path
+
 from ssvep.decision import Controller
-from ssvep.settings import normalize
+from ssvep.settings import load_config
 from ssvep.synthetic import steps
 
-config = normalize({})
+config = load_config(Path("config.json").read_text(encoding="utf-8"))
 controller = Controller(config)
 for rows in steps(config, "sequence"):
     frame = controller.push(rows)
     if frame["command"] is not None:
         print(frame["command"])
 ```
+
+本例读取当前目录的配置。若要对调翻页的两个频率，把 `frequencies_hz` 改成 `[12, 10]`，保留 `commands` 的 `previous`、`next` 顺序。
 
 完整的释放逻辑见 [main.py](../starter/main.py)。用不同的控制端可以得到游戏、阅读器或自己的界面。自定义代码应由开发者本地审阅并运行。DSH 的核对工具只比较已安装的内核及参数，试跑不会执行项目里的 Python 文件。
 
@@ -63,9 +67,15 @@ python experiment.py validate --data synthetic.json --out validation.json
 python experiment.py fit --data synthetic.json --report validation.json --out model.json
 ```
 
+**把验证结果和实际动作分开看。** `validate` 另列单窗映射一致率，以每个试次通过门槛的最高分目标对照计划标签，拒判计为未命中。如果两个频率接反，监督模型仍可能学会反向映射，而默认控制器会把上一页当成下一页。先核对目标频率、命令和试次顺序，再另测连续确认、断流和实际动作。
+
 在四目标项目中运行 `python experiment.py predict --model model.json --scores 0.1 0.2 0.8 0.03`。这些是各目标的分数，不是原始电压。预测只输出文字。模型摘要用于发现意外变化，不能证明试次来源或真实独立性。实际实验须自行保证各轮没有重复记录、重叠窗口或同一数据的变体，调参后另留独立数据评估。
 
 ## 接入已经准备好的实验
+
+**只在正常采集时接收。** 阻抗测试波也可能命中目标。测阻抗前退出接收程序，恢复正常采集后再预检。部分版本的流没有模式标记，单靠分数和来源 ID 无法判断是否正在测阻抗。
+
+在 `python main.py --list-sources` 的结果中核对实际采样率和通道名。示例默认 250 Hz。若来源显示 500 Hz，将 `sample_rate_hz` 改为 500。若为 125 Hz，步长 0.5 秒对应 62.5 点，可改为 0.2 秒，对应 25 点。
 
 | 顺序 | 谁来做 | 通过条件 |
 | --- | --- | --- |
@@ -85,7 +95,7 @@ python experiment.py validate --data local.json --out local-validation.json
 python experiment.py fit --data local.json --report local-validation.json --out local-model.json
 ```
 
-本地输入标为 `local`，它也可能来自模拟发布器。程序不能从传输状态证明设备真实性。`collect` 是操作者逐次确认后取窗，重新发现和订阅会引入延迟。标签只表达计划目标，不能当作测得的刺激时间。
+本地输入标为 `local`，它也可能来自模拟发布器。程序不能从传输状态证明设备真实性。`collect` 是操作者逐次确认后取窗，重新发现和订阅会引入延迟。一批样本只要起点早于本轮确认后的订阅请求，就停止本次采集。请检查来源的缓冲和校时，再按新计划重试。标签只表达计划目标，不能当作测得的刺激时间。
 
 对于已有事件时标的记录，先在本地按正确时钟对齐，由调用方检查事件顺序和采样连续性，然后使用 `ssvep.collection.scores_from_epochs(plan, config, epochs)`。每一项须是一个完整采样窗，顺序与 `plan["trials"]` 一致。请查看 [LSL 的时间同步说明](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)。
 

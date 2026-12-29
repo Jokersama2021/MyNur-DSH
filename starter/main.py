@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 def _intro(config, scenario):
     if scenario is None:
         print("MyNur SSVEP  |  实时 LSL 输入  |  按 Ctrl+C 停止")
+        print("仅用正常采集。测阻抗前先停止接收，测试波也可能触发动作。")
     else:
         names = {"sequence": "依次选择", "idle": "无目标", "dropout": "中途断流", "ambiguous": "目标竞争"}
         print(f"MyNur SSVEP  |  合成演示 · {names[scenario]}  |  无闪烁刺激，不连接设备")
@@ -21,6 +22,11 @@ def _intro(config, scenario):
     print("目标   " + "    ".join(f"{freq:g} Hz → {cmd}" for freq, cmd in pairs))
     print(f"判定   每 {config['step_s']:g} 秒更新一次，使用最近 {config['window_s']:g} 秒数据，"
           f"连续 {config['confirm_windows']} 次达到条件才触发。", flush=True)
+
+
+def _reading(value, minimum):
+    # Preserve the full value when rounding could hide a threshold crossing.
+    return str(value) if abs(value - minimum) < 1e-6 else f"{value:.6f}"
 
 
 def _status(frame, config, scenario):
@@ -35,9 +41,19 @@ def _status(frame, config, scenario):
         return "持续选中，不重复触发"
     if state == "confirming":
         return f"候选 {frame['candidate']}   {frame['streak']}/{config['confirm_windows']}"
-    detail = f"CCA 得分 {frame['score']:.3f}   领先 {frame['margin']:.3f}"
+    score, margin = frame["score"], frame["margin"]
+    minimum, gap = config["min_score"], config["min_margin"]
+    detail = f"CCA 得分 {_reading(score, minimum)}   分差 {_reading(margin, gap)}"
     if state == "uncertain":
-        return "未达到得分或领先要求，不触发   " + detail
+        reasons = []
+        if score < minimum:
+            reasons.append(f"得分低于 {minimum}")
+        if margin < gap:
+            reasons.append(f"分差低于 {gap}")
+        if not reasons:
+            # An exact decimal gap can round up to the threshold in the frame.
+            reasons.append(f"分差略低于 {gap}（显示值已舍入）")
+        return "、".join(reasons) + "，不触发   " + detail
     return "已确认   " + detail
 
 
@@ -63,7 +79,7 @@ def _run(config, stream, *, scenario, jsonl):
         cleanup.callback(output.on_neutral)
         output.on_neutral()
         previous = None
-        actions = 0
+        sent = 0
         route = []
         for index, frame in enumerate(frames, 1):
             state = frame["state"]
@@ -73,14 +89,14 @@ def _run(config, stream, *, scenario, jsonl):
                 print(f"  {index:02d}   {_status(frame, config, scenario)}", flush=True)
             if state == "active":
                 output.on_command(frame["command"])
-                actions += 1
+                sent += 1
                 if scenario is not None:
                     route.append(frame["command"])
             previous = state
 
-    print(f"结束   共触发 {actions} 次动作。" + " → ".join(route))
+    print(f"结束   共发出 {sent} 条命令。" + " → ".join(route))
     if scenario == "sequence":
-        print("下一步   试试 python main.py --scenario dropout，或改 controls.py 接入自己的应用。")
+        print("下一步   先进入项目目录，再运行 python main.py --scenario dropout，或修改 controls.py。")
 
 
 def main(argv=None):

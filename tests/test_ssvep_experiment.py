@@ -117,9 +117,10 @@ class ExperimentTests(unittest.TestCase):
             from .synthetic import steps
             count = 0
 
-            def live_steps(config, source_id):
+            def live_steps(config, source_id, *, trial=False):
                 global count
                 count += 1
+                assert trial is (count > 1)
                 print("OPEN")
                 try:
                     if source_id.endswith("error"):

@@ -199,6 +199,36 @@ class LiveAdapterTests(unittest.TestCase):
                 self.assertEqual(results[4], dict(tick=5, state="dropout", valid=0, score=None))
                 self.assertEqual(results[-1], dict(tick=10, state="ready", valid=5, score=0.5))
 
+    @patch.object(sdk, "time", return_value=UNIX_EPOCH)
+    def test_corrected_age_retains_original_clock_precision(self, _time):
+        self.inlet.time_correction.return_value = 77123.375
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = stop.wait.return_value = False
+        rows, _ = chunk(1, 0)
+        for local, tail, sign in ((77136.498, 12.923, -1), (77136.499, 13.144, 1)):
+            self.lsl.local_clock.return_value = local
+            for outside in (-1e-6, 0, 1e-9, 1e-6):
+                last = tail + sign * outside
+                stamps = [last - i / RATE for i in reversed(range(RATE))]
+                self.inlet.pull_chunk.return_value = rows, stamps
+                with self.subTest(local=local, outside=outside):
+                    with closing(sdk.frames("synthetic", "CH1", stop=stop)) as stream:
+                        self.assertEqual(next(stream)["valid"], int(outside <= 0))
+
+    @patch.object(sdk, "time", return_value=UNIX_EPOCH + 1)
+    def test_unreliable_first_clock_does_not_pin_timebase(self, _time):
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = stop.wait.return_value = False
+        rows, _ = chunk(1, 0)
+        for reading, correction in ((2.0**60, 2.0**60), (math.nan, 0), (1.0, math.inf)):
+            self.inlet.time_correction.side_effect = [0.5, correction, 0.5]
+            self.lsl.local_clock.side_effect = [reading, 1.5]
+            self.inlet.pull_chunk.side_effect = [(rows, [-i / RATE for i in reversed(range(RATE))]),
+                                                 chunk(1, UNIX_EPOCH)]
+            with self.subTest(clock=reading):
+                with closing(sdk.frames("synthetic", "CH1", stop=stop)) as stream:
+                    self.assertEqual([next(stream)["valid"] for _ in range(2)], [0, 1])
+
     def test_invalid_first_batch_cannot_pin_the_wrong_epoch(self):
         rows, stamps = chunk(1, 0)
         good = [chunk(t, UNIX_EPOCH) for t in range(2, 7)]

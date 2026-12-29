@@ -10,25 +10,29 @@
 | --- | --- | --- |
 | 多目标识别、SSVEP、方向控制 | `create_ssvep_project`，`preset=grid` | `config.json` 中的频率、命令和窗口 |
 | 上一页、下一页、软件控制 | `create_ssvep_project`，`preset=reader` | `controls.py` 的文字和动作 |
-| 非方向自定义命令 | `create_ssvep_project`，`preset=grid`，`config.adapter=console` | 配对等长的 `frequencies_hz` 和 `commands`，再接应用回调 |
+| 非方向自定义命令 | `create_ssvep_project`，`preset=grid`，`config.adapter=console` | 配对等长的 `frequencies_hz` 和 `commands`，再接应用回调。可参考[课堂提词器](stage.md) |
 | 星港灯塔、逐光飞车 | `create_project`，`template_id=lighthouse` 或 `racer` | 标题、配色、星数、阈值 |
 
 作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。不要使用路径、设备名、身份信息。遇 `already_exists` 保留原作，另取短名。输出根目录默认为用户主目录下的 `MyNur/Projects`，宿主可以覆盖。返回工具给出的相对入口，不猜绝对路径。
 
 ## SSVEP 固定流程
 
+`list_templates` 的 `ssvep.defaults` 描述四向示例。翻页选 `preset=reader` 即可，默认是 10 Hz 上一页、12 Hz 下一页。若需交换翻页方向，改 `frequencies_hz` 为 `[12,10]`，保留 `commands` 的 `previous`、`next` 顺序。
+
+创建工具会保留同名目录。已有项目要改参数或动作，须在本地编辑 `config.json` 或 `controls.py`，再用原短名核对和合成试跑。要保留原版，可换短名新建并填写希望沿用的配置。新建不会复制原项目改过的控制端。
+
 1. 用户要求创建时，用 `mcp__mynur__create_ssvep_project`。翻页示例给 `{"project_id":"book","preset":"reader"}`。四向示例给 `{"project_id":"maze","preset":"grid","config":{"frequencies_hz":[8,10,12,15]}}`。默认窗口 2 秒，步长 0.5 秒，连续确认两次。优先调整参数或替换控制端，保留采集、识别、断流复位和验证流程。需要辨认新范式时先明确目标和标签，不虚构算法。
-2. 用 `mcp__mynur__validate_ssvep_project` 和 `{"project_id":"book"}` 核对参数与内核。若失败，解释错误并停止。`controller=custom` 表示控制端由用户修改，不能声称已验证其行为。不得执行未知的控制端。不要把插件系统的命令或文件操作绑定给脑电动作。
+2. 用 `mcp__mynur__validate_ssvep_project` 和 `{"project_id":"book"}` 核对参数与内核。若失败，解释错误并停止。`controller=custom` 表示控制端由用户修改，不能声称已验证其行为。对比 `template_version` 与试跑的 `simulation_version`。若版本不同，说明只使用旧配置和当前插件进行演练，不能声称验证了旧内核的运行结果。不得执行未知的控制端。不要把插件系统的命令或文件操作绑定给脑电动作。
 3. 用 `mcp__mynur__simulate_ssvep_project` 试 `sequence` 和 `dropout`，必要时对照 `idle`、`ambiguous`。示例 `{"project_id":"book","scenario":"sequence"}`。只报告 `actions` 中真实出现的动作。持续选中只触发一次。断流必须重新积累完整窗口。没有动作时查看 `states`，核对目标间隔、得分门槛和领先分差。不要擅自降低阈值。
-4. 做实验时，用 `mcp__mynur__rehearse_experiment` 和 `{"project_id":"book","markers":true}` 演练带标签路径。默认各目标每轮一次，共三轮。每次整轮留出验证，拒判计为错误。仅当 `validation.passed` 为真才在内存全量拟合。`markers=false` 时只提取特征，`validation=null`，不会训练。常规 CCA 直接比较参考信号，无需训练。绝不把合成结果说成真实准确率、已采集、已保存模型或已验证硬件。
+4. 做实验时，用 `mcp__mynur__rehearse_experiment` 和 `{"project_id":"book","markers":true}` 演练带标签路径。默认各目标每轮一次，共三轮。每次整轮留出验证，拒判计为错误。单独说明 `mapping_diagnostic` 中单窗最高分与计划标签的匹配数、总数和拒判数。即使离线分类通过也要核对每个动作。仅当 `validation.passed` 为真才在内存全量拟合。`markers=false` 时只提取特征，`validation=null`，不会训练。常规 CCA 直接比较参考信号，无需训练。绝不把合成结果说成真实准确率、已采集、已保存模型或已验证硬件。
 5. 告诉用户在生成目录运行 `python selftest.py`，再运行 `python main.py`。要看判定而跳过控制端，用 `python main.py --jsonl`。本机持久化实验流程见项目中的 `README.md` 和 `python experiment.py --help`。
 
 ## 用户明确需要设备时
 
 本插件的 8 个工具只能操作固定模板和合成数据。以下步骤由用户在本机完成，不能代为确认。未完成前每步都应标为待检查。
 
-1. 在 Studio 连接设备，核对采集模式、采样率、通道与实际信号质量。先排除掉线、平线和过载。
-2. 获得许可后在可信网络开启 LSL。用户在本机运行 `python main.py --list-sources`，然后 `python experiment.py check --source-id "SOURCE_ID"`。来源 ID 只在本机替换。它只检验传输和样本，不证明接触或行为质量。失败立即停止，不能自动换源或回退模拟。
+1. 在 Studio 连接设备，核对采集模式、采样率、通道与实际信号质量。只用正常采集，先排除掉线、平线和过载。阻抗测试波可能触发动作，测阻抗前先退出接收程序。
+2. 获得许可后在可信网络开启 LSL。用户在本机运行 `python main.py --list-sources`，核对通道与采样率，在 `config.json` 中匹配实际来源后运行 `python experiment.py check --source-id "SOURCE_ID"`。来源 ID 只在本机替换。它只检验传输和样本，不证明接触或行为质量。失败立即停止，不能自动换源或回退模拟。
 3. 用 `experiment.py plan` 建立带标签或无标签试次计划。用 `collect` 按外部范式逐试次人工确认。计划标签不代表设备触发码或精确刺激起点。插件不发出视觉刺激。不要要求用户上传来源 ID、记录、原始数据、试次文件或模型。
 4. 带标签的独立轮次才能依次运行 `validate` 和 `fit`。参数、数据或报告改变要重新验证，不能跳过门槛。模型只支持本机离线 `predict`。实时免训练控制是 `python main.py --live "SOURCE_ID"`。结束后停止接收并在 Studio 关闭共享。
 

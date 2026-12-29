@@ -44,6 +44,6 @@ def collect(plan, config, source_id: str, *, ready) -> dict:
         for trial in clean["trials"]:
             if ready(dict(trial)) is not True:
                 raise ValueError("未确认试次，采集已取消。")
-            yield preflight.take_window(cfg, source_id)
+            yield preflight.take_window(cfg, source_id, trial=True)
 
     return _dataset(clean, windows())

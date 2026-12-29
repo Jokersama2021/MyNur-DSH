@@ -44,7 +44,8 @@ class CollectionTests(unittest.TestCase):
         expected = epoch(8, 116)
         closed = []
 
-        def receive(config, source_id):
+        def receive(config, source_id, *, trial):
+            self.assertIs(trial, False)
             self.assertEqual((config, source_id), (cfg, SOURCE))
             try:
                 for block in blocks(deepcopy(expected), 29):
@@ -75,7 +76,7 @@ class CollectionTests(unittest.TestCase):
         for bad in (None, good[0][:-1], [[0.0, 0.0]] * 25, [[float("nan"), 1.0]] * 25):
             closed = []
 
-            def receive(*_):
+            def receive(*_, trial):
                 try:
                     yield good[0]
                     yield bad
@@ -114,14 +115,14 @@ class CollectionTests(unittest.TestCase):
     def test_interrupt_closes_the_inlet_and_a_failed_close_cannot_pass(self):
         closed = []
 
-        def interrupted(*_):
+        def interrupted(*_, trial):
             try:
                 yield epoch(count=25)
                 raise KeyboardInterrupt
             finally:
                 closed.append(True)
 
-        def close_failed(*_):
+        def close_failed(*_, trial):
             try:
                 yield from blocks(epoch())
             finally:
@@ -209,10 +210,11 @@ class CollectionTests(unittest.TestCase):
         for response in (False, None, 1, "yes", EOFError(), KeyboardInterrupt()):
             ready = Mock(side_effect=[True, response])
             error = type(response) if isinstance(response, BaseException) else ValueError
-            with patch.object(live, "live_steps", side_effect=lambda *_: iter(blocks(epoch()))) as receive:
+            with patch.object(live, "live_steps", side_effect=lambda *_, **kw: iter(blocks(epoch()))) as receive:
                 with self.subTest(response=response), self.assertRaises(error):
                     collect(self.plan, self.cfg, SOURCE, ready=ready)
                 self.assertEqual(receive.call_count, 2)  # Preflight and the first trial only.
+                self.assertIs(receive.call_args.kwargs["trial"], True)
         with patch.object(live, "live_steps", side_effect=[
             iter(blocks(epoch())), iter(blocks(epoch())), iter([None]),
         ]), self.assertRaises(ValueError):

@@ -18,6 +18,9 @@ from typing import Iterator, Sequence
 import xml.etree.ElementTree as ET
 
 
+_MAX_CLOCK_STEP = 1e-6
+
+
 def _finite(value):
     if isinstance(value, bool) or not isinstance(value, Real):
         return False
@@ -27,13 +30,26 @@ def _finite(value):
         return False
 
 
+class _CorrectedTime(float):
+    """Keep the original clock precision when a large offset nearly cancels it."""
+
+    def __new__(cls, local, correction):
+        now = super().__new__(cls, float(local) - float(correction))
+        now.step = max(math.ulp(local), math.ulp(correction), math.ulp(now))
+        return now
+
+
+def _clock_step(value):
+    return value.step if isinstance(value, _CorrectedTime) else math.ulp(value)
+
+
 def _within_interval(end, start, low, high):
     """Compare a time difference with inclusive limits at the clocks' precision."""
     if not _finite(end) or not _finite(start):
         return False
     # At Unix epochs, subtracting two rounded readings can put an exact
     # 200 ms interval just above .2. Allow one clock step, at most 1 µs.
-    tolerance = min(1e-6, max(math.ulp(end), math.ulp(start), math.ulp(1.0)))
+    tolerance = min(_MAX_CLOCK_STEP, max(_clock_step(end), _clock_step(start), math.ulp(1.0)))
     return low - tolerance <= end - start <= high + tolerance
 
 
@@ -131,7 +147,8 @@ def _supported(info):
             return False
     return (
         info.type().upper() == "EEG"
-        and 1 <= info.channel_count() <= 64
+        # Discovery counts all columns. Confirm their types from the full XML below.
+        and 1 <= info.channel_count() <= 64 + 12 + 1
         and 2 <= info.nominal_srate() <= 4096
     )
 
@@ -163,7 +180,7 @@ def _synchronize(inlet, stop):
     raise RuntimeError("Could not synchronize with the selected LSL source.")
 
 
-def _clock_now(lsl, inlet, stamps, wall_clock=None, *, timeout=0.2):
+def _clock_now(lsl, inlet, stamps, wall_clock=None, *, timeout=0.2, not_before=None):
     """Return (now, use_unix_clock) for a fresh tail, otherwise (None, None).
 
     Keep the proposed clock only after validating the entire batch. Once a
@@ -176,15 +193,24 @@ def _clock_now(lsl, inlet, stamps, wall_clock=None, *, timeout=0.2):
     if (stamps is None or not len(stamps) or not _finite(stamps[-1])
             or not _finite(correction) or not _finite(local_now) or not _finite(wall_now)):
         return None, None
-    local_now -= correction
+    local_now = _CorrectedTime(local_now, correction)
     last = stamps[-1]
     if wall_clock is None:
         # Studio may send Unix seconds. Never compute an offset from a sample
         # itself, which would make stale data look current.
         wall_clock = abs(wall_now - last) < abs(local_now - last)
     now = wall_now if wall_clock else local_now
-    if not _fresh(now, last):
+    # If the original clock cannot resolve a microsecond, cancellation can
+    # make even an invalid first batch look fresh. Unix time is independent.
+    if (not wall_clock and local_now.step > _MAX_CLOCK_STEP) or not _fresh(now, last):
         return None, None
+    if not_before is not None:
+        # The tail can be fresh even if the packet began before this trial.
+        # Use the same clock and the same offset as the freshness check.
+        local_start, wall_start = not_before
+        start = wall_start if wall_clock else _CorrectedTime(local_start, correction)
+        if _clock_step(start) > _MAX_CLOCK_STEP or not _within_interval(stamps[0], start, 0, math.inf):
+            return None, None
     return now, wall_clock
 
 
@@ -202,11 +228,16 @@ def _channels(info):
     nodes = metadata.findall("./desc/channels/channel")
     if len(nodes) != info.channel_count():
         raise ValueError("Missing or incomplete LSL channel description.")
+    kinds = [node.findtext("type", "").strip().upper() for node in nodes]
+    if len(nodes) > 64:
+        declared = Counter(kinds)
+        if (declared.keys() - {"EEG", "IMU", "TRIGGER"} or declared["EEG"] > 64
+                or declared["IMU"] > 12 or declared["TRIGGER"] > 1):
+            raise ValueError("Expected up to 64 EEG channels, 12 IMU axes and one trigger.")
     labels = [node.findtext("label", "").strip() for node in nodes]
     counts = Counter(labels)
     columns = {}
-    for index, (node, label) in enumerate(zip(nodes, labels)):
-        kind = node.findtext("type", "").strip().upper()
+    for index, (node, label, kind) in enumerate(zip(nodes, labels, kinds)):
         unit = node.findtext("unit", "").strip().casefold()
         if not label or counts[label] != 1 or label.upper().startswith(("TRIG", "IMU")):
             continue

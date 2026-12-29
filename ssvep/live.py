@@ -52,11 +52,13 @@ def _continuous(stamps, rate, previous):
 
 
 def live_steps(
-    config, source_id: str, *, stop: Event | None = None,
+    config, source_id: str, *, stop: Event | None = None, trial: bool = False,
 ) -> Iterator[list[list[float]] | None]:
     """Yield complete steps of EEG samples in µV, in configured channel order.
 
     Pass each result, including None on a gap, directly to Controller.push().
+    For trial collection, reject batches beginning before this subscription
+    was requested, including samples buffered at a sender.
     Set stop or close the iterator to unsubscribe. A lost outlet ends the
     iterator after a final None. Selecting another source requires a new call.
     """
@@ -69,6 +71,7 @@ def live_steps(
     rate, duration = cfg["sample_rate_hz"], cfg["step_s"]
     size = round(rate * duration)
     lsl = signal._pylsl()
+    not_before = (lsl.local_clock(), signal.time()) if trial else None
     source = signal._resolve_source(lsl, source_id, stop)
     if source is None:
         return
@@ -94,7 +97,9 @@ def live_steps(
                 if block is not None and not stop.is_set():
                     rows, stamps = block
                     if _continuous(stamps, rate, previous):
-                        _, candidate = signal._clock_now(lsl, inlet, stamps, wall_clock)
+                        _, candidate = signal._clock_now(
+                            lsl, inlet, stamps, wall_clock, not_before=not_before,
+                        )
             except RuntimeError:
                 break
             if stop.is_set():

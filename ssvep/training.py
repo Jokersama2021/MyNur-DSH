@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 
+from .decision import confidence_gate
 from .paradigm import _same, validate_plan
 from .settings import DEFAULTS, normalize
 
@@ -82,10 +83,33 @@ def _centroids(trials, size):
             for group in groups]
 
 
+def _peak_target(cfg, scores):
+    first, second = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)[:2]
+    accepted, _ = confidence_gate(scores[first], scores[second], cfg)
+    return first if accepted else None
+
+
+def mapping_diagnostic(dataset, config) -> dict:
+    """Compare gated, single-window CCA peaks with planned labels.
+
+    Abstentions count as misses. This does not evaluate temporal confirmation,
+    fit a model, or change whether the supervised validation passes.
+    """
+    data = _dataset(dataset, config)
+    cfg = data["plan"]["config"]
+    matches = abstentions = 0
+    for trial in data["trials"]:
+        peak = _peak_target(cfg, trial["scores"])
+        if peak is None:
+            abstentions += 1
+        elif peak == trial["target"]:
+            matches += 1
+    total = len(data["trials"])
+    return dict(matches=matches, total=total, abstentions=abstentions, agreement=matches / total)
+
+
 def _classify(centroids, cfg, scores):
-    # Use the same CCA confidence gate for held-out and future predictions.
-    first, second = sorted(scores, reverse=True)[:2]
-    if first < cfg["min_score"] or first - second < cfg["min_margin"]:
+    if _peak_target(cfg, scores) is None:
         return None
     distances = sorted((math.dist(scores, center), i) for i, center in enumerate(centroids))
     if math.isclose(distances[0][0], distances[1][0], rel_tol=0, abs_tol=1e-12):

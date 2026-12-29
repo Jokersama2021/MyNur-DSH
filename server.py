@@ -17,7 +17,7 @@ from projects import DEFAULTS, ID_PATTERN, PALETTES, TITLES, ToolError, parse_js
 from signals import SCENARIOS
 from ssvep.settings import SETTINGS_SCHEMA
 from ssvep.synthetic import SCENARIOS as SSVEP_SCENARIOS
-from ssvep_projects import PRESETS, catalogue, run_ssvep_tool
+from ssvep_projects import PRESETS, VERSION, catalogue, run_ssvep_tool
 
 PROTOCOL = "2025-11-25"
 MAX_LINE = 64 * 1024
@@ -161,7 +161,7 @@ class Session:
             result = {
                 "protocolVersion": PROTOCOL,
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "mynur", "version": "0.2.0"},
+                "serverInfo": {"name": "mynur", "version": VERSION},
             }
         elif method == "ping":
             result = {}

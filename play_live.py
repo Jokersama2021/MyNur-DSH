@@ -162,6 +162,7 @@ def main():
     try:
         with GameServer(args.project, args.source_id, args.channel) as game:
             print("Open on this computer. Press Ctrl+C here to quit.", flush=True)
+            print("Stop before impedance tests. Test waves can trigger actions.", file=sys.stderr, flush=True)
             print(game.url, flush=True)
             if not args.no_browser:
                 webbrowser.open(game.url)

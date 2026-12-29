@@ -2,6 +2,7 @@
 """Create standalone projects. No imports from the destination, even for simulation."""
 
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from ssvep.settings import DEFAULTS, load_config, normalize
 from ssvep.synthetic import SCENARIOS, run_demo
 
 
+VERSION = "0.2.1"
 PRESETS = ("grid", "reader")
 _ROOT = Path(__file__).resolve().parent
 _LIMIT = 96 * 1024
@@ -98,6 +100,20 @@ def _create(root, project_id, config, preset):
             output.write(payload)
 
 
+# One fingerprint per released core, never a union of individual file versions.
+# Configuration and the editable controller are checked separately.
+_PRIOR_CORES = {
+    "4c72d8c8adbc91941d94331c21f793b66ba3af2f694e0e7b1498a264e03de617": "0.2.0",
+}
+
+
+def _fingerprint(files):
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        digest.update(name.encode("ascii") + b"\0" + hashlib.sha256(files[name]).digest())
+    return digest.hexdigest()
+
+
 def _inspect(root, project_id):
     _check_root(root, create=False)
     folder = root / project_id
@@ -111,15 +127,18 @@ def _inspect(root, project_id):
             raise ToolError("invalid_config", "请把 config.json 保存为 UTF-8。") from None
         except ValueError as exc:
             raise ToolError("invalid_config", str(exc)) from None
-        for target, source in _CORE.items():
-            if _read_regular(folder / target, _LIMIT).replace(b"\r\n", b"\n") != _installed(source):
-                raise ToolError("core_changed", f"{target} 与当前模板不一致。请保留原件，另建项目对照。")
+        core = {name: _read_regular(folder / name, _LIMIT).replace(b"\r\n", b"\n")
+                for name in _CORE}
+        changed = [name for name, source in _CORE.items() if core[name] != _installed(source)]
+        version = _PRIOR_CORES.get(_fingerprint(core)) if changed else VERSION
+        if version is None:
+            raise ToolError("core_changed", f"{changed[0]} 与当前模板不一致。请保留原件，另建项目对照。")
         code = _read_regular(folder / "controls.py", _LIMIT).replace(b"\r\n", b"\n")
         adapter = next((key for key, name in _CONTROLS.items() if code == _installed(name)), "custom")
         _check_adapter(adapter, config)
     except FileNotFoundError:
         raise ToolError("incomplete_project", "缺少配置、控制端或识别文件，请核对作品目录。") from None
-    return config, adapter
+    return config, adapter, version
 
 
 def _simulate(config, scenario):
@@ -137,7 +156,7 @@ def _simulate(config, scenario):
 
 def _rehearse(config, markers):
     from ssvep.paradigm import make_plan, synthetic_dataset
-    from ssvep.training import fit_validated, validate_runs
+    from ssvep.training import fit_validated, mapping_diagnostic, validate_runs
 
     if type(markers) is not bool:
         raise ToolError("invalid_markers", "markers 只能是布尔值 true 或 false。")
@@ -153,6 +172,7 @@ def _rehearse(config, markers):
     if not markers:
         result["next"] = "无标签演练完成。可以用免训练 CCA，监督训练另需带标记的独立轮次。"
         return result
+    result["mapping_diagnostic"] = mapping_diagnostic(data, config)
     report = validate_runs(data, config)
     result["validation"] = {key: report[key] for key in (
         "method", "accuracy", "passed", "recall", "confusion", "abstentions",
@@ -173,8 +193,9 @@ def run_ssvep_tool(root, name, args):
         adapter = args.get("preset", "grid")
         config = _parameters(args.get("config", {}), adapter)
         _create(root, project_id, config, adapter)
+        version = VERSION
     else:
-        config, adapter = _inspect(root, project_id)
+        config, adapter, version = _inspect(root, project_id)
     # Deliberately omit local channel names, custom code, paths and samples.
     result = {
         "ok": True, "project_id": project_id, "entry": project_id + "/main.py",
@@ -182,8 +203,18 @@ def run_ssvep_tool(root, name, args):
         "channel_count": len(config["channels"]),
         "parameters": {key: config[key] for key in DEFAULTS if key != "channels"},
     }
+    result["template_version"] = version
+    notices = []
     if adapter == "custom":
-        result["notice"] = "控制端已修改。仅核对内核和参数，未执行或验证 controls.py。"
+        notices.append("控制端已修改。仅核对内核和参数，未执行或验证 controls.py。")
+    if name in ("simulate_ssvep_project", "rehearse_experiment"):
+        result["simulation_version"] = VERSION
+        if version != VERSION:
+            notices.append(f"本次使用插件 {VERSION} 和旧项目配置演练，未执行旧版内核。")
+    if version != VERSION:
+        notices.append(f"保留了 {version} 项目。升级请另建目录，再迁移配置和控制端。")
+    if notices:
+        result["notice"] = "".join(notices)
     try:
         if name == "validate_ssvep_project":
             result.update(valid=True, scope="core_and_config")

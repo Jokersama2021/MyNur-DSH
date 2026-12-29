@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ssvep.settings import normalize
 from ssvep.synthetic import SCENARIOS, run_demo
+from starter.main import _status
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,6 +59,7 @@ class StarterTests(unittest.TestCase):
         text = self.launch().stdout
         self.assertIn("合成演示", text)
         self.assertIn("left → right → up → down", text)
+        self.assertIn("先进入项目目录，再运行 python main.py --scenario dropout", text)
         boards = [line.strip() for line in text.splitlines() if line.strip().startswith("|")]
         self.assertEqual(len(boards), 25)
         positions = []
@@ -98,8 +100,32 @@ class StarterTests(unittest.TestCase):
         self.assertIn("输出   undo-1", text)
         self.assertNotIn("@", text)
         self.configure(min_score=1)
-        self.assertIn("共触发 0 次动作", self.launch().stdout)
+        self.assertIn("共发出 0 条命令", self.launch().stdout)
         self.assertIn("当前配置的合成结果", self.launch(entry="selftest.py").stdout)
+
+    def test_near_threshold_output_names_failed_checks(self):
+        def status(state, score, margin):
+            return _status(dict(state=state, score=score, margin=margin), self.config, "sequence")
+
+        self.assertIn("分差 0.100012", status("active", 0.78, 0.100011846))
+        low = status("uncertain", 0.78, 0.099931565)
+        self.assertIn("分差 0.099932", low)
+        self.assertIn("分差低于 0.1", low)
+        self.assertNotIn("得分低于", low)
+        both = status("uncertain", 0.54999999, 0.09999999)
+        self.assertIn("得分低于 0.55、分差低于 0.1", both)
+        self.assertIn("0.54999999", both)
+        self.assertIn("0.09999999", both)
+        self.config["min_margin"] = 0.6
+        self.assertIn("分差略低于 0.6（显示值已舍入）", status("uncertain", 0.601, 0.6))
+
+    def test_reader_counts_commands_even_at_page_boundary(self):
+        reader = ROOT / "examples" / "reader"
+        self.configure(**json.loads((reader / "config.json").read_text(encoding="utf-8")))
+        self.write("controls.py", (reader / "controls.py").read_text(encoding="utf-8") + "\nSTART_PAGE = 1\n")
+        text = self.launch().stdout
+        self.assertIn("已到第一页", text)
+        self.assertIn("共发出 2 条命令。previous → next", text)
 
     def test_invalid_config_fails_before_loading_controls_or_discovering_sources(self):
         self.write("controls.py", 'raise AssertionError("Unexpected control initialization")')

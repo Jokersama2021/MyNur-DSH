@@ -2,9 +2,17 @@
 """Turn contiguous SSVEP windows into single, confirmed command events."""
 
 from collections import deque
+from fractions import Fraction
 
 from . import engine
 from .settings import normalize
+
+
+def confidence_gate(best, second, config):
+    """Compare decimal score differences without an arbitrary tolerance."""
+    gap = Fraction(str(best)) - Fraction(str(second))
+    accepted = best >= config["min_score"] and gap >= Fraction(str(config["min_margin"]))
+    return accepted, float(gap)
 
 
 def _empty(state):
@@ -55,9 +63,9 @@ class Controller:
         scores = list(map(float, values))
         first, second = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)[:2]
         best = scores[first]
-        margin = best - scores[second]
+        accepted, margin = confidence_gate(best, scores[second], cfg)
         command = None
-        if best < cfg["min_score"] or margin < cfg["min_margin"]:
+        if not accepted:
             # Valid samples can still contribute to the next overlapping window.
             self._release()
             state = "uncertain"

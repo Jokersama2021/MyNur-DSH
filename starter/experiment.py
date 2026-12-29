@@ -117,7 +117,7 @@ def _collect(plan, config, source_id):
     print("本地采集只保存计划和每次的 CCA 分数。请自行安排外部范式，按回车不代表刺激起点。")
     if not plan["markers"]:
         print("无标记计划，不记录目标标签，不能用于监督训练。")
-    _confirm("请确认设备已连接、已在 MyNur Studio 检查信号、获准共享并已开启 LSL。")
+    _confirm("请确认设备已连接、已在 MyNur Studio 检查信号、获准共享并已开启 LSL。仅用正常采集，测阻抗前先停止接收。")
 
     from ssvep.collection import collect
 
@@ -145,7 +145,7 @@ def _run(args, config):
                 reason = "请核对来源、采样率和通道名。"
             print("本地输入检查未通过。" + reason, file=sys.stderr)
             return 1
-        print(f"本地输入检查通过，收到 {summary['samples']} 个样本。仅检查传输和窗口，不代表电极接触合格。")
+        print(f"本地输入检查通过，收到 {summary['samples']} 个样本。仅检查传输和窗口，不代表电极接触合格。测阻抗前先停止接收。")
         return 0
 
     if step == "plan":
@@ -166,12 +166,19 @@ def _run(args, config):
         if not plan["markers"]:
             message += "无标记，不能用于监督训练。"
     elif step == "validate":
-        from ssvep.training import validate_runs
+        from ssvep.training import mapping_diagnostic, validate_runs
 
-        result = validate_runs(_read(args.data), config)
+        data = _read(args.data)
+        result = validate_runs(data, config)
+        mapping = mapping_diagnostic(data, config)
         status = "通过" if result["passed"] else "未通过，不能拟合模型"
         message = (f"{ORIGIN[result['origin']]} · 整组留出验证{status}。"
-                   f"准确率 {result['accuracy']:.1%}，已保存报告。")
+                   f"离线分类准确率 {result['accuracy']:.1%}，已保存报告。\n"
+                   f"单窗映射一致率 {mapping['agreement']:.1%}。达标且最高分目标与计划标签一致 "
+                   f"{mapping['matches']}/{mapping['total']}，拒判 {mapping['abstentions']} 次计为未命中。\n"
+                   "离线验证无法证明实时控制有效。请另测 main.py 的连续确认和实际动作。")
+        if mapping["matches"] + mapping["abstentions"] < mapping["total"]:
+            message += "有达标窗口的目标与标签不一致，请核对频率、命令与外部试次顺序。"
         if result["origin"] == "synthetic":
             message += "合成演练的结果不代表真实表现。"
     elif step == "fit":
@@ -185,7 +192,11 @@ def _run(args, config):
         model = _read(args.model)
         index = predict(model, config, args.scores)
         label = "不确定" if index is None else f"{config['commands'][index]} · {config['frequencies_hz'][index]:g} Hz"
-        print(f"{ORIGIN[model['origin']]}模型 · 离线预测  {label}。未触发动作。")
+        message = f"{ORIGIN[model['origin']]}模型 · 离线预测  {label}。未触发动作。"
+        peak = max(range(len(args.scores)), key=args.scores.__getitem__)
+        if index is not None and index != peak:
+            message += f"单窗 CCA 最高分目标为 {config['commands'][peak]}，请核对映射。"
+        print(message)
         return 0
 
     _write(args.out, result)
@@ -226,7 +237,7 @@ def main(argv=None):
             "plan": "请检查组数、重复次数和随机种子。",
             "simulate": "请核对计划与当前配置。",
             "check": "请检查本地 LSL、来源 ID、采样率和通道。",
-            "collect": "请核对计划、本地 LSL 和信号连续性。未回退到合成数据。",
+            "collect": "请核对计划、本地 LSL、信号连续性及是否混入确认前的样本。未回退到合成数据。",
             "validate": "请使用与当前配置一致、带标记且至少有三组独立试次的数据。",
             "fit": "请对同一份数据重新验证，确认报告通过且参数未变。",
             "predict": "请检查模型、配置和按频率顺序输入的 CCA 分数。",
