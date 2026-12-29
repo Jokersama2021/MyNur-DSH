@@ -109,6 +109,8 @@ footer { display:flex;gap:12px;justify-content:space-between;align-items:center;
 footer div { display:flex;gap:18px;flex-wrap:wrap }
 footer a { display:inline-flex;align-items:center;min-height:40px }
 main { min-height:20rem }
+/* Keep navigation above a newly exposed fragment. Unscripted sections stack normally. */
+main:has(> section[hidden]) > section:target { scroll-margin-top:100vh }
 p,li,small,code { overflow-wrap:anywhere }
 
 @media(prefers-color-scheme:dark) {
@@ -250,15 +252,15 @@ p,li,small,code { overflow-wrap:anywhere }
     <div>
       <div class="tag">信号体验课　·　约 8 分钟</div>
       <h1 id="welcome">差一颗星，门槛怎么调？</h1>
-      <p>调一调得星门槛，帮小船点亮最后一颗星。</p>
+      <p>集齐 5 颗星，帮小船回港。</p>
       <a href="Classroom/00-Start.html" class="cta">开始三道挑战 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
     </div>
   </div>
   <div class="tiles">
     <a href="Classroom/Lab.html" aria-label="打开作品工坊，编辑灯塔或飞车">
-      <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 12h11m5 0h2M3 18h4m5 0h9M8 4h5v4H8zm6 6h5v4h-5zm-7 6h5v4H7z"/></svg></span><span><strong>作品工坊</strong><small>调规则，试玩灯塔和飞车，下载作品。</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+      <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 12h11m5 0h2M3 18h4m5 0h9M8 4h5v4H8zm6 6h5v4h-5zm-7 6h5v4H7z"/></svg></span><span><strong>作品工坊</strong><small>试玩灯塔和飞车，改完下载。</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
     <a href="Classroom/Replay.html" aria-label="打开信号回放，观察翻页器和棋盘">
-      <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12c0-5 4-9 9-9a9 9 0 1 1-8 13m-3-7 2 3 3-3m4-1 6 4-6 4Z"/></svg></span><span><strong>信号回放</strong><small>信号断了，翻页器和棋盘会停在哪一步？</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+      <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12c0-5 4-9 9-9a9 9 0 1 1-8 13m-3-7 2 3 3-3m4-1 6 4-6 4Z"/></svg></span><span><strong>信号回放</strong><small>看翻页器和棋盘怎样应对断流。</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
   </div>
   <section class="try" hidden aria-labelledby="tryTitle">
     <div>
@@ -314,7 +316,7 @@ p,li,small,code { overflow-wrap:anywhere }
   <details><summary>2　创建一个六星灯塔游戏</summary>
     <p>在上一步的目录运行。创建失败请先停下。遇到重名，请保留原件，另选短名，并同步修改下方路径和请求。</p>
     <pre id="create" data-copy="复制命令">python -B create.py harbor6 --output-root ".\我的 作品" --threshold 0.83 --goal 6</pre>
-    <p>打开 <code>我的 作品\harbor6\index.html</code>。用综合演示，门槛 83% 时第 26 秒点亮第 6 颗星。若要在两个宿主里复用项目，请把同一个「我的 作品」文件夹设为输出根目录，短名填 <code>harbor6</code>。</p>
+    <p>打开 <code>我的 作品\harbor6\index.html</code>。用综合演示，门槛 83% 时第 26 秒点亮第 6 颗星。在客户端试算时，输出根目录填「我的 作品」文件夹的完整绝对路径。短名填 <code>harbor6</code>。两个宿主都选同一个父目录，别选里面的 <code>harbor6</code> 文件夹。</p>
   </details>
   <details><summary>3　用客户端只试算，不重写原作</summary>
     <p>在已配置好本版 MCP 或 DSH 插件的客户端中，确认输出目录和项目短名后，试试这条请求。</p>
@@ -338,6 +340,7 @@ p,li,small,code { overflow-wrap:anywhere }
 const tabs=[...document.querySelectorAll('nav a')];
 function selectPage() {
   const selected=tabs.find(el=>el.hash===location.hash)||tabs[0];
+  if(selected.hasAttribute('aria-current'))return false;
   for(const el of tabs){
     const active=el===selected;
     const panel=document.getElementById(el.hash.slice(1));
@@ -346,6 +349,7 @@ function selectPage() {
     else el.removeAttribute('aria-current');
   }
   document.title=selected.textContent.trim()+' · MyNur 离线实验室';
+  return true;
 }
 selectPage();
 for(const tab of tabs)tab.addEventListener('click',ev=>{
@@ -475,7 +479,7 @@ if(globalThis.navigation?.updateCurrentEntry && location.protocol==='file:'){
 const sections=[...document.querySelectorAll('details')];
 const controls=[...document.querySelectorAll('a,button,summary')];
 // A hash traversal can leave the old navigation link focused outside the viewport.
-let previousFocus, focusTimer;
+let focusTimer;
 function remember(freshVisit=false) {
   clearTimeout(focusTimer);
   const tab=tabs.findIndex(el=>el.hasAttribute('aria-current'));
@@ -488,7 +492,7 @@ function remember(freshVisit=false) {
     }
   } catch {}
 }
-function restore() {
+function restore(previousFocus) {
   let entry;
   try { entry=history.state?.start; } catch {}
   if(!Number.isInteger(entry?.tab)||!tabs[entry.tab]?.hasAttribute('aria-current')||
@@ -520,16 +524,19 @@ document.addEventListener('click',event=>{
 window.addEventListener('pagehide',()=>clearTimeout(focusTimer));
 const disclosures=new MutationObserver(remember);
 for(const section of sections)disclosures.observe(section,{attributeFilter:['open']});
-window.addEventListener('popstate',()=>{ previousFocus=document.activeElement; });
-window.addEventListener('hashchange',()=>{
-  selectPage();
+// Tab or reload can arrive before hashchange. Commit the panel on popstate
+// and keep hashchange as a fallback for viewers that only signal a new hash.
+function changePage() {
+  const previousFocus=document.activeElement;
+  if(!selectPage())return;
   clearTimeout(focusTimer);
-  if(!restore()){
+  if(!restore(previousFocus)){
     window.scrollTo(0,0);
     remember();
   }
-  previousFocus=null;
-});
+}
+window.addEventListener('popstate',changePage);
+window.addEventListener('hashchange',changePage);
 window.addEventListener('pageshow',event=>{
   if(event.persisted&&document.activeElement===document.body)restore();
 });

@@ -110,6 +110,16 @@ try {
     return document.activeElement===target;
   }));
 
+  const openTools = async ()=>{
+    // Check the interval before hashchange even when the browser dispatches it immediately.
+    await page.evaluate(()=>window.addEventListener('popstate',()=>{
+      window.toolsReady = !document.querySelector('#tools').hidden;
+    },{once:true}));
+    await page.locator('nav a[href="#tools"]').press('Enter');
+    await key('Tab');
+    assert(await page.evaluate(()=>window.toolsReady));
+    assert(await page.locator('#tools a:focus').count());
+  };
   // Rapid keyboard review must leave enough navigation quota to change panels.
   await page.evaluate(()=>{
     const replace = history.replaceState.bind(history);
@@ -118,7 +128,7 @@ try {
   });
   for (let i=0; i<220; i++) await key(i%2 ? 'Shift+Tab' : 'Tab');
   assert(await page.evaluate(()=>window.writes < 100));
-  await page.locator('nav a[href="#tools"]').press('Enter');
+  await openTools();
   await active('tools');
 
   // A viewer may restrict access to history while still supporting local links.
@@ -128,8 +138,7 @@ try {
     history.replaceState = denied;
   });
   await page.goto(home+'?isolated');
-  await page.locator('nav a[href="#tools"]').press('Enter');
-  // A hash navigation returns before hashchange has revealed the new panel.
+  await openTools();
   await page.locator('nav [aria-current=page][href="#tools"]').waitFor();
   assert.equal(page.url(),home+'?isolated#tools');
   await page.locator(step).press('Enter');
