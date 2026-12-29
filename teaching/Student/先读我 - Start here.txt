@@ -3,7 +3,9 @@ MyNur   ·   信号体验课   /   Student activities   ·   82f3514d
 把整个 ZIP 解压到同一文件夹，打开 00-Open.html。所有练习都使用合成信号，不用账号或设备。
 
 1. 只打开一次 Student-Worksheet.html。保留该标签页，切换中英文不会清空作答。
-   作答不会自动保存。刷新或关闭前，可打印或另存为 PDF，请关掉浏览器页眉页脚。也可用「预测记录单.pdf」或纸笔。
+   作答不会自动保存。要离线续填，点「保存草稿」下载 JSON。刷新或关闭前，在浏览器下载记录中确认下载完成。
+   下次点「打开草稿」，选择本机保存的记录单 JSON。若已有作答，先核对再确认替换。导入后若未继续编辑，可撤销导入。
+   请勿填写个人信息，也不要把草稿发给同学。打印或另存为 PDF 时请关闭浏览器页眉页脚。PDF 不能导回。也可用「预测记录单.pdf」或纸笔。
 2. 打开 00-Start.html，完成三道挑战。请在支持 JavaScript 的浏览器中使用。
 3. 分别打开 workshop83.html 和 workshop84.html，两局都选「综合演示」，记录各自的星数。
 4. 打开 Lab.html，点「打开作品」或「打开」，逐一选入这两份游戏，查看预计集齐时间。保留原件。
@@ -14,8 +16,12 @@ Extract the whole ZIP into one folder and open 00-Open.html. The signals are sim
 No sign-in, sensor or software installation is needed. Use a browser with JavaScript enabled.
 
 1. Open Student-Worksheet.html once and keep that tab open. Language changes keep your answers.
-   There is no autosave. Print or save to PDF before closing or reloading. Turn browser headers and footers off.
-   You can also use Student-Worksheet.pdf or spare paper.
+   There is no autosave. To continue offline later, select Save draft to download a JSON file.
+   Before reloading or closing the tab, check that the download has finished in your browser.
+   Next time, select Open draft and choose the worksheet JSON file on your device. If you already have answers,
+   review the draft before confirming replacement. You can undo the import until you edit the worksheet again.
+   Do not enter personal information or send drafts to classmates. Turn off browser headers and footers when printing
+   or saving a PDF. PDFs are for printing and cannot be imported. You can also use Student-Worksheet.pdf or spare paper.
 2. Open 00-Start.html and try the three challenges.
 3. Play workshop83.html and workshop84.html with 综合演示 (mixed) and record both scores.
 4. In Lab.html, use 打开作品 or 打开 (Open) to inspect each file. Keep both originals.

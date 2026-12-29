@@ -5,7 +5,10 @@ MyNur　·　差一颗星，门槛怎么调？　/　English below
 该 ZIP 含学生版的课堂、工坊和回放，两份灯塔作业，以及中英文空白记录单。
 请让学生完整解压后打开 00-Open.html，保留文件名和完整目录。两份作业也可独立双击试玩。
 记录单 Student-Worksheet.html 只需打开一次。切换标签页完成练习，切回即可填写。
-误删文字可在原输入框按 Ctrl+Z 撤销，Mac 用 ⌘Z。记录单不会自动保存。请在刷新或关闭前打印或保存成 PDF。填写内容较长时请保存全部页面。中英文空白 PDF 各一页，可供手写。
+误删文字可在原输入框按 Ctrl+Z 撤销，Mac 用 ⌘Z。记录单不会自动保存。
+要离线续填，请学生点「保存草稿」下载 JSON，刷新或关闭前在浏览器下载记录中确认下载完成。
+下次点「打开草稿」，选择本机保存的记录单 JSON。若已有作答，先核对再确认替换。导入后若未继续编辑，可撤销导入。
+提醒学生不要填写个人信息，也不要把草稿发给同学。PDF 用于打印，不能导回记录单。填写内容较长时请保存全部页面。中英文空白 PDF 各一页，可供手写。
 
 教师先打开 Start-Teacher.html，选「只投问题」进入 Present.html。中英各五题，页面不含解答。
 左右方向键翻页，数字按钮可直接选题。按 B 暂时黑屏，再按 B 或轻触屏幕恢复。投影前请先进入提问页。
@@ -34,7 +37,9 @@ Share only MyNur-Student-Kit-82f3514d.zip. Unzip it into a new folder and open 0
 
 Before showing your screen, open Start-Teacher.html, choose English and select Present questions. The five questions have no answer key. Use the left and right arrows to navigate. Press B to blank the screen, then B again to resume. Without JavaScript, scroll through the questions or use Questions-en.pdf. Questions-zh.pdf contains the same prompts in Chinese.
 
-In pairs, keep one worksheet tab open and switch back to it after each activity. Save all pages to PDF before closing. For paper copies, use the blank Student-Worksheet.pdf. Turn off browser print headers and footers to hide local paths.
+In pairs, keep one worksheet tab open and switch back to it after each activity. There is no autosave. To continue offline later, have students select Save draft to download a JSON file. Before reloading or closing the tab, check that the download has finished in the browser.
+To resume, select Open draft and choose the worksheet JSON file on the device. If the worksheet already has answers, review the draft before confirming replacement. Students can undo the import until they edit the worksheet again. Remind them to leave out personal information and never send drafts to classmates.
+PDFs are for printing and cannot be imported. Save all pages when exporting to PDF. For paper copies, use the blank Student-Worksheet.pdf. Turn off browser print headers and footers to hide local paths.
 
 Keep the handout and illustrated guide for preparation. The first page of the handout shows results. Page 10 gives the 83% example and page 11 has lesson answers. Let students predict before showing them.
 

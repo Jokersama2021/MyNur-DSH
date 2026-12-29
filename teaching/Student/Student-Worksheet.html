@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-6ve2WRBTvLBAhUsIwyYuS5gcoqKKTTC1MLTcrYicnNs='; script-src 'sha256-+LgOXAtOoRDspd92oY7IhRuvYdv2qsyec5woMZmLUgc='; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-4qJcGe2Yy545ARwJr51jenxOXtbseSPK2IoKn/+CIKQ='; script-src 'sha256-7qUngyWrd7hLuD+d+h9bXJFhQZ0GbTy1Y/Ts0c/57Z4='; base-uri 'none'; form-action 'none'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MyNur · 预测记录单</title>
 <style>
@@ -17,11 +17,11 @@ main,.bar{max-width:970px;margin:auto}
 .actions,.buttons,.top,.mark,h2,.write{display:flex;align-items:center}
 .actions,.buttons,.top,h2{gap:10px}
 .actions{justify-content:space-between}
-.buttons{gap:6px}
+.buttons{gap:3px;background:#e1ebe7;border-radius:13px;padding:3px}
+.buttons button{background:transparent;border-color:transparent;font-weight:400;padding-inline:13px}
 button,textarea{font:inherit;color:inherit}
 button{background:white;border-radius:10px;border:1px solid var(--line);padding:5px 14px;min-height:44px;font-weight:600;cursor:pointer}
-button[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:currentColor;text-decoration:underline;text-underline-offset:4px}
-#print{background:var(--accent);color:white;border-color:var(--accent)}
+.buttons button[aria-pressed=true]{background:white;color:#074942;box-shadow:0 1px 4px #143d3221;font-weight:700}
 :focus-visible{outline:3px solid #005cb2;outline-offset:3px}
 .bar p{color:var(--dim);font-size:.92rem}
 main{background:white;border:1px solid #d5e4df;border-radius:18px;padding:36px 46px 22px;margin-bottom:28px}
@@ -66,8 +66,63 @@ footer{font-size:.9rem;margin-top:26px;padding-top:12px;border-top:1px solid var
  .games code{font-size: .88rem}.games strong{min-width:40px}
 }
 @media(forced-colors:active){textarea,button,#print,button[aria-pressed=true]{border:1px solid ButtonText}:focus-visible{outline-color:Highlight}}
+.actions,.file-actions,.summary,.counts,.feedback,.decisions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.file-actions{margin-left:auto}
+.file-actions button,#back-save{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.file-actions svg,#back-save svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+button:hover:not(:disabled),summary:hover{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+button:active:not(:disabled){box-shadow:inset 0 0 0 1px}
+#draft-save,#draft-apply{color:white;background:var(--accent);border-color:var(--accent)}
+#draft-save:hover,#draft-apply:hover{background:#034a3b}
+.summary{justify-content:space-between;gap:0 14px;margin-top:8px}
+.counts{font-size:.9rem;gap:10px;color:var(--dim)}
+#progress-count{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}
+progress{display:block;accent-color:var(--accent);width:124px;height:7px;border:0;border-radius:10px;background:#d1e2db;overflow:hidden}
+progress::-webkit-progress-bar{background:#d1e2db}
+progress::-webkit-progress-value{background:var(--accent)}
+#jump,.text-action,summary{border:0;background:transparent;color:var(--accent);cursor:pointer;font-weight:600;font-size:.9rem;text-underline-offset:4px}
+#jump,.text-action{padding:5px 6px;text-decoration:underline}
+details{flex:1 1 218px;text-align:right}
+details[open]{flex-basis:100%}
+summary{width:fit-content;margin-left:auto;line-height:1.4;padding:10px 0}
+details[open] summary,details p{text-align:left;margin-left:0}
+.bar details p{margin:0 0 6px;max-width:86ch}
+.bar .caution{margin-top:2px;font-size:.89rem;line-height:1.55}
+.feedback{gap:4px 12px}
+#draft-status:not(:empty){flex:1 1 240px;margin:9px 0 0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--soft);color:#12463a;overflow-wrap:anywhere}
+#draft-status[data-problem]:not(:empty){background:#fff1dc;border-color:#aa530a;color:#683508}
+#draft-status:empty{margin:0}
+#draft-undo{margin-top:8px}
+#draft-dialog{border:1px solid var(--line);border-radius:18px;padding:24px;max-width:min(29rem,calc(100% - 24px));max-height:calc(100% - 32px);color:var(--ink);box-shadow:0 12px 40px #092a2733;overflow-wrap:anywhere}
+#draft-dialog::backdrop{background:#0a282988}
+#draft-dialog h2{margin:0}
+#draft-dialog p{color:var(--dim)}
+.decisions{justify-content:flex-end;margin-top:22px;gap:12px}
+#draft-cancel{border-color:var(--accent);color:var(--accent)}
+.return{display:flex;justify-content:flex-end;margin-top:20px}
+@media screen and (max-width:750px){
+ .bar .actions{gap:10px}
+ .file-actions{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .file-actions button{padding:6px 2px;height:100%;line-height:1.22;overflow-wrap:anywhere}
+ .file-actions svg{width:16px;height:16px}
+ .summary{margin:2px 0;gap:0 4px}
+ .counts{gap:6px;flex:1 1 auto}
+ progress{width:clamp(46px,19vw,114px)}
+ .bar .caution{font-size:.86rem}
+ details{flex:0 1 auto}
+ #draft-dialog{padding:19px}
+ .decisions button{flex:1 1 100%}
+}
+@media screen and (max-width:460px){
+ .file-actions svg{display:none}
+ .counts{justify-content:space-between}
+ #jump{padding-inline:2px}
+ details{flex-basis:100%}
+ summary{margin-left:0;padding:8px 0}
+}
+@media(forced-colors:active){#draft-apply,#draft-save,#draft-cancel,#draft-dialog{border:1px solid ButtonText}.buttons button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-4px;text-decoration:underline}progress{border:1px solid CanvasText}#draft-dialog::backdrop{background:Canvas;opacity:.8}}
 @media print{
- .bar,.mobile,textarea,noscript{display:none!important}
+ .bar,.mobile,textarea,noscript,.return,#draft-dialog,#draft-dialog::backdrop{display:none!important}
  .paper{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3;font-size:10.5pt}
  body{background:white;font-size:10.5pt;line-height:1.4}
  main{padding:0;max-width:none;margin:0;border:0;border-radius:0}
@@ -89,12 +144,42 @@ footer{font-size:.9rem;margin-top:26px;padding-top:12px;border-top:1px solid var
 <button type="button" lang="zh-CN" data-lang="zh-CN" aria-pressed="true">中文</button>
 <button type="button" lang="en" data-lang="en" aria-pressed="false">English</button>
 </div>
-<button type="button" id="print"><span class="zh" lang="zh-CN">打印 / 存为 PDF</span><span class="en" lang="en">Print / PDF</span></button>
+<div class="file-actions">
+<input type="file" id="draft-input" accept=".json,application/json" hidden>
+<button type="button" id="draft-open"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8Z"/></svg><span class="zh" lang="zh-CN">打开草稿</span><span class="en" lang="en">Open draft</span></button>
+<button type="button" id="draft-save"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span class="zh" lang="zh-CN">保存草稿</span><span class="en" lang="en">Save draft</span></button>
+<button type="button" id="print"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg><span class="zh" lang="zh-CN">打印 / PDF</span><span class="en" lang="en">Print / PDF</span></button>
 </div>
-<noscript>请在启用 JavaScript 的浏览器中打开，才能填写或切换语言。Enable JavaScript to type or switch languages.</noscript>
-<p><span class="zh" lang="zh-CN">练习请在新标签页打开。先选好字再切换语言，已填内容会保留。不自动保存，刷新或关闭会清空，请打印或另存为 PDF。长回答会分页，保存时请选全部页面。</span><span class="en" lang="en">Open exercises in a new tab. Finish typing before switching languages. Your entries stay until you reload or close this tab. Print or save as PDF to keep them. Long answers may span several pages. Select all pages when saving.</span></p>
-<p><span class="zh" lang="zh-CN">误删请先在原框按 Ctrl+Z 撤销（Mac 用 ⌘Z）。不要填写个人信息。打印时关闭页眉和页脚，避免显示本地路径。</span><span class="en" lang="en">Deleted by mistake? In the same field, press Ctrl+Z (⌘Z on Mac). Leave out personal details. Turn off print headers and footers to hide the local path.</span></p>
 </div>
+<noscript>填写和保存草稿需要 JavaScript。也可以打印学生包中的「预测记录单.pdf」。<br>Enable JavaScript to fill in or save a draft. You can also print Student-Worksheet.pdf in the student kit.</noscript>
+<div class="summary" hidden>
+<div class="counts">
+<progress max="15" value="0" aria-hidden="true"></progress>
+<span><span class="zh" lang="zh-CN">已填</span><span class="en" lang="en">Filled</span> <span id="progress-count">0 / 15</span></span>
+<button id="jump" type="button"><span class="zh" lang="zh-CN">跳到未填项</span><span class="en" lang="en">Next blank</span></button>
+</div>
+<details>
+<summary><span class="zh" lang="zh-CN">续填与打印说明</span><span class="en" lang="en">Saving and printing</span></summary>
+<p><span class="zh" lang="zh-CN">点「保存草稿」会下载一份 JSON。确认下载完成再关闭，下次点「打开草稿」选回该文件。仅在自己的设备上保留草稿。</span><span class="en" lang="en">Save draft downloads a JSON file. Check your downloads before closing. Choose Open draft to resume from that file. Keep it private.</span></p>
+<p><span class="zh" lang="zh-CN">练习请在新标签页打开。先选好字再切换语言，已填内容会保留。误删请在原框按 Ctrl+Z（Mac 用 ⌘Z）。</span><span class="en" lang="en">Use a new tab for exercises. Finish typing before switching languages. Entries stay in place. To undo a deletion, press Ctrl+Z (⌘Z on Mac) in that field.</span></p>
+<p><span class="zh" lang="zh-CN">打印时请选全部页面，关闭页眉和页脚以隐藏本地路径。PDF 不能导回续填。</span><span class="en" lang="en">Select all pages when printing. Turn off headers and footers to hide the local path. You cannot reopen a PDF as a draft.</span></p>
+</details>
+</div>
+<p class="caution"><span class="zh" lang="zh-CN">请勿填写个人信息。这里不会自动保存，关闭前请保存草稿或打印。</span><span class="en" lang="en">Leave out personal details. There is no autosave. Save a draft or print before closing.</span></p>
+<div class="feedback">
+<p id="draft-status" role="status" aria-atomic="true"></p>
+<button class="text-action" id="draft-undo" type="button" hidden><span class="zh" lang="zh-CN">撤销导入</span><span class="en" lang="en">Undo import</span></button>
+</div>
+</div>
+<dialog id="draft-dialog" aria-labelledby="draft-title" aria-describedby="draft-question draft-hint">
+<h2 id="draft-title"><span class="zh" lang="zh-CN">替换当前作答？</span><span class="en" lang="en">Replace your answers?</span></h2>
+<p id="draft-question"></p>
+<p id="draft-hint"><span class="zh" lang="zh-CN">打开草稿会替换整张记录单。继续编辑前可以撤销导入。</span><span class="en" lang="en">Opening a draft replaces the entire worksheet. You can undo the import until your next edit.</span></p>
+<div class="decisions">
+<button id="draft-cancel" type="button" autofocus><span class="zh" lang="zh-CN">保留当前作答</span><span class="en" lang="en">Keep my answers</span></button>
+<button id="draft-apply" type="button"><span class="zh" lang="zh-CN">替换作答</span><span class="en" lang="en">Replace answers</span></button>
+</div>
+</dialog>
 <main>
 <header>
 <div class="top"><b class="mark"><svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="26" r="2.5"/></svg>MyNur</b><span>Signal Lab</span></div>
@@ -133,18 +218,39 @@ footer{font-size:.9rem;margin-top:26px;padding-top:12px;border-top:1px solid var
 <div class="write"><label id="observe-label" for="observe"><span class="zh" lang="zh-CN">按「下一步」逐步查看。第 7 步和第 14 步的判定有什么不同？</span><span class="en" lang="en">Use <em lang="zh-CN">下一步</em> (next step). Compare the decisions at steps 7 and 14.</span></label><textarea id="observe" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="observe-label"></textarea><span class="paper" aria-hidden="true"></span></div>
 </section>
 <footer><span class="zh" lang="zh-CN">全程离线。信号由程序模拟，不连接设备，也不采集个人信号。</span><span class="en" lang="en">Offline exercise with simulated signals. No device input or personal signals are recorded.</span></footer>
+<div class="return" hidden><button type="button" id="back-save"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21V3m-6 6 6-6 6 6"/></svg><span class="zh" lang="zh-CN">返回顶部保存或打印</span><span class="en" lang="en">Back to save or print</span></button></div>
 </main>
 <script>'use strict';
 const root=document.documentElement;
 const languages=[...document.querySelectorAll('[data-lang]')];
 const fields=[...document.querySelectorAll('textarea')];
-let guarded=false;
+const byId=id=>document.getElementById(id);
+const picker=byId('draft-input'),dialog=byId('draft-dialog');
+const openButton=byId('draft-open'),undoButton=byId('draft-undo');
+const feedback=byId('draft-status'),meter=document.querySelector('progress');
+const limit=512*1024;
+const values=()=>fields.map(field=>field.value);
+const answered=list=>list.filter(value=>value.trim()).length;
+const hasText=list=>list.some(value=>value.length>0);
+const local=(zh,en)=>root.lang==='en'?en:zh;
+let guarded=false,revision=0,pending=null,previous=null,message=null;
 function leave(event){
   event.preventDefault();
   event.returnValue=true;
 }
+function show(zh='',en='',problem=false){
+  message=[zh,en,problem];
+  feedback.toggleAttribute('data-problem',problem);
+  feedback.textContent=local(zh,en);
+}
 function refresh(){
-  const changed=fields.some(field=>field.value.length>0);
+  const current=values(),filled=answered(current);
+  meter.max=current.length;
+  meter.value=filled;
+  byId('progress-count').textContent=filled+' / '+current.length;
+  byId('jump').hidden=filled===current.length;
+  undoButton.hidden=previous===null;
+  const changed=hasText(current);
   if(changed===guarded)return;
   guarded=changed;
   if(changed)window.addEventListener('beforeunload',leave);
@@ -154,12 +260,143 @@ function choose(lang){
   root.lang=lang;
   document.title=lang==='en'?'MyNur · Student worksheet':'MyNur · 预测记录单';
   for(const button of languages)button.setAttribute('aria-pressed',String(button.dataset.lang===lang));
+  if(message)show(...message);
+  if(pending)describeReplacement();
 }
 for(const button of languages)button.addEventListener('click',()=>choose(button.dataset.lang));
 for(const field of fields){
   field.addEventListener('input',()=>{
+    revision++;
+    previous=null;
     field.nextElementSibling.textContent='';
+    if(feedback.textContent)show();
     refresh();
+  });
+}
+byId('jump').addEventListener('click',()=>fields.find(field=>!field.value.trim())?.focus());
+byId('back-save').addEventListener('click',()=>{
+  byId('draft-save').focus({preventScroll:true});
+  window.scrollTo(0,0);
+});
+
+// Only an explicit download writes a draft. Never assume the browser saved it.
+byId('draft-save').addEventListener('click',()=>{
+  const answers=values();
+  if(!hasText(answers)){
+    show('先填一格，再保存草稿。','Fill in a field before saving a draft.');
+    return;
+  }
+  ++revision;
+  try{
+    const blob=new Blob([JSON.stringify({format:'mynur-worksheet',version:1,answers})],{type:'application/json'});
+    if(blob.size>limit){
+      show('草稿超过 512 KB。请先打印全部页面或另存为 PDF。','Draft exceeds 512 KB. Print all pages or save them as a PDF first.',true);
+      return;
+    }
+    const file=document.createElement('a');
+    const url=URL.createObjectURL(blob);
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    file.href=url;
+    file.download='mynur-worksheet-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'Z.json';
+    file.click();
+    show('已请求下载 JSON。关闭前请在浏览器下载记录中确认保存成功。','Download requested. Check your browser’s downloads for the JSON file before closing.');
+  }catch{
+    show('无法下载草稿。请先打印或另存为 PDF。','Download unavailable. Print or save as PDF first.',true);
+  }
+});
+function isDraft(data){
+  return data!==null && typeof data==='object' && !Array.isArray(data) &&
+    Object.keys(data).length===3 && data.format==='mynur-worksheet' && data.version===1 &&
+    Array.isArray(data.answers) && data.answers.length===fields.length &&
+    data.answers.every(value=>typeof value==='string' && !value.includes('\r')) && hasText(data.answers);
+}
+function setAnswers(answers){
+  revision++;
+  fields.forEach((field,i)=>{
+    field.value=answers[i];
+    field.nextElementSibling.textContent='';
+  });
+  refresh();
+}
+function applyDraft(answers){
+  previous=values();
+  setAnswers(answers);
+  show('已打开草稿。继续编辑前可以撤销导入。','Draft opened. You can undo the import until your next edit.');
+  openButton.focus();
+}
+function describeReplacement(){
+  const oldCount=answered(values()),newCount=answered(pending.answers);
+  byId('draft-question').textContent=local(
+    '当前已填 '+oldCount+' 格，草稿已填 '+newCount+' 格。',
+    'Fields filled in your worksheet: '+oldCount+'. In the draft: '+newCount+'.');
+}
+openButton.addEventListener('click',()=>{
+  // Opening a second picker cancels the first read, even if the next choice is cancelled.
+  revision++;
+  show();
+  picker.click();
+});
+picker.addEventListener('change',async()=>{
+  const file=picker.files[0];
+  picker.value='';
+  if(!file || dialog.open)return;
+  const request=++revision;
+  if(file.size>limit){
+    show('文件超过 512 KB。请选择本记录单保存的 JSON。','File exceeds 512 KB. Choose a JSON draft saved by this worksheet.',true);
+    return;
+  }
+  show('正在读取草稿…','Reading draft…');
+  try{
+    const bytes=await file.arrayBuffer();
+    // An edit, another file, a save or an undo takes precedence over a slow read.
+    if(request!==revision)return;
+    const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    if(!isDraft(data))throw new Error();
+    if(data.answers.every((value,i)=>value===fields[i].value)){
+      show('草稿和当前作答相同，未替换。','This draft already matches your answers. Nothing changed.');
+      return;
+    }
+    if(!hasText(values())){
+      applyDraft(data.answers);
+      return;
+    }
+    pending={answers:data.answers,request};
+    describeReplacement();
+    show();
+    dialog.showModal();
+  }catch{
+    if(request!==revision)return;
+    pending=null;
+    show('未更改作答。请选择本记录单保存的 JSON 草稿，不能使用 PDF 或游戏文件。','Answers unchanged. Choose a JSON draft saved by this worksheet, not a PDF or game file.',true);
+  }
+});
+function cancelImport(){
+  pending=null;
+  dialog.close();
+  openButton.focus();
+  show('已保留当前作答。','Your answers were kept.');
+}
+dialog.addEventListener('cancel',event=>{event.preventDefault();cancelImport()});
+byId('draft-cancel').addEventListener('click',cancelImport);
+byId('draft-apply').addEventListener('click',()=>{
+  if(!pending || pending.request!==revision)return cancelImport();
+  const {answers}=pending;
+  pending=null;
+  dialog.close();
+  applyDraft(answers);
+});
+undoButton.addEventListener('click',()=>{
+  if(!previous)return;
+  const before=previous;
+  previous=null;
+  openButton.focus();
+  setAnswers(before);
+  show('已撤销导入，恢复到打开前的作答。','Import undone. Your previous answers are back.');
+});
+// Holding Enter after closing a dialog must not reopen the picker or download another copy.
+for(const button of document.querySelectorAll('button')){
+  button.addEventListener('keydown',event=>{
+    if(event.key==='Enter' && (event.repeat || event.isComposing))event.preventDefault();
   });
 }
 function copyAnswers(){
@@ -174,7 +411,7 @@ function fromHash(){choose(location.hash==='#en'?'en':'zh-CN')}
 window.addEventListener('hashchange',fromHash);
 fromHash();
 root.classList.add('ready');
-document.querySelector('.actions').hidden=false;
+for(const part of document.querySelectorAll('.actions,.summary,.return'))part.hidden=false;
 refresh();</script>
 </body>
 </html>

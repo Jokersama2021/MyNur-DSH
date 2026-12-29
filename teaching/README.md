@@ -33,9 +33,13 @@ python -B teaching/build.py dist/preview --unpack
 
 构建不会自动启动浏览器。请在 `dist/preview` 下打开 `Student/00-Open.html` 或 `Teacher/Start-Teacher.html`。
 
-1. 只把 `MyNur-Student-Kit-82f3514d.zip` 发给学生。完整解压后打开 `00-Open.html`，先开一份记录单，再做练习。长回答请打印或保存全部页面。
+1. 只把 `MyNur-Student-Kit-82f3514d.zip` 发给学生。完整解压后打开 `00-Open.html`，先开一份记录单，再做练习。再次点入口会打开空白页，作答请切回原标签页。
 2. 教师完整解压 `MyNur-Handouts-82f3514d.zip`，打开 `Start-Teacher.html`。投屏前点「只投问题」。方向键翻页，B 暂时黑屏。也可选用五题中英文 PDF。
 3. 先猜 83% 和 84% 各能拿几颗星，再玩两局「综合演示」。讲义与图解含答案，分发前请核对文件名。
+
+### 课后续填记录单
+
+学生在 HTML 记录单中点「保存草稿」，确认浏览器已下载 JSON 后再关闭。下次打开记录单，点「打开草稿」选回这份文件。如果当前页有作答，需要先确认替换。继续编辑前可撤销导入。草稿限 512 KB，不会自动保存。请勿填写个人信息或转发草稿。打印或另存 PDF 时选全部页面，并关闭页眉页脚。PDF 仅供阅读和打印。
 
 ## 可选的完整工作台
 
@@ -50,7 +54,9 @@ python -B teaching/build.py dist/workspace --plugin dsh-mynur-0.3.3-rc.1.tgz
 
 ## English
 
-Run the first command from the repository root with Python 3.10 or later. Choose a folder that does not exist yet. Put paths with spaces in quotes, for example `"dist/My Lesson"`. Distribute only the student ZIP. Extract the entire archive and open `00-Open.html`. Keep one worksheet tab open while trying the activities. Save every page before closing.
+Run the first command from the repository root with Python 3.10 or later. Choose a folder that does not exist yet. Put paths with spaces in quotes, for example `"dist/My Lesson"`. Distribute only the student ZIP. Extract the entire archive and open `00-Open.html`. Keep one worksheet tab open while trying the activities. Reopening the link starts a blank copy.
+
+**Resume later.** In the HTML worksheet, select **Save draft**. Check for the downloaded JSON file before closing. Use **Open draft** to continue. Replacing existing answers requires confirmation. You can undo the import until your next edit. Drafts have a 512 KB limit. There is no autosave. Leave out personal details and keep drafts private. Print all pages with headers and footers off. PDFs cannot be imported.
 
 Teachers open `Start-Teacher.html` in the extracted handouts, choose English and select **Present questions** before sharing their screen. Use the arrow keys to navigate and B to blank the screen. The two question PDFs are also safe to project. The illustrated guide and teacher handout include answers.
 
