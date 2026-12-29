@@ -174,9 +174,9 @@ figure{grid-area:chart;display:flex;flex-direction:column;padding:20px clamp(18p
 .graduated #next{background:transparent;border:0;color:var(--brand);font-size:.95rem;min-height:38px}
 .graduated #next:hover{background:var(--mint)}
 .graduated #next::after{display:none}
-.graduated #workshop{background:var(--button);color:var(--onButton);justify-content:center}
-.graduated #workshop .arrow{margin-left:0}
-.graduated #workshop:hover{background:var(--buttonHover)}
+.graduated #retry[hidden]~#workshop{background:var(--button);color:var(--onButton);justify-content:center}
+.graduated #retry[hidden]~#workshop .arrow{margin-left:0}
+.graduated #retry[hidden]~#workshop:hover{background:var(--buttonHover)}
 .foot{display:flex;flex-wrap:wrap;margin-top:14px;align-items:center;justify-content:space-between;gap:8px 16px}
 .destination{border:1px solid transparent;color:var(--brand);background:transparent;gap:10px;font-size:.96rem;padding:8px 6px}
 .destination .arrow{width:18px;height:18px;transition:transform .16s}
@@ -489,7 +489,7 @@ noscript p{margin-bottom:16px;padding:14px 18px;border:1px solid var(--line);bor
           <span class="micro" id="time">整局最多</span>
           <div class="stars" role="img" id="win" aria-label="获得四颗星"><span id="total">4 / 5</span></div>
         </div>
-        <div class="choices" id="options" hidden><button type="button" id="yes" aria-pressed="false">可以得星</button><button type="button" id="no" aria-pressed="false">不能得星</button></div>
+        <div class="choices" id="options" role="group" aria-label="第 15 秒能得星吗？" hidden><button type="button" id="yes" aria-pressed="false">可以得星</button><button type="button" id="no" aria-pressed="false">不能得星</button></div>
       </div>
       <div class="coach">
         <div>
@@ -501,6 +501,7 @@ noscript p{margin-bottom:16px;padding:14px 18px;border:1px solid var(--line);bor
           </div>
         </div>
         <div class="forward">
+          <button type="button" id="retry" class="ts-button" hidden></button>
           <button type="button" id="next" class="ts-button" hidden>试试下一题</button>
           <a class="destination" id="workshop" aria-labelledby="openLabel" aria-describedby="files" href="Lab.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21h12M8 21l2-12h4l2 12m-7-6h6m-7-6h8M9 9V5h6v4m-7-4 4-3 4 3M2 4l4 2m-4 4 4-2m12-2 4-2m-4 4 4 2"/></svg><span><span id="openLabel">打开作品工坊</span><span id="files" class="helper">整包解压不改名，打不开请后退。</span></span><svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
         </div>
@@ -679,8 +680,8 @@ function paint(reason='',restoreTick){
   el('minus').disabled=stage===2||cut<=0;
   el('plus').disabled=stage===2||cut>=100;
   el('total').textContent=n+' / 5';
-  el('win').setAttribute('aria-label','获得 '+n+' 星，目标 5 星');
-  el('time').textContent=win?'第 '+win+' 秒集齐':'整局最多';
+  el('win').setAttribute('aria-label',(stage===2?'整局':'')+'获得 '+n+' 星，目标 5 星');
+  el('time').textContent=win?(stage===2?'整局 ':'第 ')+win+' 秒集齐':'整局最多';
   el('rule').style.bottom=cut+'%';
   frames.forEach((f,i)=>hits[i].className='col'+(isHit(f)?' hit':f.score===null?' gap':''));
   stars.forEach((star,i)=>{
@@ -690,7 +691,8 @@ function paint(reason='',restoreTick){
   el('beam').style.opacity=String(.28+.144*n);
   el('skiff').style.translate=(n-4)*22+'px 0';
   const good=passed({cut,answer},stage);
-  const retry=stage===2?questions.slice(0,2).flatMap((q,i)=>passed(q,i)?[]:[i+1]).join('、'):'';
+  const pending=stage===2&&good?questions.slice(0,2).flatMap((q,i)=>passed(q,i)?[]:[i+1]):[];
+  const retry=pending.join('、');
   let text='',hint='';
   if(stage===0){
     if(good){
@@ -721,11 +723,11 @@ function paint(reason='',restoreTick){
     }
   }else{
     if(good){
-      text='没有分数就不计星，门槛为 0% 也一样。';
-      hint=retry?'点题号再试第 '+retry+' 题。工坊沿用达标时的 81%。':'带上 81% 去工坊，把目标改成 6 星试试。';
+      text='没有分数，门槛为 0% 也不计星。';
+      hint=retry?'再试第 '+retry+' 题。工坊沿用 81%。':'带上 81% 去工坊，把目标改成 6 星试试。';
     }else if(answer===true){
-      text='第 15 秒断流，没测到分数，不能当成 0 分。';
-      hint='对照第 14 秒的 48.6%。哪一秒能与门槛比较？';
+      text='断流时没有分数，不能当成 0 分。';
+      hint='第 14 秒有 48.6%，第 15 秒呢？';
     }else{
       text='对比第 14 秒和第 15 秒。';
       hint='如果没有分数，还能与门槛比较吗？';
@@ -740,6 +742,11 @@ function paint(reason='',restoreTick){
   const carry=good?(stage===2?81:cut):null;
   el('workshop').href=carry?'Lab.html?lesson='+carry:'Lab.html';
   el('openLabel').textContent=carry?'用 '+carry+'% 打开作品工坊':'打开作品工坊';
+  el('retry').hidden=!retry;
+  if(retry){
+    el('retry').textContent='回到第 '+pending[0]+' 题';
+    el('retry').onclick=()=>move(pending[0]-1);
+  }
   el('next').hidden=!good;
   el('next').textContent=stage===0?'挑战更早通关':stage===1?'最后一题':retry?'清空三题重玩':'再玩一次';
   el('options').hidden=stage!==2;
@@ -749,6 +756,8 @@ function paint(reason='',restoreTick){
   showAt(restoreTick??tick,restoreTick===undefined);
 }
 function showQuestion(){
+  // Restart is secondary on the last question, including in the tab order.
+  document.querySelector('.forward').append(el(stage===2?'next':'workshop'));
   const question=el('question');
   const [lead,ask]=[
     ['差一颗星，','门槛该怎么调？'],
@@ -758,7 +767,7 @@ function showQuestion(){
   question.replaceChildren();
   append('span',question,'phrase').textContent=lead;
   append('span',question,'phrase').textContent=ask;
-  el('goal').textContent=[original,'最迟第 22 秒通关。门槛最高能调到多少？','门槛已锁定为 0%。第 15 秒信号中断。'][stage];
+  el('goal').textContent=[original,'最迟第 22 秒通关。门槛最高能调到多少？','只判断第 15 秒，此时信号中断。'][stage];
 }
 function move(i,restart=false){
   if(!restart&&i===stage)return;

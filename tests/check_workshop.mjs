@@ -167,7 +167,8 @@ try {
     assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html?lesson=81');
   };
   await checkAnswer();
-  await checkTab('#next', '#workshop');
+  await checkTab('#inspect', '#workshop');
+  await checkTab('#workshop', '#next');
   await enter('#workshop');
   await page.locator('#download:enabled').waitFor();
   await checkTab('#reopen', '#download');
