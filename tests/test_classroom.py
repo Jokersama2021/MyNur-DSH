@@ -15,13 +15,39 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from projects import load_game, run_tool
 from signals import simulate, timeline
-from tools.build_classroom import build, lesson
+from tools.build_classroom import build, build_remix, lesson
 from tools.build_lab import build_lab
 from tools.replay_frames import render_replay
 
 
 class ClassroomTests(unittest.TestCase):
+    def test_remix_contains_original_projects_with_distinct_copy_outcomes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve() / "改一局 (1)"
+            archive = build_remix(folder)
+            with self.assertRaises(FileExistsError):
+                build_remix(folder)
+            with ZipFile(archive) as z:
+                self.assertEqual(set(z.namelist()), {"先读我.txt", "LICENSE", "NOTICE", "Lab.html",
+                                                     "tide/index.html", "sprint/index.html"})
+                self.assertEqual(z.read("Lab.html").decode("utf-8"), build_lab())
+                guide = z.read("先读我.txt").decode("utf-8-sig")
+                z.extractall(folder)
+            for name, game, level, original, rounded in (
+                ("tide", "lighthouse", 0.818, (5, 22), (5, 23)),
+                ("sprint", "racer", 0.8400001, (4, None), (5, 26)),
+            ):
+                project, template, config = load_game(folder / name)
+                self.assertIn(name, guide)
+                self.assertIn(config["title"], guide)
+                self.assertEqual((project, template, config["threshold"]), (name, game, level))
+                source = run_tool(folder, "simulate_project", {"project_id": name})
+                copy = simulate("mixed", round(level, 2), config["goal"])
+                for actual, expected in ((source, original), (copy, rounded)):
+                    self.assertEqual((actual["stars"], actual["completed_at"]), expected)
+
     def test_student_zip_has_the_same_activities_without_the_teacher_guide(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp).resolve() / "备课 (A)"

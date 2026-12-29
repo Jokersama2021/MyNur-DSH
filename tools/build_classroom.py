@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Build the offline classroom kit or a student copy without the teacher guide."""
+"""Build the offline classroom kit, student copy or standalone remix exercise."""
 
 import argparse
 import json
@@ -39,6 +39,27 @@ def lesson():
     return template.replace("<!-- POLICY -->", policy).replace("__MIXED__", data).encode("utf-8")
 
 
+def build_remix(output):
+    """Give the class two original projects, preserving their exact thresholds."""
+    from projects import _config, _render
+
+    # Include a BOM for Windows text viewers. HTML remains UTF-8 without a BOM.
+    guide = _read("examples/remix.txt").replace(b"\n", b"\r\n")
+    members = {
+        "先读我.txt": b"\xef\xbb\xbf" + guide,
+        "Lab.html": build_lab().encode("utf-8"),
+        "LICENSE": _read("LICENSE"),
+        "NOTICE": _read("NOTICE"),
+    }
+    for name, game, title, threshold, palette in (
+        ("tide", "lighthouse", "潮汐灯塔", 0.818, "aurora"),
+        ("sprint", "racer", "落日冲线", 0.8400001, "sunset"),
+    ):
+        config = _config(game, dict(title=title, threshold=threshold, goal=5, palette=palette))
+        members[f"{name}/index.html"] = _render(name, game, config)
+    return _write_bundle(output, f"MyNur-Remix-{_version()}.zip", members)
+
+
 def build(output, *, students=False):
     version = _version()
     members = {
@@ -58,9 +79,11 @@ if __name__ == "__main__":
     _configure_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="directory for the new archive")
-    parser.add_argument("--students", action="store_true", help="omit Teacher.txt from the ZIP for students")
+    edition = parser.add_mutually_exclusive_group()
+    edition.add_argument("--students", action="store_true", help="omit Teacher.txt from the ZIP for students")
+    edition.add_argument("--remix", action="store_true", help="two example projects and the offline editor")
     args = parser.parse_args()
     try:
-        print(build(args.output, students=args.students))
+        print(build_remix(args.output) if args.remix else build(args.output, students=args.students))
     except (OSError, ValueError) as error:
         parser.error(str(error))
