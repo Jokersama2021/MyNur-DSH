@@ -167,6 +167,12 @@ python -IBS tools/build_classroom.py --students ./dist/class
 
 教师保留 `MyNur-Classroom-*.zip`，把 `MyNur-Students-*.zip` 发给学生。学生包省去教师讲义，三个互动页面和教师包一致。完整解压后，用浏览器打开 `00-Start.html`。两份压缩包都可离线使用，构建时遇到同名文件会停止。
 
+用当前源码构建后，可先花一分钟试试这三个页面。「回到第 26 秒」、撤销重置和回放关键步是新版操作。
+
+1. 打开 `00-Start.html`，点柱子或在图上拖动，再点「回到第 26 秒」。查看分数不改星数。按一次减号，门槛从 85% 降到 84%，第 26 秒刚好拿到第五颗星。
+2. 点「用 84% 打开作品工坊」，再点「恢复默认」。在继续修改前点「撤销」，检查门槛是否回到 84%。设置变化会重新开局。
+3. 打开 `Replay.html`，选「翻页器」和「中途断流」。依次跳到第 5、7、14 步，观察页码。点「对比得分线 1」，对照原设置已发的两条指令和试算的零条。画面仍按原设置回放。
+
 从源码根目录运行 `node tests/replay-player.mjs "/path/to/classroom/Replay.html"`，将参数换成解压后的回放文件，即可离线核对回放状态和播放提示。
 
 课堂回放先用完整精度做出判定，再把合成得分保留到小数点后 10 位，按这些分数计算展示用的分差。这样可以消除不同平台数学库带来的末位差异。需要和示例的 `main.py --jsonl` 逐帧核对时，省略 `--portable`，保留原始分数。
@@ -185,6 +191,13 @@ python -IBS tools/replay_frames.py --output-dir ./dist/pages
 
 ```sh
 node tests/check_workshop.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-lesson-display.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-workshop-touch.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-range-touch.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-lesson-touch.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-lesson-review.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-lesson-return.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/replay-player.mjs "/path/to/classroom/Replay.html" "/path/to/chrome"
 ```
 
 ### 用网页工坊改一份项目

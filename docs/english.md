@@ -12,7 +12,7 @@ Open the editor in your browser, choose a game and change its title or threshold
 
 Double-click the downloaded HTML to play offline. To edit it again, return to the editor, click 重新编辑 (0.3.2) or 打开作品 (0.3.3-rc.1) and select the downloaded file. The editor uses Chinese labels and simulated input. No Python or hardware is required.
 
-For an optional local LSL connection, [download Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) for stable games and exported copies. To keep the Remix racer's original 84.00001% threshold, [choose Connect 0.3.3-rc.1](connect.md#english). Check the predictions offline, then select the exact source and EEG channel. Signal reception starts when you press Start in the game.
+For an optional local LSL connection, [download Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) for stable games and exported copies. To keep the Remix racer's original 84.00001% threshold, [choose Connect 0.3.3-rc.1](connect.md#english). You can stop after the offline check. Use 完成并关闭 (Finish and close) if shown. For live input, click 查找 LSL 来源 and select the exact source and EEG channel. Signal reception starts when you press Start in the game.
 
 ## Play or generate
 

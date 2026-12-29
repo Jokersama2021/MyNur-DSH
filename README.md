@@ -6,9 +6,11 @@
 
 **上课先试这一局。** [下载离线课堂包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Classroom-0.3.2.zip)，完整解压后打开 `00-Start.html`。差一颗星时，门槛该往哪边调？三道题做完，直接打开工坊改游戏。老师可看 `Teacher.txt`，全程约 8–10 分钟。
 
+使用当前源码？[构建课堂包，试一分钟](docs/develop.md#给班级分发)。拖动图表读分数，点题号回看。在工坊多加一颗星，看看通关时间变了几秒。也可以在回放里跳到断流那一步。上面的 0.3.2 下载版不含这些新操作。
+
 **零基础也能改游戏。** 用浏览器打开下载的工坊，选「星港灯塔」或「逐光飞车」，起个名字，改改得星门槛。草稿不会自动保存。两款都改过，就分别点「下载作品」，离开前确认下载完成。下载的 HTML 可以发给同学玩，也能在工坊里重新打开继续改。无需登录、Python 或设备。
 
-**有 MyNur 设备？** [下载 Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)，内含工坊。使用「改一局」飞车原作时，先[选择匹配的连接器](docs/connect.md#选哪个连接器)。运行 `python connect.py`，核对 Studio 的共享来源和 EEG 通道。游戏内点开始才接收信号。
+**有 MyNur 设备？** [下载 Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)，内含工坊。使用「改一局」飞车原作时，先[选择匹配的连接器](docs/connect.md#选哪个连接器)。运行 `python connect.py`，选游戏核对合成结果后即可关窗。要接入时才点「查找 LSL 来源」，核对 Studio 的共享来源和 EEG 通道。游戏内点开始才接收信号。
 
 ## 让 DSH 做一个翻页器
 
@@ -57,7 +59,7 @@ https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.
 | 星港灯塔 | 逐光飞车 |
 | --- | --- |
 | [![信号达标时帆船向灯塔前进](assets/lighthouse.png)](assets/lighthouse.png) | [![手动变道收集光晶](assets/racer.png)](assets/racer.png) |
-| 点按海面或用方向键转动光束。试试「中途断流」。 | 用方向键或 A、D 变道。切到「模拟 · 信号中断」观察停车和恢复。 |
+| 点按海面或用方向键转动光束。试试「中途断流」。 | 点左右按钮或按 ←、→、A、D 变道。切到「模拟 · 信号中断」观察停车和恢复。 |
 
 想比较同一个游戏在四种信号下的表现，可以把这句话发给装有 MyNur 的 DSH 或 MCP 客户端。
 

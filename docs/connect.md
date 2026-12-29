@@ -39,14 +39,19 @@ py -3 .\connect.py --gui
 
 第一行应显示 Python 3.10 或更新版本。找不到 `py` 时，可以把这三行里的 `py -3` 换成 `python`。如果两个命令都不可用，仍可直接打开游戏离线玩。第二行显示 `MyNur Connect OK` 表示连接包自检通过，未检查设备或可选依赖。第三行打开选择窗口。只有图形窗口需要 Tk。没有 Tk 时可用下文的 `--inspect` 核对作品或 `--text` 连接。
 
-在窗口中点「选择游戏 HTML」，先看标题、门槛和四组合成结果，核对完成可以直接关窗。换错文件时，0.3.2 需要重新选择游戏，0.3.3-rc.1 会保留上次选中的作品。文件已移动或内容已变时，请重新选择确认。
+还没有游戏？打开课堂包的 `Lab.html` 或连接包的 `MyNur-Lab-*.html`，点「下载作品」。回到 Connect，选择刚下载的 HTML。
+
+点「选择游戏 HTML」，核对标题、门槛和目标。四组 36 秒合成预测中，「综合」显示第几秒集齐目标星数，或最后只得了几星。离线试玩请双击游戏 HTML。
+
+**看到「离线核对完成」时**，先对照「所选文件」和配色。这里只显示文件名，不显示父目录。同名时点「换个游戏」，从确认过的目录重选。点默认按钮「完成并关闭」即可结束核对。正式版 0.3.2 和早期候选版可直接关窗。
 
 | 遇到的情况 | 下一步 |
 | --- | --- |
 | 选到了工坊或课堂包里的 `00-Start.html`、`Replay.html` | 打开工坊，课堂包里叫 `Lab.html`。点「下载作品」后选新下载的 HTML。 |
-| 文件改名了，或文件名里有一串数字、字母或 `(2)` | 可以直接选。核对显示的标题、门槛和目标，避免选错副本。 |
+| 文件改名了，或文件名里有一串数字、字母或 `(2)` | 可以直接选。文件移动或内容改变后请重选。 |
+| 换文件后提示「未更换作品」 | 仍显示上次的作品，请点「换个游戏」重选。没有这个按钮时请重新选择游戏。 |
 | 窗口放不下全部文字 | 两版均可用下方的终端命令核对。0.3.3-rc.1 也可以拉大窗口，或用滚轮、Page Up 和 Page Down 查看。 |
-| 查找失败或没有来源 | 查找失败时先核对下面的可选依赖。没有来源时核对 Studio 的共享、来源 ID 和通道单位，然后点「查找 LSL 来源」重试。 |
+| 查找失败或没有来源 | 查找失败先检查可选依赖。没有来源时核对 Studio 的共享、来源 ID 和通道单位。点「重新查找」重试，或点「返回核对」回到离线结果。旧窗口用「查找 LSL 来源」重试。 |
 
 ## 从终端核对作品
 
@@ -121,7 +126,13 @@ Connect 0.3.2 rejects the original racer. The editor linked on its error screen 
 
 In the mixed simulation, the original earns four stars while the 84% copy earns its fifth at 26 seconds. The lighthouse changes from 81.8% to 82%, moving the fifth star from 22 to 23 seconds.
 
-On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Only the graphical window needs Tk. Without it, use `--inspect` to check the game or `--text` to connect. Pick the game itself. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1. If the search fails or finds no usable source, text mode exits. Check sharing and the optional dependencies, then run the command again.
+On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Only the graphical window needs Tk. Without it, use `--inspect` to check the game or `--text` to connect. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1. If the search fails or finds no usable source, text mode exits. Check sharing and the optional dependencies, then run the command again.
+
+Need a game first? Open `Lab.html` from the Classroom ZIP or `MyNur-Lab-*.html` from the Connect ZIP. Click 下载作品 (Download game), then select the downloaded HTML in Connect.
+
+Click 选择游戏 HTML and check the title, threshold and goal. Of the four 36-second simulations, 综合 (Mixed) shows when you reach the goal or how many stars you earn if you fall short. Double-click the game HTML to play offline.
+
+**If you see 离线核对完成**, check the filename and palette. The window omits the parent folder. For identical filenames, use 换个游戏 (Change game) to select the file from the intended folder. 未更换作品 means the previous game is still selected. The default button 完成并关闭 (Finish and close) ends the check. On 0.3.2 and earlier candidate builds, just close the window.
 
 With Python 3.10+, run `python connect.py --check` to test the installation and `python connect.py --inspect "your-game.html"` to check your own game offline. Standalone games use simulated input.
 
@@ -133,7 +144,9 @@ python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goa
 
 Both options require `--inspect`. The threshold ranges from 0 to 1 (0.84 means 84%). The goal is an integer from 1 to 20. Omit either option to keep its original value. Four preview results follow the original report. The file stays unchanged and no device is contacted.
 
-For live input, install the optional requirements and a working liblsl. Verify the device and signal quality in Studio. Enable LSL only with permission on a trusted network. Run `python connect.py`, choose the game and explicitly select the exact source and EEG channel. The controls are in Chinese. Press Start in the game to receive input. Stop the connector before impedance tests and turn off sharing in Studio afterwards. The displayed score is a five-second amplitude measure. Keep the local URL and source ID private.
+For live input, install the optional requirements and a working liblsl. Verify the device and signal quality in Studio. Enable LSL only with permission on a trusted network. Run `python connect.py`, choose the game and click 查找 LSL 来源 (Find LSL sources). If the search fails, check the optional dependencies. If no source appears, check sharing, the source ID and channel units. Click 重新查找 (Retry) or 返回核对 (Back to offline results). Older windows use 查找 LSL 来源 to retry.
+
+Verify the full source ID and EEG channel in Studio, then click 打开游戏 (Open game). Press Start in the game to receive input. Stop the connector before impedance tests and turn off sharing in Studio afterwards. The displayed score is a five-second amplitude measure. Keep the local URL and source ID private.
 
 - **Brief signal gaps or poor readings** pause scoring. If the connection stays open, warm-up resumes automatically when the signal returns. The game never switches to simulated input or another source on its own.
 - **Disconnected?** Check Studio and the channel. If you see 连接已断开, click 继续领航 or 继续比赛 (Resume). In 0.3.2 and the earlier build 7884c8f, if the signal stays down and the button still says 暂停领航 or 暂停比赛 (Pause), click it, then resume. Resume keeps your stars. Scoring needs five consecutive seconds of valid input again. Restart clears your stars.
