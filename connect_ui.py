@@ -205,29 +205,41 @@ class Picker:
         try:
             self.game = inspect_game(path) if path else None
         except Notice as exc:
-            note = str(exc)
-            if self.game:
-                try:
-                    self.game.verify()
-                except InvalidGame as previous:
-                    self.game = None
-                    note = "上次选择已失效。" + str(previous)
-                except Notice as previous:
-                    note = "未更换作品。上次选择暂时无法核对。" + str(previous)
-                else:
-                    note = "未更换作品。" + note
+            self._keep_selection(str(exc))
+            return
         self.review(note)
         if self.game and note:
             self.back.focus_set()
 
-    def review(self, note="", *, retry=False):
+    def _return_to_review(self):
         self.session.close()
+        self._keep_selection(redraw=True)
+
+    def _keep_selection(self, note="", *, redraw=False):
+        """Keep a cancelled dialog in place, but rebuild after leaving another page."""
+        if self.game:
+            try:
+                self.game.verify_page()
+            except InvalidGame as previous:
+                self.game = None
+                note = "上次选择已失效。" + str(previous)
+            except Notice as previous:
+                note = "上次选择暂时无法核对。" + str(previous)
+            else:
+                if note:
+                    note = "未更换作品。" + note
+        if note or redraw:
+            self.review(note)
+            if self.game and note:
+                self.back.focus_set()
+
+    def review(self, note="", *, retry=False):
         if retry:
             # Keep the error and an explicit retry within reach on a small display.
-            self.reset("02  核对信号", self.review, note=note)
+            self.reset("02  核对信号", self._return_to_review, note=note)
             self.label("未连接设备", face=self.heading)
             self.label("检查后可重新查找来源，或返回离线核对。", SUBTLE, space=8)
-            self.actions("重新查找", self.scan, "返回核对", self.review)
+            self.actions("重新查找", self.scan, "返回核对", self._return_to_review)
             return
         self.reset("离线核对完成" if self.game else "01  选择作品", note=note)
         if not self.game:
@@ -264,7 +276,10 @@ class Picker:
                      font=self.emphasis if mixed else (*self.small, "bold")).pack(side="right" if mixed else "top")
         board.bind("<Configure>", lambda event: self._forecast(board, event.width))
         self._forecast(board, self.width)
-        self.label("可直接关闭此窗口，双击所选游戏 HTML 离线试玩。", space=12)
+        if not note:
+            self.label("可关闭此窗口，双击自己的游戏 HTML 离线试玩。", space=12)
+            self.label("要改作，回工坊点「打开作品」选该游戏。\n旧工坊用「重新编辑」打开下载件。",
+                       SUBTLE, face=self.small, space=4)
         tk.Frame(self.frame, height=1, bg=HAIRLINE).pack(fill="x", pady=(self.pad, 12))
         self.label("可选 · 连接设备", SUBTLE, face=self.small)
         # Give Tk word breaks at the boundaries between Chinese clauses.
@@ -296,13 +311,12 @@ class Picker:
             path = filedialog.askopenfilename(parent=self.root, title="选择下载的游戏或项目里的 index.html",
                                               filetypes=(("游戏 HTML", "*.html *.HTML"),))
         except (tk.TclError, OSError):
-            note = "文件选择窗口暂时不可用，请重试或用 --inspect 离线核对。"
-            self.review(("未更换作品。" if self.game else "") + note)
-            if self.game:
-                self.back.focus_set()
+            self._keep_selection("文件选择窗口暂时不可用，请重试或用 --inspect 离线核对。")
             return
         if path:
             self.select(path)
+        else:
+            self._keep_selection()
 
     def scan(self):
         try:
@@ -313,11 +327,11 @@ class Picker:
         except Notice as exc:
             self.review(str(exc), retry=True)
             return
-        self.reset("02  核对信号", self.review)
+        self.reset("02  核对信号", self._return_to_review)
         current = self.generation
         self.label("正在查找 LSL 来源", face=self.heading)
         self.label("这里只读取来源和通道信息。", SUBTLE, space=8)
-        self.actions("取消", self.review)
+        self.actions("取消", self._return_to_review)
         results = SimpleQueue()
 
         def search():
@@ -347,7 +361,7 @@ class Picker:
         self.root.after(60, present)
 
     def choose(self, sources):
-        self.reset("02  核对信号", self.review)
+        self.reset("02  核对信号", self._return_to_review)
         self.label("选择来源与通道", face=self.heading)
         self.label("请在 Studio 对照完整的来源 ID。同名来源可能来自不同的电脑。", SUBTLE, space=6)
         self.label("LSL 来源", TEAL, face=self.small, space=12)
@@ -381,7 +395,7 @@ class Picker:
             # Scrolling the page must not silently change an input.
             self._bind_wheel(box)
             box.bind("<<ComboboxSelected>>", selected)
-        self.actions("打开游戏", start, "返回", self.review)
+        self.actions("打开游戏", start, "返回", self._return_to_review)
         self.go.state(["disabled"])
         self.source.focus_set()
 
@@ -397,7 +411,7 @@ class Picker:
             self.view.update_idletasks()
             self.view.yview_moveto(1)
             return
-        self.reset("03  本机游戏", self.review)
+        self.reset("03  本机游戏", self._return_to_review)
         self.label(self.game.title, face=self.heading)
         self.label(f"{describe(source)}  ·  {channel}", SUBTLE, face=self.small, space=4)
         self.label("请保留这个窗口，在游戏里点开始。\n连续 5 秒信号有效后才会显示分数。", space=14)
@@ -407,7 +421,7 @@ class Picker:
         address.configure(state="readonly")
         address.pack(fill="x", pady=6)
         self.label("停止连接后，请在 Studio 关闭共享。测阻抗前先停止游戏。", WARNING, face=self.small)
-        self.actions("停止连接", self.review, "重新打开", lambda: self.open_url(url))
+        self.actions("停止连接", self._return_to_review, "重新打开", lambda: self.open_url(url))
         self.open_url(url)
 
     def open_lab(self, path):

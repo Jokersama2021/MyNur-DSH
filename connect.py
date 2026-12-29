@@ -77,9 +77,16 @@ class Game:
 
     def verify(self):
         """Check before discovery. GameServer also checks before binding."""
+        self.verify_page()
+        try:
+            read_bridge()
+        except projects.ToolError as exc:
+            raise _selection_error(exc) from None
+
+    def verify_page(self):
+        """Recheck the selected file without requiring the live receiver."""
         try:
             if projects.validated_page(self.path) == self.page:
-                read_bridge()
                 return
         except projects.ToolError as exc:
             raise _selection_error(exc) from None

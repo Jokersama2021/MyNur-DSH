@@ -438,6 +438,78 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             self.assertIs(picker.game, chosen)
             self.assertNotIn("private-marker", str(picker.review.call_args_list))
 
+    def test_offline_cancel_and_reselection_do_not_require_the_live_receiver(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        picker = connect_ui.Picker.__new__(connect_ui.Picker)
+        picker.root, picker.review, picker.back = Mock(), Mock(), Mock()
+        picker.game = original = connect.inspect_game(self.file)
+        missing = projects.ToolError("bridge_unavailable", "private-marker")
+        with patch.object(connect, "read_bridge", side_effect=missing) as bridge, \
+                patch.object(connect_ui.tk, "TclError", RuntimeError), \
+                patch.object(connect_ui.filedialog, "askopenfilename", side_effect=["", OSError()]):
+            picker.browse()
+            picker.review.assert_not_called()
+            picker.browse()
+            picker.select(self.root / "wrong.html")
+            self.assertIs(picker.game, original)
+            bridge.assert_not_called()
+            with self.assertRaises(connect.InvalidGame) as caught:
+                original.verify()
+            self.assertEqual(str(caught.exception), connect.INCOMPLETE)
+
+    def test_cancel_or_dialog_error_discards_missing_or_replaced_game(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        picker = connect_ui.Picker.__new__(connect_ui.Picker)
+        picker.root, picker.review, picker.back = Mock(), Mock(), Mock()
+        original = connect.inspect_game(self.file)
+        projects.run_tool(self.root, "create_project", {"project_id": "other"})
+        other = (self.root / "other" / "index.html").read_bytes()
+        with patch.object(connect_ui.tk, "TclError", RuntimeError), \
+                patch.object(connect_ui, "inspect_game") as select, patch.object(connect_ui, "discover") as scan:
+            for response in ("", OSError("private-marker")):
+                for replacement in (None, other):
+                    self.file.write_bytes(original.page)
+                    picker.game = original
+                    if replacement is None:
+                        self.file.unlink()
+                    else:
+                        self.file.write_bytes(replacement)
+                    picker.review.reset_mock()
+                    with patch.object(connect_ui.filedialog, "askopenfilename", side_effect=[response]):
+                        picker.browse()
+                    self.assertIsNone(picker.game)
+                    picker.review.assert_called_once_with("上次选择已失效。" + connect.CHANGED_GAME)
+            picker.back.focus_set.assert_not_called()
+            select.assert_not_called()
+            scan.assert_not_called()
+
+    def test_return_to_review_rechecks_the_file_without_discovery(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        picker = connect_ui.Picker.__new__(connect_ui.Picker)
+        picker.game = original = connect.inspect_game(self.file)
+        picker.session, picker.review, picker.back = Mock(), Mock(), Mock()
+        with patch.object(connect, "read_bridge") as bridge, patch.object(connect_ui, "discover") as scan:
+            picker._return_to_review()
+            picker.review.assert_called_once_with("")
+            picker.back.focus_set.assert_not_called()
+            with patch.object(projects, "validated_page", side_effect=projects.ToolError("game_busy", "private")):
+                picker._return_to_review()
+            self.assertIs(picker.game, original)
+            self.assertIn(connect.UNREADABLE_GAME, picker.review.call_args.args[0])
+            picker.back.focus_set.assert_called_once()
+            self.file.unlink()
+            picker._return_to_review()
+            self.assertIsNone(picker.game)
+            self.assertIn(connect.CHANGED_GAME, picker.review.call_args.args[0])
+            bridge.assert_not_called()
+            scan.assert_not_called()
+
     def test_failed_replacement_keeps_only_a_still_valid_or_busy_selection(self):
         with patch.dict(sys.modules, {"tkinter": Mock()}):
             import connect_ui
@@ -453,7 +525,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             picker.browse()
         self.assertIs(picker.game, chosen)
         picker.back.focus_set.assert_called_once()
-        with patch.object(connect.Game, "verify", side_effect=connect.Notice(connect.UNREADABLE_GAME)):
+        with patch.object(connect.Game, "verify_page", side_effect=connect.Notice(connect.UNREADABLE_GAME)):
             picker.select(wrong)
         self.assertIs(picker.game, chosen)
         self.assertIn(connect.UNREADABLE_GAME, picker.review.call_args.args[0])
@@ -529,7 +601,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 
         # An unsuccessful explicit search offers retry, not exit or an automatic rescan.
         picker.review(connect.NO_SOURCES, retry=True)
-        picker.actions.assert_called_with("重新查找", picker.scan, "返回核对", picker.review)
+        picker.actions.assert_called_with("重新查找", picker.scan, "返回核对", picker._return_to_review)
         picker.scan.assert_not_called()
 
     def test_review_theme_follows_verified_page_not_a_replacement_file(self):
