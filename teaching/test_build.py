@@ -3,7 +3,7 @@
 
 from hashlib import sha256
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -12,10 +12,24 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from teaching import build
+from teaching import build, test_pages
 
 
-class TestTeachingKit(unittest.TestCase):
+class TestTeachingKit(test_pages.TeachingPageChecks, unittest.TestCase):
+    def assert_kit_pages(self, path, prefix=""):
+        # A working source tree does not guarantee a working standalone ZIP.
+        with ZipFile(path) as archive:
+            members = set(archive.namelist())
+            for source in test_pages.PAGES:
+                if not source.startswith(prefix):
+                    continue
+                name = source.removeprefix(prefix)
+                with self.subTest(kit=path.name, page=name):
+                    data = archive.read(name)
+                    self.assertTrue(data == (test_pages.ROOT / source).read_bytes(), name)
+                    for link in self.check_page(data):
+                        self.assertIn((PurePosixPath(name).parent / link).as_posix(), members)
+
     def read_kit(self, data):
         with ZipFile(BytesIO(data)) as archive:
             self.assertIsNone(archive.testzip())
@@ -40,6 +54,8 @@ class TestTeachingKit(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             output = Path(tmp).resolve() / "课堂 handouts"
             students, teachers = build.build(output)
+            self.assert_kit_pages(students, "Student/")
+            self.assert_kit_pages(teachers, "Teacher/")
             student_bytes = students.read_bytes()
             contents = self.read_kit(student_bytes)
             self.assertEqual(set(contents), {
@@ -97,6 +113,7 @@ class TestTeachingKit(unittest.TestCase):
             })
             student, teacher, workspace = expanded
             self.read_kit(workspace.read_bytes())
+            self.assert_kit_pages(workspace)
             self.assert_unpacked(output, workspace, exclude=expanded)
             self.assert_unpacked(output / "Student", student)
             self.assert_unpacked(output / "Teacher", teacher)

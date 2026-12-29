@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-4qJcGe2Yy545ARwJr51jenxOXtbseSPK2IoKn/+CIKQ='; script-src 'sha256-7qUngyWrd7hLuD+d+h9bXJFhQZ0GbTy1Y/Ts0c/57Z4='; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-wzGZXsAj5ijUuvTEoPfRRdda+Hilmp5HGxGCq67p54M='; script-src 'sha256-7qUngyWrd7hLuD+d+h9bXJFhQZ0GbTy1Y/Ts0c/57Z4='; base-uri 'none'; form-action 'none'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MyNur · 预测记录单</title>
 <style>
@@ -121,8 +121,20 @@ details[open] summary,details p{text-align:left;margin-left:0}
  summary{margin-left:0;padding:8px 0}
 }
 @media(forced-colors:active){#draft-apply,#draft-save,#draft-cancel,#draft-dialog{border:1px solid ButtonText}.buttons button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-4px;text-decoration:underline}progress{border:1px solid CanvasText}#draft-dialog::backdrop{background:Canvas;opacity:.8}}
+.activities{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
+.activities small{color:var(--dim);font-size:.9rem}
+.activity{display:inline-flex;align-items:center;justify-content:center;gap:9px;color:var(--accent);background:var(--soft);border:1px solid #a4c9b9;border-radius:9px;text-decoration:none;padding:7px 13px;min-height:44px;font-weight:600;scroll-margin-block:10px}
+.activity:hover,.activity:focus-visible{text-decoration:underline;text-underline-offset:4px;border-color:var(--accent)}
+.activity:active{box-shadow:inset 0 0 0 1px}
+.activity svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media screen and (max-width:750px){
+ .activities{gap:8px}
+ .activity{flex:1 1 auto;padding:7px 9px;font-size:.94rem;gap:6px}
+ .activities small{flex-basis:100%;font-size:.88rem}
+}
+@media(forced-colors:active){.activity{color:LinkText;border-color:LinkText}}
 @media print{
- .bar,.mobile,textarea,noscript,.return,#draft-dialog,#draft-dialog::backdrop{display:none!important}
+ .bar,.mobile,textarea,noscript,.return,.activities,#draft-dialog,#draft-dialog::backdrop{display:none!important}
  .paper{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3;font-size:10.5pt}
  body{background:white;font-size:10.5pt;line-height:1.4}
  main{padding:0;max-width:none;margin:0;border:0;border-radius:0}
@@ -196,6 +208,10 @@ details[open] summary,details p{text-align:left;margin-left:0}
 <section>
 <h2><b>01</b><span class="zh" lang="zh-CN">调门槛，集齐五星</span><span class="en" lang="en">Collect five stars</span> <code>00-Start.html</code></h2>
 <p><span class="zh" lang="zh-CN">完整解压学生包，所有文件放在同一文件夹。打开 <code>00-Start.html</code>，每题先写预测，再操作验证。</span><span class="en" lang="en">Extract the entire student ZIP. Keep all files in the same folder. Open <code>00-Start.html</code>. Predict before each test.</span></p>
+<div class="activities">
+<a class="activity" href="00-Start.html" target="_blank" rel="noopener noreferrer"><span class="zh" lang="zh-CN">开始体验课</span><span class="en" lang="en">Start lesson</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></svg></a>
+<small><span class="zh" lang="zh-CN">练习会在新标签页打开。请保留记录单，做完切回来填写。</span><span class="en" lang="en">Exercises open in new tabs. Keep this worksheet open and switch back to write.</span></small>
+</div>
 <table class="lesson"><thead><tr><th scope="col" id="lesson0"><span class="zh" lang="zh-CN">挑战</span><span class="en" lang="en">Challenge</span></th><th scope="col" id="lesson1"><span class="zh" lang="zh-CN">先猜</span><span class="en" lang="en">Prediction</span></th><th scope="col" id="lesson2"><span class="zh" lang="zh-CN">结果和理由</span><span class="en" lang="en">Result and evidence</span></th></tr></thead><tbody>
 <tr><th id="lessonq0" scope="row"><span class="zh" lang="zh-CN">1. 从 85% 起，只调一次。按 − 还是 + 能集齐五星？</span><span class="en" lang="en">1. Start at 85%. To collect five stars, would you press − or + once?</span></th><td><label class="mobile" aria-hidden="true" for="lesson00"><span class="zh" lang="zh-CN">先猜</span><span class="en" lang="en">Prediction</span></label><textarea id="lesson00" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq0 lesson1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="lesson01"><span class="zh" lang="zh-CN">结果和理由</span><span class="en" lang="en">Result and evidence</span></label><textarea id="lesson01" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq0 lesson2"></textarea><span class="paper" aria-hidden="true"></span></td></tr>
 <tr><th id="lessonq1" scope="row"><span class="zh" lang="zh-CN">2. 最迟第 22 秒集齐五星。门槛最高能设为百分之几？取整数。</span><span class="en" lang="en">2. What is the highest whole-number threshold (%) for five stars by second 22?</span></th><td><label class="mobile" aria-hidden="true" for="lesson10"><span class="zh" lang="zh-CN">先猜</span><span class="en" lang="en">Prediction</span></label><textarea id="lesson10" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq1 lesson1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="lesson11"><span class="zh" lang="zh-CN">结果和理由</span><span class="en" lang="en">Result and evidence</span></label><textarea id="lesson11" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq1 lesson2"></textarea><span class="paper" aria-hidden="true"></span></td></tr>
@@ -205,16 +221,28 @@ details[open] summary,details p{text-align:left;margin-left:0}
 <section>
 <h2><b>02</b><span class="zh" lang="zh-CN">同一段信号，目标改成六星</span><span class="en" lang="en">Same signal, six stars</span> <code>Lab.html</code></h2>
 <p><span class="zh" lang="zh-CN">先猜两局各得几星，再按下表顺序分别打开包内的两个游戏。每局选「综合演示」，点「开始领航」，记下最终星数。</span><span class="en" lang="en">Predict both star counts first. Open the two included games in the order shown below. In each game, choose <em lang="zh-CN">综合演示</em> (mixed signal), press <em lang="zh-CN">开始领航</em> (start) and record the final count.</span></p>
+<div class="activities">
+<a class="activity" href="workshop83.html" target="_blank" rel="noopener noreferrer"><span class="zh" lang="zh-CN">玩 83%</span><span class="en" lang="en">Play 83%</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></svg></a>
+<a class="activity" href="workshop84.html" target="_blank" rel="noopener noreferrer"><span class="zh" lang="zh-CN">玩 84%</span><span class="en" lang="en">Play 84%</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></svg></a>
+<small><span class="zh" lang="zh-CN">两局游戏同名，请按顺序试玩。</span><span class="en" lang="en">Both games have the same title. Play them in order.</span></small>
+</div>
 <table class="games"><thead><tr><th scope="col" id="games0"><span class="zh" lang="zh-CN">门槛和游戏文件</span><span class="en" lang="en">Threshold and file</span></th><th scope="col" id="games1"><span class="zh" lang="zh-CN">预测星数</span><span class="en" lang="en">Stars predicted</span></th><th scope="col" id="games2"><span class="zh" lang="zh-CN">实际星数</span><span class="en" lang="en">Stars earned</span></th><th scope="col" id="games3"><span class="zh" lang="zh-CN">第几秒集齐</span><span class="en" lang="en">Finish time (s)</span></th></tr></thead><tbody>
 <tr><th id="gamesq0" scope="row"><strong>83%</strong><code>workshop83.html</code></th><td><label class="mobile" aria-hidden="true" for="games00"><span class="zh" lang="zh-CN">预测星数</span><span class="en" lang="en">Stars predicted</span></label><textarea id="games00" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq0 games1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="games01"><span class="zh" lang="zh-CN">实际星数</span><span class="en" lang="en">Stars earned</span></label><textarea id="games01" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq0 games2"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="games02"><span class="zh" lang="zh-CN">第几秒集齐</span><span class="en" lang="en">Finish time (s)</span></label><textarea id="games02" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq0 games3"></textarea><span class="paper" aria-hidden="true"></span></td></tr>
 <tr><th id="gamesq1" scope="row"><strong>84%</strong><code>workshop84.html</code></th><td><label class="mobile" aria-hidden="true" for="games10"><span class="zh" lang="zh-CN">预测星数</span><span class="en" lang="en">Stars predicted</span></label><textarea id="games10" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq1 games1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="games11"><span class="zh" lang="zh-CN">实际星数</span><span class="en" lang="en">Stars earned</span></label><textarea id="games11" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq1 games2"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="games12"><span class="zh" lang="zh-CN">第几秒集齐</span><span class="en" lang="en">Finish time (s)</span></label><textarea id="games12" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq1 games3"></textarea><span class="paper" aria-hidden="true"></span></td></tr></tbody></table>
 <p><span class="zh" lang="zh-CN">在 <code>Lab.html</code> 点「打开作品」（小屏点「打开」），逐个导入核对集齐时间。没集齐就填“未通关”。</span><span class="en" lang="en">In <code>Lab.html</code>, use <em lang="zh-CN">打开作品</em> (open) or <em lang="zh-CN">打开</em> on mobile to import each file. Enter the time after <em lang="zh-CN">预计第</em> or write “not reached” if you see <em lang="zh-CN">最多</em> (at most).</span></p>
+<div class="activities">
+<a class="activity" href="Lab.html" target="_blank" rel="noopener noreferrer"><span class="zh" lang="zh-CN">工坊核对</span><span class="en" lang="en">Open workshop</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></svg></a>
+<small><span class="zh" lang="zh-CN">按表格里的文件名分别打开两局游戏。</span><span class="en" lang="en">Open each game by the filename shown in the table.</span></small>
+</div>
 <div class="write"><label id="evidence-label" for="evidence"><span class="zh" lang="zh-CN">回到体验课查图，哪一秒的分数能解释两局的差别？</span><span class="en" lang="en">Which second on the lesson graph explains the difference?</span></label><textarea id="evidence" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="evidence-label"></textarea><span class="paper" aria-hidden="true"></span></div>
 </section>
 <section>
 <h2><b>03</b><span class="zh" lang="zh-CN">断流后，翻页器会怎样？</span><span class="en" lang="en">What happens after a dropout?</span> <code>Replay.html</code></h2>
 <p><span class="zh" lang="zh-CN">选「翻页器」和「中途断流」。回放第 7 步与体验课第 15 秒来自不同的模拟信号。</span><span class="en" lang="en">Use <em lang="zh-CN">翻页器</em> (page turner) and <em lang="zh-CN">中途断流</em> (dropout). Replay step 7 and lesson second 15 use separate signals.</span></p>
 <div class="write"><label id="predict-label" for="predict"><span class="zh" lang="zh-CN">先猜：信号恢复后，会立刻翻页吗？</span><span class="en" lang="en">Predict first. Will the page turn as soon as the signal returns?</span></label><textarea id="predict" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="predict-label"></textarea><span class="paper" aria-hidden="true"></span></div>
+<div class="activities">
+<a class="activity" href="Replay.html" target="_blank" rel="noopener noreferrer"><span class="zh" lang="zh-CN">打开回放</span><span class="en" lang="en">Open replay</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></svg></a>
+</div>
 <div class="write"><label id="observe-label" for="observe"><span class="zh" lang="zh-CN">按「下一步」逐步查看。第 7 步和第 14 步的判定有什么不同？</span><span class="en" lang="en">Use <em lang="zh-CN">下一步</em> (next step). Compare the decisions at steps 7 and 14.</span></label><textarea id="observe" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="observe-label"></textarea><span class="paper" aria-hidden="true"></span></div>
 </section>
 <footer><span class="zh" lang="zh-CN">全程离线。信号由程序模拟，不连接设备，也不采集个人信号。</span><span class="en" lang="en">Offline exercise with simulated signals. No device input or personal signals are recorded.</span></footer>

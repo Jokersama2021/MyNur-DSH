@@ -35,6 +35,8 @@ try {
   const values = page=>page.locator('main textarea').evaluateAll(fields=>fields.map(f=>f.value));
   async function worksheet(hash='') {
     const page = await context.newPage();
+    // Keep chooser interception active across rapid keyboard retries.
+    page.on('filechooser', chooser=>{if(chooser.isMultiple())errors.push('Unexpected multiple selection')});
     page.on('pageerror', e=>errors.push(e.message));
     page.on('console', m=>{if(m.type()==='error')errors.push(m.text())});
     await page.goto(url+hash);
@@ -61,6 +63,15 @@ try {
   }
 
   const source = await worksheet();
+  const activities = ['00-Start.html','workshop83.html','workshop84.html','Lab.html','Replay.html'];
+  const links = source.locator('a.activity');
+  assert.deepEqual(await links.evaluateAll(items=>items.map(a=>a.getAttribute('href'))),activities);
+  assert(await links.evaluateAll(items=>items.every(a=>
+    a.target==='_blank' && a.relList.contains('noopener') && a.relList.contains('noreferrer'))));
+  await source.emulateMedia({media:'print'});
+  assert.equal(await source.locator('a.activity:visible').count(),0);
+  await source.emulateMedia({media:'screen'});
+  assert.equal(await source.locator('a.activity:visible').count(),activities.length);
   for (const [i,value] of answers.entries()) await source.locator('main textarea').nth(i).fill(value);
   await source.locator('[data-lang=en]').click();
   assert.equal(await source.locator('html').getAttribute('lang'),'en');

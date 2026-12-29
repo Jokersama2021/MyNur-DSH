@@ -34,6 +34,7 @@ class Page(HTMLParser):
         self.inline = {"script": [], "style": []}
         self.active = None
         self.images = False
+        self.links = set()
 
     def handle_starttag(self, tag, attrs):
         check = self.case
@@ -71,6 +72,8 @@ class Page(HTMLParser):
                 check.assertFalse(target.scheme or target.netloc or target.path.startswith("/"), value)
                 check.assertNotIn("\\", target.path)
                 check.assertNotIn("..", target.path.split("/"))
+                if target.path:
+                    self.links.add(target.path)
 
     def handle_data(self, data):
         if self.active:
@@ -84,7 +87,7 @@ class Page(HTMLParser):
             self.active = None
 
 
-class TestTeachingPages(unittest.TestCase):
+class TeachingPageChecks:
     def check_page(self, data):
         # The builder archives the HTML bytes unchanged. Do not let read_text normalize CRLF.
         self.assertFalse(b"\r" in data, "Archive HTML must use LF")
@@ -109,6 +112,10 @@ class TestTeachingPages(unittest.TestCase):
         for script in page.inline["script"]:
             self.assertNotRegex(script, re.compile(r"""(?:https?|wss?|ftp)://|['"]\s*//""", re.I))
 
+        return page.links
+
+
+class TestTeachingPages(TeachingPageChecks, unittest.TestCase):
     def test_offline_pages(self):
         for name in PAGES:
             with self.subTest(page=name):
