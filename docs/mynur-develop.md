@@ -35,7 +35,7 @@
 
    用户要比较门槛时，确认宿主为 `simulate_ssvep_project` 列出 `preview`，再用 `{"project_id":"book","scenario":"all","preview":{"min_score":1}}` 试算。只接受 `min_score` 和 `min_margin`，均大于 0 且不超过 1。未填项沿用原值，省略 `preview` 或将它设为 `{}` 只返回原作。顶层是原作，`preview` 给出两个生效门槛和同一组合成输入的结果。四项对照分别读 `assessment.passed` 与 `preview.assessment.passed`，单项对照两处的命令和状态。试算失败不代表原作失败。旧版不支持时说明未试算，不改文件或另建项目代试。
 4. 做实验时，用 `mcp__mynur__rehearse_experiment` 和 `{"project_id":"book","markers":true}` 演练带标签路径。默认各目标每轮一次，共三轮。每次整轮留出验证，拒判计为错误。单独说明 `mapping_diagnostic` 中单窗最高分与计划标签的匹配数、总数和拒判数。即使离线分类通过也要核对每个动作。仅当 `validation.passed` 为真才在内存全量拟合。`markers=false` 时只提取特征，`validation=null`，不会训练。常规 CCA 直接比较参考信号，无需训练。绝不把合成结果说成真实准确率、已采集、已保存模型或已验证硬件。
-5. 请用户在生成目录运行 `python selftest.py`。若 `controller=custom`，请用户先在本机审阅 `controls.py`。审阅前只做自检或用 `python main.py --jsonl` 查看合成判定，两者都跳过控制端。使用原版或已审阅的控制端时，自检通过后可运行 `python main.py`。本机实验流程见项目中的 `README.md` 和 `python experiment.py --help`。
+5. 请用户在生成目录运行 `python selftest.py`。若 `controller=custom`，先说明 `notice` 中的提示。若控制端为空，保留作品，从备份恢复后再试。请用户先在本机审阅 `controls.py`。审阅前只做自检或用 `python main.py --jsonl` 查看合成判定，两者都跳过控制端。使用原版或已审阅的控制端时，自检通过后可运行 `python main.py`。本机实验流程见项目中的 `README.md` 和 `python experiment.py --help`。
 
 ## 用户明确需要设备时
 

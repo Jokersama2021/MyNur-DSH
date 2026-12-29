@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 工坊下载的作品 | [正式版 Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) | 下载的游戏 HTML |
 | 正式版项目、示例包的 `harbor` 和 `speed`、「改一局」的灯塔 `tide` | Connect 0.3.2 或 0.3.3-rc.1 | 对应文件夹的 `index.html` |
-| 「改一局」飞车原作，保留 84.00001% | Connect 0.3.3-rc.1 候选包或[固定源码 c0cdede](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip) | `sprint/index.html` |
+| 「改一局」飞车原作，保留 84.00001% | Connect 0.3.3-rc.1 候选包或[固定源码 c84f34b](https://github.com/Jokersama2021/MyNur-DSH/archive/c84f34b897f470dd8cb8d4910271454293f4dde6.zip) | `sprint/index.html` |
 
 **正式版打不开飞车原作？** 改名或选整个目录都无效。要保留原门槛，解压上表中的候选包或源码，用该目录里的 `connect.py` [直接核对原作](#从终端核对作品)，无需再按包内旧链接下载源码。也可以另存一份 84% 的副本给正式版用。
 
@@ -99,7 +99,7 @@ python connect.py
 
 If you already have Connect 0.3.3-rc.1, use its `connect.py` for all the games below. For stable games and Lab downloads, you can also use [Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip). Select the game HTML or the project's `index.html`. The Remix lighthouse original (`tide`) works directly.
 
-To keep the racer's exact **84.00001%** threshold, open `sprint/index.html` with Connect 0.3.3-rc.1. Use the candidate Connect ZIP if you have it, or extract the [pinned source ZIP (c0cdede)](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip) and run the commands below from the extracted folder containing `connect.py`. Use that copy of the script even if the bundled guide links to an earlier archive.
+To keep the racer's exact **84.00001%** threshold, open `sprint/index.html` with Connect 0.3.3-rc.1. Use the candidate Connect ZIP if you have it, or extract the [pinned source ZIP (c84f34b)](https://github.com/Jokersama2021/MyNur-DSH/archive/c84f34b897f470dd8cb8d4910271454293f4dde6.zip) and run the commands below from the extracted folder containing `connect.py`. Use that copy of the script even if the bundled guide links to an earlier archive.
 
 Double-click a downloaded game to play it. To edit it again, open `MyNur-Lab-*.html` from the Connect ZIP, click 重新编辑 (0.3.2) or 打开作品 (0.3.3-rc.1) and select the game.
 
