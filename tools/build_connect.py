@@ -11,7 +11,7 @@ ROOT = Path(__file__).absolute().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from tools.build_mcp import _plain, _read, _version, _write_bundle
+from tools.build_mcp import _configure_output, _plain, _read, _version, _write_bundle
 
 
 FILES = (
@@ -45,6 +45,7 @@ def build(output):
 
 
 if __name__ == "__main__":
+    _configure_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="directory for the new archive")
     args = parser.parse_args()

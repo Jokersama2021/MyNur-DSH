@@ -12,7 +12,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
 from tools.build_lab import build_lab, script_hash
-from tools.build_mcp import _read, _version, _write_bundle
+from tools.build_mcp import _configure_output, _read, _version, _write_bundle
 from tools.replay_frames import render_replay
 
 
@@ -55,6 +55,7 @@ def build(output, *, students=False):
 
 
 if __name__ == "__main__":
+    _configure_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="directory for the new archive")
     parser.add_argument("--students", action="store_true", help="omit Teacher.txt from the ZIP for students")

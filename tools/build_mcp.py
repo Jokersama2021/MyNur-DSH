@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
 from zipfile import ZipFile, ZipInfo, ZIP_STORED
 
 
@@ -23,6 +24,14 @@ FILES = (
     "ssvep/live.py", "ssvep/paradigm.py", "ssvep/preflight.py", "ssvep/settings.py",
     "ssvep/synthetic.py", "ssvep/training.py",
 )
+
+
+def _configure_output():
+    # Redirected Windows streams can default to a code page that cannot print
+    # the output directory even after the ZIP was written successfully.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
 
 
 def _plain(path, kind):
@@ -83,6 +92,7 @@ def build(output):
 
 
 if __name__ == "__main__":
+    _configure_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="directory for the new archive")
     args = parser.parse_args()
