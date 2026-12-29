@@ -51,7 +51,7 @@ python -I -B -X utf8 server.py --print-config codex
 python -I -B -X utf8 server.py --print-config json
 ```
 
-生成器只打印配置，不改文件。配置含本机绝对路径，请勿公开粘贴。`--print-config` 不读取 `MYNUR_HARNESS_OUTPUT`。若用过自定义根目录，请在打印配置的命令末尾加 `--output-root "作品所在父目录的绝对路径"`，与创建脚本保持一致。移动了解压目录或换了解释器，请重新生成配置。
+生成器只打印配置，不改文件。配置含本机绝对路径，请勿公开粘贴。Windows PowerShell 5.1 的 `>` 可能把配置写成 UTF-16LE。请从终端复制需要的条目，按客户端要求用 UTF-8 保存。`--print-config` 不读取 `MYNUR_HARNESS_OUTPUT`。若用过自定义根目录，请在打印配置的命令末尾加 `--output-root "作品所在父目录的绝对路径"`，与创建脚本保持一致。移动了解压目录或换了解释器，请重新生成配置。
 
 先让客户端调用 `list_templates`。旧版可能不检查输出目录，未返回 `output_root_error` 也不能保证目录可写。若返回这个字段，即使能看到模板，也先别新建。按提示修正输出根目录，重启客户端后再查一次。
 
@@ -160,7 +160,7 @@ Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server
 
 **Compare three offline examples.** Run `python server.py --help` first. Only if it lists `--report`, use `python server.py --check --report text` for a readable comparison or `python server.py --check --report json` for structured `comparisons`. The preview deliberately raises the thresholds. Expect 4/5 stars, 2/4 reader checks passing (idle and ambiguous input both correctly produce no commands) and 6/6 experiment trials rejected. The installation check should still show `OK` (`ok=true` in JSON).
 
-To configure the client, run `python -I -B -X utf8 server.py --print-config codex` or replace `codex` with `json`. The default output root is `~/MyNur/Projects`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
+To configure the client, run `python -I -B -X utf8 server.py --print-config codex` or replace `codex` with `json`. The default output root is `~/MyNur/Projects`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. Windows PowerShell 5.1 can write UTF-16LE when you redirect output with `>`. Copy the displayed entry and save the configuration in the encoding your client requires, typically UTF-8. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
 
 **After updating**, restart your MCP client or reload the DSH plugin. The pinned source `a036811` supports previews for games, SSVEP commands and marked experiments. It lacks `--report`. Builds labeled `0.3.3-rc.1` can offer different options. Check the connected tool list for `preview` on `simulate_project`, `simulate_ssvep_project` and `rehearse_experiment` separately. If a call returns `simulation_unavailable`, extract the complete package into a fresh folder, update the entry point, keep the same projects folder and reconnect.
 

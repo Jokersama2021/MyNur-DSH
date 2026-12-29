@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Create and check a standalone SSVEP project with no host, network or device."""
 
+import argparse
 from pathlib import Path
 import sys
 
@@ -37,15 +38,32 @@ def _overrides(data):
 
 
 def main():
-    parser = CreationParser(description=__doc__)
+    parser = CreationParser(description=__doc__, exit_on_error=False)
     if sys.stdout is None:
         parser.fail("请在终端用 python.exe 运行，以便显示新作品的保存位置。")
     parser.add_argument("project_id", help="new folder name, e.g. compass")
     parser.add_argument("--preset", choices=PRESETS, default="grid")
-    parser.add_argument("--config", type=Path, help="UTF-8 JSON parameter overrides")
+    parser.add_argument("--config", type=Path,
+                        help="UTF-8 JSON file (up to 16 KiB) for adapter, frequencies_hz and commands")
     parser.add_argument("--output-root",
                         help="Parent directory, e.g. ./games. MYNUR_HARNESS_OUTPUT requires an absolute path.")
-    args = parser.parse_args()
+    try:
+        args, extra = parser.parse_known_args()
+    except argparse.ArgumentError as exc:
+        if exc.argument_name == "--preset":
+            parser.fail("四向棋盘用 --preset grid，翻页器用 --preset reader。网页游戏请用 create.py。")
+        if exc.argument_name == "--config":
+            parser.fail("请指定 UTF-8 JSON 文件，例如 --config config.json。")
+        parser.error("")
+    if extra:
+        # Never echo unknown arguments: they may contain pieces of a local path.
+        flags = {arg.partition("=")[0] for arg in extra}
+        if flags & {"--adapter", "--frequencies_hz", "--frequencies-hz", "--commands"}:
+            parser.fail("请把 adapter、frequencies_hz、commands 等设置写入 UTF-8 JSON 文件，"
+                        "再用 --config config.json 指定该文件。")
+        if flags & {"--template", "--title", "--threshold", "--goal", "--palette"}:
+            parser.fail("网页游戏参数请用 create.py。创建控制项目可用 --preset grid 或 --preset reader。")
+        parser.error("")
     project = {"project_id": args.project_id}
     try:
         root = creation_root(args.output_root)
@@ -53,6 +71,8 @@ def main():
         if args.config is not None:
             try:
                 data = _read_regular(args.config, 16 * 1024, installed=True)
+            except ToolError as exc:
+                parser.fail("--config 请选择不超过 16 KiB 的 UTF-8 JSON 文件。" + str(exc))
             except OSError as exc:
                 parser.fail("无法读取 --config 配置文件。" + project_io_message(exc, reading_config=True))
             options = _overrides(data)

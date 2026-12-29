@@ -17,6 +17,8 @@ PALETTES = ("aurora", "sunset")
 ID_PATTERN = r"^[a-z][a-z0-9_-]{0,39}$"
 _RESERVED = re.compile(r"con|prn|aux|nul|com[0-9]|lpt[0-9]")
 RESERVED_ID_PATTERN = rf"^(?:{_RESERVED.pattern})$"
+TEMPLATE_HINT = ("请将 ZIP 完整解压到新目录，或在 DSH 中重新安装插件。"
+                 "在含 server.py 的目录运行 python server.py --check。")
 _WORKSHOP_HINT = ("工坊下载的单个 HTML 可双击试玩。要修改，请在工坊点「打开作品」（0.3.2 点「重新编辑」）。"
                   "核对文件请用 Connect，勿从文件名猜短名。")
 # Output folders follow Windows filename rules, independently of project IDs.
@@ -53,7 +55,7 @@ def _level_edits(template_id):
 def _level_tail(template_id, tail):
     for old, new in _level_edits(template_id):
         if old.encode() not in tail:
-            raise ToolError("template_unavailable", "请核对插件安装目录中的游戏模板。")
+            raise ToolError("template_unavailable", "游戏模板不匹配。" + TEMPLATE_HINT)
         tail = tail.replace(old.encode(), new.encode())
     return tail
 
@@ -246,7 +248,7 @@ def _template(template_id):
             return html.replace(b"\r\n", b"\n").split(_MARKER)
     except (OSError, UnicodeError, ToolError):
         pass
-    raise ToolError("template_unavailable", "模板缺失或格式不正确，请核对插件安装目录。")
+    raise ToolError("template_unavailable", "游戏模板缺失或格式不正确。" + TEMPLATE_HINT)
 
 
 def _payload(project_id, template_id, config):
@@ -363,7 +365,7 @@ def _load_html(path, expected_id=None):
                             "若改过目录名，请恢复创建时的原短名。" + _WORKSHOP_HINT)
         return project_id, template_id, config
     if incomplete:
-        raise ToolError("template_unavailable", "游戏模板缺失或格式不正确，请检查插件安装目录。")
+        raise ToolError("template_unavailable", "游戏模板缺失或格式不正确。" + TEMPLATE_HINT)
     raise ToolError("invalid_project", "内容与已安装模板或合成规则不一致，请核对作品和插件版本。")
 
 

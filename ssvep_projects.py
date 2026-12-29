@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from projects import ToolError, _check_directory, _check_root, _project_id, _read_regular, _write_project
+from projects import TEMPLATE_HINT, ToolError, _check_directory, _check_root, _project_id, _read_regular, _write_project
 from ssvep.settings import DEFAULTS, load_config, normalize
 from ssvep.synthetic import SCENARIOS, assess_controls, run_demo
 
@@ -55,7 +55,7 @@ def _project_entry(data):
     guide, _, body = rest.partition(end)
     if (data.count(begin) != 1 or data.count(end) != 1 or not guide.strip()
             or not head.endswith(b"def main(argv=None):\n") or not body.strip()):
-        raise ToolError("template_unavailable", "项目入口模板损坏，请检查插件安装目录。")
+        raise ToolError("template_unavailable", "项目入口模板损坏。" + TEMPLATE_HINT)
     return head + body
 
 
@@ -72,7 +72,7 @@ def _installed(relative):
             return _project_entry(data) if relative in _ENTRY_POINTS.values() else data
     except (OSError, UnicodeError, ToolError):
         pass
-    raise ToolError("template_unavailable", "项目模板缺失或损坏，请检查插件安装目录。")
+    raise ToolError("template_unavailable", "项目模板缺失或损坏。" + TEMPLATE_HINT)
 
 
 def _parameters(options, preset):
@@ -84,7 +84,7 @@ def _parameters(options, preset):
         try:
             defaults = load_config(_installed("examples/reader/config.json").decode("utf-8"))
         except ValueError:
-            raise ToolError("template_unavailable", "阅读器模板缺失或损坏，请检查插件安装目录。") from None
+            raise ToolError("template_unavailable", "阅读器模板缺失或损坏。" + TEMPLATE_HINT) from None
         options = {**defaults, **options}
     try:
         config = normalize(options)

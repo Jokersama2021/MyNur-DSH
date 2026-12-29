@@ -43,6 +43,34 @@ class ProjectRecoveryTests(unittest.TestCase):
         self.assertNotIn(str(self.root.parent), err.getvalue())
         return err.getvalue()
 
+    def test_game_options_give_examples_without_repeating_the_input(self):
+        for option, value, example in (("--threshold", "83%", "0.83"), ("--goal", "6.0", "6"),
+                                       ("--template", "private-template", "racer"),
+                                       ("--palette", "private-palette", "sunset")):
+            with self.subTest(option=option):
+                message = self.cli_error(create, "game", option, value)
+                self.assertIn(f"{option} {example}", message)
+                self.assertNotIn(value, message)
+        self.assertFalse(self.root.exists())
+
+    def test_ssvep_options_distinguish_presets_from_config_fields(self):
+        for option, value, hint in (("--preset", "private-game", "--preset reader"),
+                                    ("--adapter", "private-action", "--config config.json"),
+                                    ("--frequencies_hz", "private-values", "--config config.json"),
+                                    ("--template", "private-template", "create.py")):
+            with self.subTest(option=option):
+                self.assertIn(hint, self.cli_error(create_ssvep, "book", option, value))
+        self.assertIn("16 KiB", self.cli_error(create_ssvep, "book", "--config", str(self.root.parent)))
+        self.assertFalse(self.root.exists())
+
+    def test_missing_templates_explain_zip_and_plugin_recovery(self):
+        for module, target in ((create, "projects._TEMPLATES"), (create_ssvep, "ssvep_projects._ROOT")):
+            with self.subTest(module=module.__name__), patch(target, self.root / "private-missing"):
+                message = self.cli_error(module, "game")
+                for hint in ("完整解压", "新目录", "DSH", "server.py --check"):
+                    self.assertIn(hint, message)
+        self.assertFalse(self.root.exists())
+
     def test_mcp_reports_low_space_without_disclosing_paths(self):
         failure = OSError(errno.ENOSPC, "private", str(self.root))
         with patch.object(Path, "mkdir", side_effect=failure):
