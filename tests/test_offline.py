@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from projects import run_tool
+from projects import ID_PATTERN, RESERVED_ID_PATTERN, run_tool
 from tools import build_classroom, build_connect, build_examples, build_mcp, build_offline
 from tools.build_lab import script_hash
 from tools.offline_home import render_home
@@ -108,12 +108,18 @@ class OfflineTests(unittest.TestCase):
         self.assertIn(f'create.py {name} --output-root ".\\我的 作品" --threshold 0.83 --goal 6', page)
         self.assertIn(f"我的 作品\\{name}\\index.html", page)
         self.assertIn(f"核对已有的 {name} 项目", page)
+        self.assertIn('connect.py --inspect ".\\我的游戏.html" --show-settings', page)
+        self.assertIn(json.dumps([ID_PATTERN, RESERVED_ID_PATTERN]), page)
+        self.assertNotIn("__NAME_RULES__", page)
         root = self.root / "我的 作品"
         command = [sys.executable, "-IBS", ROOT / "create.py", name, "--output-root", root,
                    "--threshold", "0.83", "--goal", "6"]
         subprocess.run(command, cwd=self.root, timeout=10, capture_output=True, check=True)
         project = {"project_id": name}
         original = run_tool(root, "validate_project", project)
+        self.assertEqual(original["template_id"], "lighthouse")
+        self.assertIn(f'标题「{original["config"]["title"]}」', page)
+        self.assertIn(f'配色极光（{original["config"]["palette"]}）', page)
         path = root / original["entry"]
         data = path.read_bytes()
         result = run_tool(root, "simulate_project", {

@@ -15,6 +15,19 @@ try {
   const context = await browser.newContext({offline:true, reducedMotion:'reduce', viewport:{width:320,height:568}});
   const errors = [];
   context.on('request', r=>{ if (!r.url().startsWith('file:')) errors.push(r.url()); });
+  // A pointer visit leaves scroll restoration to the browser even if
+  // the page recreates the focused link on a shorter screen.
+  const pointer = await context.newPage();
+  await pointer.setViewportSize({width:390,height:844});
+  await pointer.goto(home);
+  await pointer.locator('a[href="Classroom/Lab.html"]').click();
+  await pointer.waitForURL('**/Classroom/Lab.html');
+  await pointer.setViewportSize({width:844,height:390});
+  await pointer.goBack();
+  await pointer.waitForURL(home);
+  assert.equal(await pointer.evaluate(()=>new Promise(resolve=>
+    requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(scrollY))))),0);
+  await pointer.close();
   const page = await context.newPage();
   page.setDefaultTimeout(4000);
   page.on('pageerror', e=>errors.push(e.message));
@@ -74,6 +87,20 @@ try {
   assert.equal(await page.innerText('#threshold'),'84%');
   await page.goBack();
   await page.locator('a[href="Classroom/00-Start.html"]:focus').waitFor();
+  await checkLevel();
+  // Rotate while away. Returning must reveal the restored keyboard focus.
+  const replay = 'a[href="Classroom/Replay.html"]';
+  await reach(replay);
+  await key('Enter');
+  await page.waitForURL('**/Classroom/Replay.html');
+  await page.setViewportSize({width:568,height:320});
+  await page.goBack();
+  await page.waitForFunction(selector=>{
+    const a=document.querySelector(selector);
+    const r=a.getBoundingClientRect();
+    return a===document.activeElement && r.top>=0 && r.bottom<=innerHeight;
+  },replay);
+  await page.setViewportSize({width:320,height:568});
   await checkLevel();
   await reach('nav a[href="#teach"]',true);
   await key('Enter');

@@ -46,6 +46,7 @@ h1 { font-size:clamp(2rem,3.6vw,2.74rem);letter-spacing:.018em;line-height:1.25;
 .tiles a { display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:12px 16px 12px 8px;text-decoration:none;border-radius:14px;color:var(--ink) }
 .tiles a:hover { background:var(--mint) }
 .tiles strong { display:block;font-size:1.15rem }
+.tiles .defaults { display:inline-block;margin-left:.45em;color:var(--accent);font-size:.84rem;font-weight:500 }
 .tiles small { display:block;font-size:.92rem;color:var(--muted);margin-top:3px }
 .tiles .pict { display:grid;place-items:center;background:var(--mint);color:var(--accent);height:52px;width:52px;border-radius:16px }
 .tiles .pict .ic { width:29px;height:29px }
@@ -106,7 +107,36 @@ ol { padding-left:1.35em }
 code,pre { font-family:"Cascadia Mono",Consolas,monospace;font-size:.93em }
 pre { background:var(--faint);padding:15px 17px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:11px;margin:11px 0;user-select:all }
 footer { display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:16px 0 25px;color:var(--muted);font-size:.835rem }
+.project-form { margin-top:22px;border-top:1px solid var(--line);padding-top:18px;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap }
+.project-form label { font-weight:650 }
+.project-edit { display:flex;gap:9px;align-items:center;min-width:0;max-width:100% }
+#project-name { font:1rem/1.4 "Cascadia Mono",Consolas,monospace;min-width:0;width:16em;min-height:44px;
+  border:1px solid var(--muted);border-radius:9px;padding:9px 12px;background:var(--surface);color:var(--ink) }
+#reset-project { font-size:.92rem;font-weight:600;min-height:44px;color:var(--accent);border-radius:8px;padding:0 9px;white-space:nowrap }
+#reset-project:hover { background:var(--mint) }
+#project-hint { color:var(--muted);font-size:.9rem;line-height:1.55;flex:1 1 20rem }
+#project-error { color:#9d3c20;flex-basis:100%;font-size:.94rem }
+#project-error:empty { display:none }
+#project-name[aria-invalid=true] { border:2px solid #9d3c20;padding-inline:11px }
+#tools pre:empty { display:none }
+@media(max-width:660px) {
+  .project-edit { width:100%;flex-wrap:wrap }
+  #project-name { flex:1 1 8em;scroll-margin-block-end:10em }
+}
+@media screen and (prefers-color-scheme:dark) {
+  #project-error { color:#ffc784 }
+  #project-name[aria-invalid=true] { border-color:#ffc784 }
+}
 footer div { display:flex;gap:18px;flex-wrap:wrap }
+.unpack { color:var(--muted);font-size:.84rem;line-height:1.6;overflow-wrap:anywhere }
+@media screen {
+  .unpack { display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;padding:0 4px 16px }
+  .unpack svg { color:var(--accent);margin-top:.16em;grid-row:1/3 }
+}
+@media screen and (min-width:1000px) {
+  .unpack { display:flex;align-items:baseline;flex-wrap:wrap;padding-inline:14px;column-gap:10px }
+  .unpack svg { align-self:flex-start }
+}
 footer a { display:inline-flex;align-items:center;min-height:40px }
 main { min-height:20rem }
 /* Keep navigation above a newly exposed fragment. Unscripted sections stack normally. */
@@ -175,7 +205,7 @@ p,li,small,code { overflow-wrap:anywhere }
   .wrap { width:92% }
   .brand { gap:3px }
   .brand small { padding-left:9px }
-  .mark { font-size:1.67rem }
+  .mark { font-size:min(1.67rem,11vw) }
   .mark svg { width:29px;height:29px }
   .tiles .pict { width:40px;height:40px }
   .tiles a { gap:10px }
@@ -251,6 +281,15 @@ p,li,small,code { overflow-wrap:anywhere }
   .quick-en>summary { position:absolute;right:0;top:23px }
   .wrap:has(#play:not([hidden])) .status { visibility:hidden;flex:none;min-width:max(5.5rem,5em) }
 }
+@media screen and (max-width:16em) {
+  nav a,.cta,.scene h1,.scene p { text-wrap:balance }
+  nav a { text-align:center }
+}
+@media screen and (min-width:741px) and (max-width:40em) {
+  header { flex-wrap:wrap;row-gap:12px }
+  nav { order:3;width:100% }
+  nav a { flex:1 }
+}
 @media(min-width:741px) and (max-width:980px) {
   header { gap:10px }
   nav a { padding-inline:6px }
@@ -258,11 +297,43 @@ p,li,small,code { overflow-wrap:anywhere }
 }
 @media(max-width:740px) {
   .quick-en>summary { top:12px }
-  .wrap:has(#play:not([hidden])) .brand { min-width:0;flex-wrap:wrap }
+  .brand { min-width:0;flex-wrap:wrap }
 }
 @media(max-width:360px) {
   .quick-en>summary { padding-inline:5px;font-size:.86rem }
   .wrap:has(#play:not([hidden])) .status { min-width:max(4.6rem,4.6em) }
+}
+.editions h3 { display:flex;align-items:center;gap:8px;margin:0;font-size:1.13rem }
+.editions h3 .ic { color:var(--accent) }
+.editions code { white-space:nowrap }
+.editions p { text-wrap:balance }
+.editions strong { font-size:.88em;color:#94460a }
+@media screen and (prefers-color-scheme:dark) {
+  .editions strong { color:#ffc784 }
+}
+@media screen {
+  .editions { display:grid;grid-template-columns:1fr 1fr;gap:3%;margin-top:16px }
+  .editions>div { display:flex;flex-direction:column;min-width:0 }
+  .editions>div+div { border-left:1px solid var(--line);padding-left:6% }
+  .editions p { flex:1;margin:6px 0 13px }
+  .editions .actions { margin:0 }
+}
+@media screen and (max-width:800px) {
+  .editions { display:block;margin-top:10px }
+  .editions>div+div { border:0;border-top:1px solid var(--line);margin-top:16px;padding:14px 0 0 }
+  .editions .actions a { flex:auto;padding-inline:5px }
+}
+#tools .name-place { display:none }
+@media screen {
+  #tools:has(#project-name[aria-invalid=false]) .name-place { display:inline;font-weight:600;color:var(--accent) }
+  #project-error:not(:empty),#tools .missing-name { font-weight:600 }
+}
+@media screen and (max-width:420px) {
+  #tools:has(.project-form:not([hidden]))>h2 { font-size:1.2rem }
+  #tools:has(.project-form:not([hidden]))>p { font-size:.94rem;line-height:1.45 }
+  #project-hint { text-wrap:balance }
+  #project-hint:has(+ #project-error:not(:empty)) { display:none }
+  .project-form { margin-top:14px;padding-top:10px;row-gap:6px }
 }
 @media print {
   @page { margin:12mm }
@@ -273,7 +344,7 @@ p,li,small,code { overflow-wrap:anywhere }
   :root { font-size:11pt;line-height:1.45 }
   .wrap { width:100% }
   header,footer { padding:6px 0;margin:0 }
-  nav,.status,footer div,.copy-row,.scene::before,.harbour,.tag::before,.quick-en>summary,.levels,.pict,svg.ic { display:none!important }
+  nav,.status,footer div,.copy-row,.project-form,.scene::before,.harbour,.tag::before,.quick-en>summary,.levels,.pict,svg.ic { display:none!important }
   .scene,.sheet { padding:0;min-height:0;border:0;background:none }
   .scene,.scene p,.tag,.actions .strong { color:var(--ink) }
   .sheet,.sheet+section,.actions { margin:0 }
@@ -283,13 +354,16 @@ p,li,small,code { overflow-wrap:anywhere }
   .links strong,.links span { display:block }
   .tiles small { display:inline;margin-left:1em }
   .actions a::after,.links a::after,.cta::after,.tiles a::after { content:" · " attr(href) "\A";white-space:pre-line;font-weight:400 }
-  .try { display:block;padding:10px 0 }
+  .quick-en .guide { margin-bottom:4px }
+  .try { display:block;padding:4px 0 }
+  .unpack { margin:3px 0 }
   .outcome { margin-block:10px }
   .bars { print-color-adjust:exact }
   .sheet details { break-inside:avoid;margin-top:6px;padding:0 }
   .sheet details::details-content { content-visibility:visible;display:block }
   .sheet summary { display:block;padding:5px 0 }
   #tools summary { padding-block:2px }
+  #create span { white-space:nowrap }
   .sheet p,pre { margin:4px 0 }
   pre { border-left:2px solid var(--line);padding:6px 10px;font-size:10pt }
 }
@@ -334,8 +408,8 @@ p,li,small,code { overflow-wrap:anywhere }
     </div>
   </div>
   <div class="tiles">
-    <a href="Classroom/Lab.html" aria-label="打开作品工坊，编辑灯塔或飞车">
-      <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 12h11m5 0h2M3 18h4m5 0h9M8 4h5v4H8zm6 6h5v4h-5zm-7 6h5v4H7z"/></svg></span><span><strong>作品工坊</strong><small>试玩灯塔和飞车，改完下载。</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <a href="Classroom/Lab.html">
+      <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 12h11m5 0h2M3 18h4m5 0h9M8 4h5v4H8zm6 6h5v4h-5zm-7 6h5v4H7z"/></svg></span><span><strong>作品工坊 <span class="defaults">默认 60% · 5 星</span></strong><small>试玩灯塔和飞车，改完下载。</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
     <a href="Classroom/Replay.html" aria-label="打开信号回放，观察翻页器和棋盘">
       <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12c0-5 4-9 9-9a9 9 0 1 1-8 13m-3-7 2 3 3-3m4-1 6 4-6 4Z"/></svg></span><span><strong>信号回放</strong><small>看翻页器和棋盘怎样应对断流。</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
   </div>
@@ -357,14 +431,28 @@ p,li,small,code { overflow-wrap:anywhere }
     </figure>
     <a id="takeTrial" href="Classroom/Lab.html?warmup=84"><span>把 84% 和 6 星带到工坊</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
   </section>
+  <p class="unpack">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h6l2 3h7a1 1 0 0 1 1 1v2M3 7v11l3-8h16l-3 9H4l-1-1"/></svg>
+    <span>打不开？请完整解压并保留同级的 Classroom 文件夹。</span>
+    <span lang="en">Extract the full ZIP and keep the Classroom folder beside this page.</span>
+  </p>
 </section>
 <section id="teach" class="sheet" aria-labelledby="classes">
   <h2 id="classes">给班级发哪一份？</h2>
-  <p>给同学发完整学生包。课堂包留给老师，练习相同，另有含答案的 <code>Teacher.txt</code>。<br>先解压到新文件夹，保留三个网页的原名，再打开 <code>00-Start.html</code>。</p>
-  <div class="actions">
-    <a class="strong" href="MyNur-Students-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>学生包</a>
-    <a href="Classroom/Teacher.txt">阅读教师指南 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
-    <a href="MyNur-Classroom-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>含教师指南的课堂包</a>
+  <div class="editions">
+    <div>
+      <h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3q4 1 4 6"/></svg>发给学生</h3>
+      <p>发完整学生包。解压到新文件夹，保留三个网页原名，打开 <code>00-Start.html</code>。</p>
+      <div class="actions"><a class="strong" href="MyNur-Students-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载学生包</a></div>
+    </div>
+    <div>
+      <h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q4-2.5 9 0 5-2.5 9 0v15q-4-2.5-9 0-5-2.5-9 0ZM12 5v15"/></svg>教师自用 <strong>含答案</strong></h3>
+      <p id="teacherNote">课堂包练习相同。另附的 <code>Teacher.txt</code> 含答案，仅供备课。</p>
+      <div class="actions">
+        <a aria-describedby="teacherNote" href="Classroom/Teacher.txt">阅读教师指南 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a aria-label="下载课堂包（教师自用，含答案）" href="MyNur-Classroom-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载课堂包</a>
+      </div>
+    </div>
   </div>
   <ul class="links">
     <li><strong>改一局</strong><span>先看《先读我.txt》，用 <code>Lab.html</code> 打开 <code>tide</code> 和 <code>sprint</code> 里的 <code>index.html</code>。保留两个目录和原文件名。</span><a href="MyNur-Remix-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>改作包</a></li>
@@ -384,26 +472,39 @@ p,li,small,code { overflow-wrap:anywhere }
     <a class="strong" href="MyNur-MCP-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>MCP 包</a>
     <a href="MyNur-Connect-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Connect 包</a>
   </div>
+  <div class="project-form" hidden>
+    <label for="project-name">示例短名</label>
+    <div class="project-edit">
+      <input id="project-name" value="harbor6" autocomplete="off" autocapitalize="none" spellcheck="false"
+             aria-describedby="project-hint project-error" aria-controls="create game-path request" required>
+      <button id="reset-project" type="button" title="恢复默认短名 harbor6">恢复默认</button>
+    </div>
+    <span id="project-hint">使用前核对短名。只改第 2、3 步示例，不改作品，不检查重名。</span>
+    <span id="project-error" role="status"></span>
+  </div>
   <details open><summary>1　检查解压后的工具</summary>
-    <p><strong>MCP</strong>　把 ZIP 全部解压到新文件夹，进入包含 <code>server.py</code> 的目录。</p>
-    <p>在这个目录打开 PowerShell，运行下面的命令。</p>
-    <pre id="verify" data-copy="复制命令">python -I -B -X utf8 server.py --check --report text</pre>
+    <p><strong>MCP</strong>　将本页的 MCP 包完整解压到新文件夹。在含 <code>server.py</code> 和 <code>create.py</code> 的目录打开 PowerShell。</p>
+    <p>如果找不到 <code>create.py</code> 或提示不识别 <code>--report</code>，请保留旧文件，切换到刚解压的目录重试。</p>
+    <pre id="verify" data-copy="复制命令 · 自检">python -I -B -X utf8 server.py --check --report text</pre>
     <p>看到「安装自检通过」和 <code>OK · 8 tools · 3 prompts</code> 即可。自检只使用临时作品，不会安装插件。试算故意提高了门槛。灯塔在 85% 时得 4 星，差 1 星。翻页器最低得分设为 1 时，只有空闲和双目标两项通过。实验中拒判 6 次也符合预期。</p>
   </details>
   <details><summary>2　创建一个六星灯塔游戏</summary>
-    <p>在上一步的目录运行。创建失败请先停下。遇到重名，请保留原件，另选短名，并同步修改下方路径和请求。</p>
-    <pre id="create" data-copy="复制命令">python -B create.py harbor6 --output-root ".\我的 作品" --threshold 0.83 --goal 6</pre>
-    <p>打开 <code>我的 作品\harbor6\index.html</code>。用综合演示，门槛 83% 时第 26 秒点亮第 6 颗星。在客户端试算时，输出根目录填「我的 作品」文件夹的完整绝对路径。短名填 <code>harbor6</code>。两个宿主都选同一个父目录，别选里面的 <code>harbor6</code> 文件夹。</p>
+    <p>在上一步的目录运行。若创建失败，请先停下。遇到重名，请保留原件，<span class="name-place">在上方「示例短名」处</span>换一个未用的短名。</p>
+    <p class="missing-name" hidden>请先在上方填入有效的示例短名，才能复制创建命令。</p>
+    <pre id="create" data-copy="复制命令 · 创建游戏">python -B create.py harbor6 --output-root ".\我的 作品" --threshold 0.83 --goal 6</pre>
+    <p id="project-path">打开 <code id="game-path">我的 作品\harbor6\index.html</code>。选综合演示，83% 时第 26 秒点亮第 6 颗星。在客户端里，输出根目录填「我的 作品」的完整绝对路径。两个宿主都选这一层，项目短名与创建命令一致。</p>
   </details>
   <details><summary>3　用客户端只试算，不重写原作</summary>
-    <p>在已配置好本版 MCP 或 DSH 插件的客户端中，确认输出目录和项目短名后，试试这条请求。</p>
-    <pre id="request" data-copy="复制请求，发给客户端">用 MyNur 核对已有的 harbor6 项目。确认是门槛 83%、目标 6 星的灯塔游戏。如果不符，请停下让我确认。核对通过后，用综合演示只读试算门槛 84%，保持原目标。列出原作和试算各得几星、能否通关。不要创建或改写作品。</pre>
-    <p>如果上一步换了短名，请同时替换这里的 <code>harbor6</code>。在刚才的灯塔游戏中，试算只能得到 5 星。如果 <code>simulate_project</code> 没有列出 <code>preview</code> 参数，先核对宿主实际加载的包。仍不支持试算时，只报告原作结果，不要另建游戏代试。</p>
+    <p>在已配置好本版 MCP 或 DSH 插件的客户端中，先核对输出目录和项目短名。不同目录里可能有同名作品。</p>
+    <p class="missing-name" hidden>请先在上方填入有效的示例短名，才能复制试算请求。</p>
+    <pre id="request" data-copy="复制请求，发给客户端">用 MyNur 核对已有的 harbor6 项目。确认是灯塔游戏，标题「星港灯塔」、配色极光（aurora）、门槛 83%、目标 6 星。如果不符，请停下让我确认。核对通过后，用综合演示只读试算门槛 84%，保持原目标。列出原作和试算各得几星、能否通关。不要创建或改写作品。</pre>
+    <noscript><p>换名后，请手动替换第 2、3 步中的短名和路径。</p></noscript>
+    <p>短名要与已创建的项目一致。试算应只得到 5 星。如果 <code>simulate_project</code> 没有列出 <code>preview</code> 参数，先核对宿主实际加载的包。仍不支持试算时，只报告原作结果，不要另建游戏代试。</p>
   </details>
   <details><summary>手里只有从工坊下载的 HTML</summary>
     <p>完整解压 Connect 包，在含 <code>connect.py</code> 的目录打开 PowerShell。把引号内的整段文字换成游戏 HTML 的完整本地路径，保留引号。请核对文件名，避免使用 <code>..</code>。此命令只做离线核对。</p>
-    <pre id="inspect" data-copy="复制命令，需换路径">python -B connect.py --inspect ".\我的游戏.html"</pre>
-    <p>要改规则，回到工坊点「打开作品」（窄屏为「打开」）。不必把文件名当成项目短名。请保留原件，不要直接运行来源不明的文件。</p>
+    <pre id="inspect" data-copy="复制命令，需换路径">python -B connect.py --inspect ".\我的游戏.html" --show-settings</pre>
+    <p>要改规则，回到工坊点「打开作品」（窄屏为「打开」）。请保留原件。按模板和配色核对游戏，别只看短名。旧版若不支持 <code>--show-settings</code>，删去该参数再试。</p>
   </details>
 </section>
 </main>
@@ -537,6 +638,59 @@ for (const sample of document.querySelectorAll('#tools pre')) {
     }
   });
 }
+// Reuse the CLI's naming rules. A short name never enters a URL or local storage.
+const field = document.getElementById('project-name');
+const defaultName = field.defaultValue;
+const [allowedName, reservedName] = __NAME_RULES__.map(source=>new RegExp(source));
+const examples = [...document.querySelectorAll('#create,#game-path,#request')].map(el=>[el,el.textContent]);
+const related = [...document.querySelectorAll('.copy[aria-controls="create"],.copy[aria-controls="request"]')];
+function updateProject() {
+  const name = field.value;
+  const problem = !name ? '请填一个未使用的短名，例如 harbor7。'
+    : !allowedName.test(name) ? '用小写英文字母开头，限 1–40 个小写字母、数字、_ 或 -。请勿填路径。'
+    : reservedName.test(name) ? '这个短名是系统保留名，请换一个，例如 harbor7。' : '';
+  clearCopy();
+  field.setAttribute('aria-invalid',String(!!problem));
+  const warning = document.getElementById('project-error');
+  if (warning.textContent !== problem) warning.textContent = problem;
+  for (const [node,pattern] of examples) {
+    const text = problem ? '' : pattern.replaceAll(defaultName,name);
+    // Keep flags and their values together on paper without changing the copied command.
+    const start = text.indexOf(' --output-root ');
+    if (node.id === 'create' && start >= 0) {
+      const options = document.createElement('span');
+      options.textContent = text.slice(start + 1);
+      node.replaceChildren(text.slice(0,start + 1),options);
+    } else node.textContent = text;
+  }
+  for (const button of related) button.disabled = !!problem;
+  for (const hint of document.querySelectorAll('.missing-name')) hint.hidden = !problem;
+  document.getElementById('project-path').hidden = !!problem;
+}
+// A file opened via the guide can replace the document. Only restore the
+// current history entry on initial load, not an older name when switching tabs.
+try {
+  const name = history.state?.start?.project;
+  if (typeof name === 'string') field.value = allowedName.test(name) && !reservedName.test(name) ? name : '';
+} catch {}
+field.addEventListener('input',()=>{
+  updateProject();
+  // A reload can precede both change and the deferred history write.
+  window.addEventListener('beforeunload',remember);
+  clearTimeout(focusTimer);
+  focusTimer=setTimeout(remember,150);
+});
+field.addEventListener('change',()=>remember());
+document.getElementById('reset-project').addEventListener('click',()=>{
+  field.value = defaultName;
+  updateProject();
+  field.focus();
+  field.select();
+  remember();
+});
+field.closest('.project-form').hidden = false;
+updateProject();
+window.addEventListener('pageshow',updateProject);
 // Mark direct, same-tab workshop and replay visits only. History state also
 // stores the home page position, independently of the Navigation API marker.
 if(globalThis.navigation?.updateCurrentEntry && location.protocol==='file:'){
@@ -550,19 +704,27 @@ if(globalThis.navigation?.updateCurrentEntry && location.protocol==='file:'){
 }
 // Restore disclosure state and keyboard position. Leave scroll restoration to the browser.
 const sections=[...document.querySelectorAll('details')];
-const controls=[...document.querySelectorAll('a,button,summary')];
+const controls=[...document.querySelectorAll('a,button,input,summary')];
 // A hash traversal can leave the old navigation link focused outside the viewport.
 let focusTimer;
-function remember(freshVisit=false) {
+function currentProject() {
+  if(field.value===defaultName)return undefined;
+  return field.getAttribute('aria-invalid')==='false'?field.value:'';
+}
+function remember(freshVisit=false,keyboardLink=false) {
   clearTimeout(focusTimer);
   const tab=tabs.findIndex(el=>el.hasAttribute('aria-current'));
   if(!document.hasFocus()||document.activeElement?.closest('[hidden]')||tabs[tab]?.hash!==(location.hash||'#play'))return;
   const entry={tab,open:sections.map(el=>el.open),focus:controls.indexOf(document.activeElement),
     level:levels.findIndex(el=>el.getAttribute('aria-pressed')==='true')};
+  const project=currentProject();
+  if(project!==undefined)entry.project=project;
+  if(keyboardLink)entry.keyboardLink=true;
   try {
     if(freshVisit===true||JSON.stringify(history.state?.start)!==JSON.stringify(entry)){
       history.replaceState({start:entry},'');
     }
+    window.removeEventListener('beforeunload',remember);
   } catch {}
 }
 function restore(previousFocus) {
@@ -592,7 +754,7 @@ document.addEventListener('click',event=>{
   // Navigation marks the visit. Never manufacture a marker on Forward.
   const direct=event.isTrusted&&!event.defaultPrevented&&!event.ctrlKey&&!event.metaKey&&
     !event.shiftKey&&!event.altKey&&!link.target&&link.matches('.tiles a, #takeTrial');
-  remember(direct);
+  remember(direct,direct && event.detail===0);
 });
 window.addEventListener('pagehide',()=>clearTimeout(focusTimer));
 const disclosures=new MutationObserver(changes=>{
@@ -613,12 +775,24 @@ function changePage() {
   if(!restore(previousFocus)){
     window.scrollTo(0,0);
     remember();
+    return;
   }
+  // A panel switch keeps the name on screen. Save it on the returned entry
+  // too, in case the reader reloads before the deferred focus update.
+  try { if(history.state?.start?.project!==currentProject())remember(); } catch {}
 }
 window.addEventListener('popstate',changePage);
 window.addEventListener('hashchange',changePage);
 window.addEventListener('pageshow',event=>{
   if(event.persisted&&document.activeElement===document.body)restore();
+  // After rotation the browser can restore a keyboard link outside the new viewport.
+  try { if(history.state?.start?.keyboardLink!==true)return; } catch { return; }
+  const link=document.activeElement;
+  if(link?.matches('a:focus-visible'))requestAnimationFrame(()=>{
+    if(document.activeElement!==link)return;
+    const box=link.getBoundingClientRect();
+    if(box.top < -1 || box.bottom > innerHeight+1)link.scrollIntoView({block:'center'});
+  });
 });
 </script>
 </body>

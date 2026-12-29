@@ -36,8 +36,58 @@ try {
     const pdf = await print();
     if (localLink.test(pdf)) failures.push(file+tab+' prints a local file link');
     if (pdf.match(/\/Type\s*\/Page\b/g)?.length!==1) failures.push(file+tab+' should fit on one A4 page');
-    if (tab==='#tools' && (await print('Letter')).match(/\/Type\s*\/Page\b/g)?.length!==1) {
-      failures.push('The tools and version footer should fit on Letter');
+    if (tab==='#tools') {
+      const viewport = page.viewportSize();
+      const initial = await page.inputValue('#project-name');
+      for (const name of [initial,'w'.repeat(35)]) {
+        await page.fill('#project-name',name);
+        assert((await page.textContent('#create')).includes(' '+name+' --output-root '));
+        for (const [format,mm] of [['A4',210],['Letter',215.9]]) {
+          const label = format+' with '+name.length+' character project name';
+          const output = name===initial && format==='A4' ? pdf : await print(format);
+          if (localLink.test(output)) failures.push(label+' prints a local file link');
+          if (output.match(/\/Type\s*\/Page\b/g)?.length!==1) failures.push(label+' should fit on one page');
+          // Emulate the printable width between the two 12 mm page margins.
+          await page.setViewportSize({...viewport,width:Math.round((mm-24)*96/25.4)});
+          await page.emulateMedia({media:'print'});
+          const fits = await page.locator('#create').evaluate(pre=>{
+            const range = document.createRange();
+            range.selectNodeContents(pre);
+            let offset = pre.textContent.indexOf('--output-root');
+            if (offset<0) return false;
+            const nodes = document.createTreeWalker(pre,NodeFilter.SHOW_TEXT);
+            while (nodes.nextNode()) {
+              if (offset<nodes.currentNode.length) break;
+              offset -= nodes.currentNode.length;
+            }
+            range.setStart(nodes.currentNode,offset);
+            const box = range.getBoundingClientRect();
+            return box.width>0 && box.height<=parseFloat(getComputedStyle(pre).lineHeight)
+              && pre.scrollWidth<=pre.clientWidth && pre.getBoundingClientRect().right<=innerWidth+1;
+          });
+          if (!fits) failures.push(label+' splits or overflows create.py options');
+          await page.emulateMedia({media:null});
+          await page.setViewportSize(viewport);
+        }
+      }
+      await page.fill('#project-name',initial);
+    }
+    if (file==='Replay.html') {
+      await page.click('#grid');
+      await page.selectOption('#scenario','sequence');
+      await page.locator('#slider').press('Home');
+      for (let i=1;i<19;i++) await page.keyboard.press('ArrowRight');
+      await page.click('#compare');
+      assert.equal(await page.inputValue('#slider'),'19');
+      assert(await page.isVisible('#trial-note'));
+      for (const open of [false,true]) {
+        if (open) await page.click('details summary');
+        assert.equal(await page.locator('details').evaluate(el=>el.open),open);
+        const letter = await print('Letter');
+        const label = 'Grid comparison at step 19 (details '+(open?'open':'closed')+')';
+        if (localLink.test(letter)) failures.push(label+' prints a local file link');
+        if (letter.match(/\/Type\s*\/Page\b/g)?.length!==1) failures.push(label+' should fit on one Letter page');
+      }
     }
     assert.deepEqual(await links(),before,file+tab+' screen links changed after printing');
   };

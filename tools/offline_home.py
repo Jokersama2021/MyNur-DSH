@@ -4,6 +4,7 @@
 import json
 import re
 
+from projects import ID_PATTERN, RESERVED_ID_PATTERN
 from tools.build_lab import script_hash
 from tools.build_mcp import BundleError, _read
 
@@ -42,7 +43,11 @@ def render_home(lesson_html: str, version: str) -> str:
         if (finish is None and len(hits) != 5) or (finish is not None and hits[5:6] != [finish]):
             raise BundleError("Update the six-star warmup for the new classroom signal.")
 
-    slots = {"__MARK__": mark, "__HARBOUR__": scene, "__SCORES__": json.dumps(scores, separators=(",", ":"))}
+    slots = {
+        "__MARK__": mark, "__HARBOUR__": scene,
+        "__SCORES__": json.dumps(scores, separators=(",", ":")),
+        "__NAME_RULES__": json.dumps([ID_PATTERN, RESERVED_ID_PATTERN]),
+    }
     if any(template.count(key) != 1 for key in (*slots, "__POLICY__")) or "__VERSION__" not in template:
         raise BundleError("Invalid offline start template.")
     for key, text in slots.items():

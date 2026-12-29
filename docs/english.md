@@ -33,8 +33,8 @@ Double-click the downloaded HTML to play offline. To edit it again, return to th
 
 **Windows, offline kit only.** Under 开发工具 (Developer tools), extract the ZIP you need into a new folder. Use PowerShell and Python 3.10+. No client is required.
 
-- **Only a downloaded game?** In the folder with Connect’s `connect.py`, use the last example (手里只有从工坊下载的 HTML, `--inspect`). Replace the entire quoted path with your game’s full path, keeping the quotes. Don’t guess an MCP project ID from the filename.
-- **New game project?** In the folder with MCP’s `server.py`, run command 1 (self-check, expect `OK`), then command 2 (create). On success, open `我的 作品\harbor6\index.html`. If the name is taken, use a fresh name throughout. Send step 3 only to an optional client, with `我的 作品` as its projects folder.
+- **Check an existing game.** In the folder with Connect’s `connect.py`, use the last example (手里只有从工坊下载的 HTML). Replace the path inside the quotes with the full path to your game. For a project folder ending in `(2)`, point to its `index.html`. Keep `--inspect` with either version. Omit `--show-settings` on 0.3.2 and keep it on 0.3.3-rc.1. Don’t guess an MCP project ID from the filename.
+- **New game project?** In the folder with MCP’s `server.py`, run command 1 (self-check, expect `OK`). If `harbor6` is taken, enter an unused name such as `harbor7` in 示例短名 (Example project ID). Only the examples in steps 2 and 3 change. The page does not check availability, create files or rename them. Run command 2. If it succeeds, open `index.html` at the path shown. Send step 3 only to an optional client, with `我的 作品` as its projects folder.
 
 For an optional local LSL connection, [download Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) for stable games and exported copies. To keep the Remix racer's original 84.00001% threshold, [choose Connect 0.3.3-rc.1](connect.md#english). You can stop after the offline check. Use 完成并关闭 (Finish and close) if shown. For live input, click 查找 LSL 来源 and select the exact source and EEG channel. Signal reception starts when you press Start in the game.
 
@@ -67,6 +67,8 @@ Try asking “What happens in the mixed scenario at 84%? Keep my original unchan
 Each returned `entry` is relative to your MyNur output folder, normally `~/MyNur/Projects/`. If `nightport` already exists, choose an unused name for the new game. Double-click `index.html` in the returned folder (`nightport` in this example). To retest an existing game, skip creation and use its saved threshold. The optional `mynur-develop` skill guides the host through eight tools under `mcp__mynur__`. They list templates, create an offline project, validate saved content against installed templates and simulate synthetic input. No hardware or account is required to run the standalone games.
 
 If needed, set `MYNUR_HARNESS_PYTHON` to the absolute path of a local Python executable, such as `python.exe` on Windows. A folder or command line such as `py -3` won’t work. For a custom output folder, set `MYNUR_HARNESS_OUTPUT` to its absolute path. Restart DSH after changing either setting. Uninstall with `dsh plugin --profile web remove dsh-mynur`. The projects remain on disk.
+
+**Existing project missing or different?** Two output folders can contain the same short name. Check the saved settings before simulating. On a mismatch or `not_found`, pause and check the project folder name and its parent locally. In DSH, an explicit `outputRoot` overrides `MYNUR_HARNESS_OUTPUT`. For direct MCP, check `--output-root`. If you change that setting, restart the same host. Validate the original short name again without creating a project.
 
 ## Build a standalone SSVEP project
 

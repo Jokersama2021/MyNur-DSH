@@ -17,6 +17,14 @@ try {
   page.on('pageerror', e=>errors.push(e.message));
   page.on('request', r=>{ if (!/^(file|about|data):/.test(r.url())) errors.push('External request'); });
   await page.goto(pathToFileURL(join(folder,'从这里开始.html')).href);
+  // A screen reader's link list and the visible labels must distinguish both starts.
+  const workshop = async (view, level=60, goal=5, query='')=>{
+    const rules = new RegExp('(?=.*\\b'+level+'%)(?=.*\\b'+goal+'\\s*星).*工坊');
+    const link = view.getByRole('link',{name:rules});
+    assert(await link.isVisible(),String(rules));
+    assert.match((await link.innerText()).replace(/\s+/g,' '),rules);
+    assert.equal(await link.getAttribute('href'),'Classroom/Lab.html'+query);
+  };
   const key = k=>page.keyboard.press(k);
   const tab = id=>page.locator('nav a[href="#'+id+'"]');
   const check = async id=>{
@@ -82,6 +90,8 @@ try {
     await key('Enter');
     const selected = page.locator('.levels button[aria-pressed=true]');
     assert.equal(await selected.textContent(),level+'%');
+    await workshop(page);
+    await workshop(page,level,6,'?warmup='+level);
     assert(await selected.evaluate(e=>e.matches(':focus-visible') && parseFloat(getComputedStyle(e).outlineWidth)>=2));
     assert.equal(await answer.textContent(),level+'% · '+result);
     assert.equal(await page.locator('.stars .lit').count(),hits);
@@ -127,6 +137,8 @@ try {
   const plain = await browser.newPage({offline:true, javaScriptEnabled:false, colorScheme:'dark',
     viewport:{width:320,height:568}});
   await plain.goto(pathToFileURL(join(folder,'从这里开始.html')).href);
+  await workshop(plain);
+  assert.equal(await plain.getByRole('link',{name:/工坊/}).count(),1);
   const english = plain.locator('details[lang=en]>summary');
   assert.equal((await english.innerText()).trim(),'English');
   const top = (await plain.locator('.scene').boundingBox()).y;
@@ -149,6 +161,10 @@ try {
   assert(await plain.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await plain.keyboard.press('Space');
   assert.equal((await plain.locator('.scene').boundingBox()).y,top);
+  // A copied start page should still explain what to unpack with English folded.
+  const help = await plain.locator('#play').innerText();
+  assert.match(help,/解压.*Classroom/);
+  assert.match(help,/ZIP.*Classroom/i);
   // Simulate the header text enlarged independently of rem-based layout.
   await plain.locator('.brand small, .status, nav a, .quick-en>summary').evaluateAll(els=>{
     for (const el of els) el.style.fontSize='24px';
