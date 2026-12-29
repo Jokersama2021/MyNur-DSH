@@ -73,26 +73,32 @@ class ProjectRecoveryTests(unittest.TestCase):
                 self.assertIn("只读", self.cli_error(module, "test"))
         self.assertFalse(self.root.exists())
 
-    def test_disk_full_preserves_partial_files_on_retry(self):
+    @staticmethod
+    def partial_write(target, failure=None):
         original_open = Path.open
+
+        @contextmanager
+        def open_file(path, mode="r", *args, **kwargs):
+            with original_open(path, mode, *args, **kwargs) as stream:
+                if path != target or mode != "xb":
+                    yield stream
+                    return
+
+                def interrupted(data):
+                    count = stream.write(data[:17])
+                    if failure is not None:
+                        raise OSError(failure, "private", str(path))
+                    return count
+
+                yield Mock(write=interrupted)
+
+        return patch.object(Path, "open", open_file)
+
+    def test_disk_full_preserves_partial_files_on_retry(self):
         for module, name, entry in [(create, "harbor", "index.html"), (create_ssvep, "book", "config.json")]:
             folder = self.root / name
             target = folder / entry
-
-            @contextmanager
-            def open_file(path, mode="r", *args, **kwargs):
-                with original_open(path, mode, *args, **kwargs) as stream:
-                    if path != target or mode != "xb":
-                        yield stream
-                        return
-
-                    def interrupted(data):
-                        stream.write(data[:17])
-                        raise OSError(errno.ENOSPC, "private", str(path))
-
-                    yield Mock(write=interrupted)
-
-            with patch.object(Path, "open", open_file):
+            with self.partial_write(target, errno.ENOSPC):
                 message = self.cli_error(module, name)
             for hint in ("空间不足", "保留", "新短名"):
                 self.assertIn(hint, message)
@@ -100,6 +106,27 @@ class ProjectRecoveryTests(unittest.TestCase):
             before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
             self.assertIn("已存在", self.cli_error(module, name))
             self.assertEqual({p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}, before)
+
+    def test_mcp_interrupted_and_short_writes_reserve_the_name(self):
+        for tool, entry in (("create_project", "index.html"), ("create_ssvep_project", "controls.py")):
+            for failure in (errno.EBUSY, None):
+                with self.subTest(tool=tool, failure=failure):
+                    name = tool + ("-busy" if failure else "-short")
+                    folder = self.root / name
+                    args = {"project_id": name}
+                    with self.partial_write(folder / entry, failure):
+                        reply = server.call_tool(self.root, tool, args)
+                    self.assertTrue(reply["isError"])
+                    error = reply["structuredContent"]["error"]
+                    self.assertEqual(error["code"], "io_error")
+                    for hint in ("保留", "新短名"):
+                        self.assertIn(hint, error["message"])
+                    self.assertNotIn("private", str(reply))
+                    self.assertEqual((folder / entry).stat().st_size, 17)
+                    before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+                    retry = server.call_tool(self.root, tool, args)["structuredContent"]
+                    self.assertEqual(retry["error"]["code"], "already_exists")
+                    self.assertEqual({p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}, before)
 
     def test_missing_page_and_occupied_name(self):
         folder = self.root / "private-book"

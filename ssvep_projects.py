@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from projects import ToolError, _check_directory, _check_root, _project_id, _read_regular
+from projects import ToolError, _check_directory, _check_root, _project_id, _read_regular, _write_project
 from ssvep.settings import DEFAULTS, load_config, normalize
 from ssvep.synthetic import SCENARIOS, assess_controls, run_demo
 
@@ -106,19 +106,7 @@ def _create(root, project_id, config, preset):
     payloads = {target: _installed(source) for target, source in sources.items()}
     payloads["config.json"] = (json.dumps(config, ensure_ascii=False, indent=2,
                                          allow_nan=False) + "\n").encode("utf-8")
-    _check_root(root, create=True)
-    folder = root / project_id
-    try:
-        folder.mkdir(mode=0o700)
-    except FileExistsError:
-        raise ToolError("already_exists", "作品目录已存在，请换一个 project_id。") from None
-    _check_directory(folder)
-    (folder / "ssvep").mkdir(mode=0o700)
-    for name, payload in payloads.items():
-        path = folder / name
-        _check_directory(path.parent)
-        with path.open("xb") as output:
-            output.write(payload)
+    _write_project(root, project_id, payloads, subfolders=("ssvep",))
 
 
 # One fingerprint per known complete core, never a union of individual files.
@@ -173,7 +161,9 @@ def _inspect(root, project_id):
     except FileNotFoundError:
         raise ToolError("incomplete_project", "请核对输出根目录和作品短名。若是以 index.html 为入口的网页游戏，"
                         "请用 validate_project 核对。若是 SSVEP 项目，请检查配置、控制端和识别文件是否齐全。") from None
-    return config, adapter, version
+    # A blank controller cannot provide Control for an interactive run.
+    # Other custom files may declare their own encoding. Do not parse or import them.
+    return config, adapter, version, not code.removeprefix(b"\xef\xbb\xbf").strip()
 
 
 def _simulate(config, scenario):
@@ -253,8 +243,9 @@ def run_ssvep_tool(root, name, args):
         config = _parameters(args.get("config", {}), adapter)
         _create(root, project_id, config, adapter)
         version = VERSION
+        empty_controls = False
     else:
-        config, adapter, version = _inspect(root, project_id)
+        config, adapter, version, empty_controls = _inspect(root, project_id)
     # Deliberately omit local channel names, custom code, paths and samples.
     result = {
         "ok": True, "project_id": project_id, "entry": project_id + "/main.py",
@@ -264,7 +255,10 @@ def run_ssvep_tool(root, name, args):
     }
     result["template_version"] = version
     notices = []
-    if adapter == "custom":
+    if empty_controls:
+        notices.append("controls.py 为空。合成检查不运行控制端。直接运行 main.py 需要 Control，"
+                       "请保留作品，先从备份恢复控制端。")
+    elif adapter == "custom":
         notices.append("控制端已修改。仅核对内核和参数，未执行或验证 controls.py。")
     if name in ("simulate_ssvep_project", "rehearse_experiment"):
         result["simulation_version"] = VERSION

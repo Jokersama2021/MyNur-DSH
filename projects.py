@@ -68,11 +68,10 @@ def project_io_message(exc, *, reading_config=False):
     """Describe a local I/O failure without forwarding filenames or OS text."""
     winerror = getattr(exc, "winerror", None)
     if exc.errno == errno.ENOSPC or winerror in (39, 112):
-        hint = "磁盘空间不足，请先腾出空间。"
-        return hint if reading_config else hint + "若已生成部分文件，请保留该目录，换新短名创建。"
+        return "磁盘空间不足，请先腾出空间。"
     # Windows reports sharing and lock violations as permission errors too.
     if winerror in (32, 33) or exc.errno == errno.EBUSY:
-        return "文件或目录被占用，请关闭占用它的程序后重试。"
+        return "文件或目录被占用，请先关闭占用它的程序。"
     if isinstance(exc, PermissionError) or exc.errno == errno.EROFS:
         # The Windows CRT may report a sharing violation as EACCES alone.
         occupied = "文件也可能被其他程序占用。" if os.name == "nt" and winerror is None else ""
@@ -162,6 +161,24 @@ def check_windows_parts(parts):
             raise ToolError("unsafe_path", "请使用有效的 Windows 目录名，避开非法字符、末尾空格或句点和设备保留名。")
 
 
+def creation_root(argument):
+    """Allow deliberate relative CLI paths. Shared settings must be independent of cwd."""
+    if argument is None:
+        configured = os.environ.get("MYNUR_HARNESS_OUTPUT")
+        if not configured:
+            return Path.home() / "MyNur" / "Projects"
+        path = Path(configured)
+        if not path.is_absolute():
+            raise ToolError("unsafe_path", "请将 MYNUR_HARNESS_OUTPUT 设为作品父目录的绝对路径。")
+        return path
+    if not argument.strip():
+        raise ToolError("unsafe_path", "--output-root 不能为空。请指定作品父目录，若要使用当前目录，请填「.」。")
+    path = Path(argument)
+    if path.anchor and not path.is_absolute():
+        raise ToolError("unsafe_path", "请填写含盘符和根目录的完整路径，或用 ./games 明确指定相对目录。")
+    return path.absolute()
+
+
 def _check_root(root, create):
     # Only the human-supplied launch argument can set this boundary.
     if (not root.is_absolute() or ".." in root.parts or root == root.parent
@@ -247,18 +264,28 @@ def validated_page(directory: Path) -> bytes:
     return _render(*load_game(directory))
 
 
-def _create(root, project_id, template_id, config):
-    html = _render(project_id, template_id, config)
+def _write_project(root, project_id, payloads, *, subfolders=()):
+    """Reserve one new project. All paths below it come from the installed allowlist."""
     _check_root(root, create=True)
     directory = root / project_id
     try:
         directory.mkdir(mode=0o700)
     except FileExistsError:
         raise ToolError("already_exists", "作品目录已存在，请换一个 project_id。") from None
-    _check_directory(directory)
-    # No replacement, recursive deletion or cleanup of a possibly changed path.
-    with (directory / "index.html").open("xb") as stream:
-        stream.write(html)
+    try:
+        _check_directory(directory)
+        for folder in subfolders:
+            (directory / folder).mkdir(mode=0o700)
+        for relative, data in payloads.items():
+            path = directory / relative
+            _check_directory(path.parent)
+            with path.open("xb") as stream:
+                if stream.write(data) != len(data):
+                    raise OSError(errno.EIO, "Incomplete project file")
+    except OSError as exc:
+        # Never remove or resume a partially created directory. Another process
+        # may already be using it. A retry with the old ID cannot succeed.
+        raise ToolError("io_error", project_io_message(exc) + "请保留已生成的目录，换新短名创建。") from None
 
 
 def _load(root, project_id):
@@ -329,7 +356,8 @@ def run_tool(root: Path, name: str, args: dict) -> dict:
     if name == "create_project":
         template_id = args.get("template_id", "lighthouse")
         config = _config(template_id, args.get("config", {}))
-        _create(root, project_id, template_id, config)
+        html = _render(project_id, template_id, config)
+        _write_project(root, project_id, {"index.html": html})
     else:
         template_id, config = _load(root, project_id)
         if name == "simulate_project":

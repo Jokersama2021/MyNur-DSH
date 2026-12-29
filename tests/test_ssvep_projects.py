@@ -292,6 +292,33 @@ class ProjectTests(unittest.TestCase):
         self.assertFalse(result["validation"]["passed"] or result["fit"])
         self.assertEqual(result["validation"]["abstentions"], result["trials"])
 
+    def test_empty_controller_warns_without_changing_synthetic_results(self):
+        self.call("create_ssvep_project")
+        expected = self.call("simulate_ssvep_project", scenario="all")["assessment"]
+        controls = self.folder / "controls.py"
+        custom = (b"# coding: latin-1\n# caf\xe9\nfrom pathlib import Path\n"
+                  b"Path(__file__).with_name('ran').touch()\nclass Control: pass\n")
+        for source in (b"", b" \t\r\n", b"\xef\xbb\xbf\n", custom):
+            with self.subTest(source=source):
+                controls.write_bytes(source)
+                checked = self.call("validate_ssvep_project")
+                self.assertTrue(checked["valid"])
+                self.assertEqual(checked["scope"], "core_and_config")
+                demo = self.call("simulate_ssvep_project", scenario="all")
+                self.assertEqual(demo["assessment"], expected)
+                for reply in (checked, demo):
+                    self.assertEqual(reply["controller"], "custom")
+                    self.assertFalse(reply["controller_executed"])
+                    self.assertIn("controls.py", reply["notice"])
+                    if source == custom:
+                        self.assertNotIn("为空", reply["notice"])
+                        self.assertIn("未执行或验证", reply["notice"])
+                    else:
+                        for word in ("为空", "Control", "恢复"):
+                            self.assertIn(word, reply["notice"])
+                self.assertEqual(controls.read_bytes(), source)
+                self.assertFalse((self.folder / "ran").exists())
+
     def test_validation_does_not_load_controller_or_include_private_identifiers(self):
         self.call("create_ssvep_project")
         (self.folder / "controls.py").write_text('raise RuntimeError("custom-private")\n', encoding="utf-8")
