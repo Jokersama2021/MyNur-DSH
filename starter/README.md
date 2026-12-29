@@ -1,6 +1,8 @@
 # 我的 SSVEP 项目
 
-这是一个可独立运行的 Python 项目。把终端切到本文件所在的目录，用 Python 3.10 或更高版本运行。部分系统需要把 `python` 写成 `python3`。默认不联网，不需要账号、DSH 或设备。
+先看当前文件夹。和 `main.py` 一起能看到 `config.json` 和 `ssvep/`，就可以在这里打开终端，直接运行下面的命令。需要 Python 3.10 或更高版本，部分系统把 `python` 写成 `python3`。默认离线运行，无需账号、DSH 或设备。
+
+**如果你打开的是安装包里的 `starter`**，这里放的是模板。回到上一级，在 `server.py` 旁运行 `python create_ssvep.py compass`。进入命令输出的 `main.py` 所在文件夹后再自检。已有 DSH 或 MCP 项目也可以直接进入它的目录。无需另装名为 `ssvep` 的包。
 
 ## 先走通一个动作
 

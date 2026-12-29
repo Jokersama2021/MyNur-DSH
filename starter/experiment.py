@@ -209,6 +209,10 @@ def _run(args, config):
 
 
 def main(argv=None):
+    if not (ROOT / "ssvep" / "__init__.py").is_file():
+        print("请进入带有 config.json 和 ssvep 文件夹的完整项目。"
+              "如果你在 starter 模板中，请回到上一级运行 python create_ssvep.py compass。", file=sys.stderr)
+        return 2
     args = _parse(argv)
     from ssvep.settings import read_project_config
 

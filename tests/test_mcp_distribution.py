@@ -14,7 +14,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = {
     "LICENSE", "NOTICE", "README.md", "mynur_signal.py", "projects.py", "requirements-live.txt",
-    "server.py", "signals.py", "ssvep_projects.py",
+    "server.py", "signals.py", "ssvep_projects.py", "create.py", "create_ssvep.py",
     "templates/lighthouse.html", "templates/racer.html",
     "examples/reader/config.json", "examples/reader/controls.py",
     "starter/README.md", "starter/controls.py", "starter/experiment.py", "starter/main.py", "starter/selftest.py",
@@ -88,6 +88,63 @@ class MCPDistributionTests(unittest.TestCase):
     def test_missing_input_leaves_no_partial_archive(self):
         (self.source / "templates/racer.html").unlink()
         self.assertFalse(self.build(fail=True).exists())
+
+    def test_template_misclick_leads_to_runnable_offline_projects(self):
+        folder = self.base / "本机 插件 (2)"
+        with ZipFile(self.build()) as bundle:
+            bundle.extractall(folder)
+        shutil.rmtree(self.source)
+        project_root = self.base / "我的 作品"
+
+        def launch(script, *args, code=0):
+            result = subprocess.run([sys.executable, "-IBS", str(script), *args], cwd=script.parent,
+                                    capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, code, result.stderr)
+            self.assertNotIn(b"Traceback", result.stderr)
+            return result
+
+        template = folder / "starter"
+        for script, args, code in [
+            ("selftest.py", [], 1), ("selftest.py", ["--json"], 1), ("main.py", [], 2),
+            ("main.py", ["--live", "private-example-id"], 2),
+            ("experiment.py", ["plan", "--out", "plan.json"], 2),
+        ]:
+            with self.subTest(script=script, args=args):
+                run = launch(template / script, *args, code=code)
+                if "--json" in args:
+                    data = json.loads(run.stdout)
+                    self.assertIs(data["passed"], False)
+                    self.assertFalse(data["scenarios"])
+                    self.assertEqual(run.stderr, b"")
+                    note = data["error"]
+                else:
+                    self.assertEqual(run.stdout, b"")
+                    note = run.stderr.decode("utf-8")
+                self.assertIn("config.json", note)
+                self.assertIn("python create_ssvep.py compass", note)
+                self.assertNotIn("private-example-id", note)
+                self.assertNotIn(str(folder), note)
+        self.assertFalse((template / "plan.json").exists())
+
+        for name, args, commands in [("compass", [], ["left", "right", "up", "down"]),
+                                     ("book", ["--preset", "reader"], ["previous", "next"])]:
+            run = launch(folder / "create_ssvep.py", name, *args, "--output-root", project_root)
+            entry = Path(run.stdout.decode("utf-8").strip())
+            self.assertEqual(entry, project_root / name / "main.py")
+            self.assertTrue((entry.parent / "config.json").is_file())
+            self.assertTrue((entry.parent / "ssvep").is_dir())
+            report = json.loads(launch(entry.with_name("selftest.py"), "--json").stdout)
+            self.assertIs(report["passed"], True)
+            self.assertEqual(report["scenarios"]["sequence"]["commands"], commands)
+            self.assertIn(" → ".join(commands), launch(entry).stdout.decode("utf-8"))
+
+        game = launch(folder / "create.py", "harbor", "--output-root", project_root)
+        page = Path(game.stdout.decode("utf-8").strip())
+        self.assertEqual(page, project_root / "harbor" / "index.html")
+        original = page.read_bytes()
+        self.assertIn(b'"project_id":"harbor"', original)
+        launch(folder / "create.py", "harbor", "--output-root", project_root, code=2)
+        self.assertEqual(page.read_bytes(), original)
 
     def test_reject_linked_files_directories_and_destination(self):
         for name in ("server.py", "package.json", "docs/mcp.md", "ssvep", "examples/reader"):

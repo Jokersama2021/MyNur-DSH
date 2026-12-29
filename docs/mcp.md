@@ -14,6 +14,15 @@ python -I -B -X utf8 server.py --check
 
 在 macOS 或 Linux 上可以把 `python` 换成 `python3`。Windows 装了启动器时可用 `py -3`。看到 `OK · 8 tools · 3 prompts`，说明四种模板和合成输入可用。这一步只创建临时作品，还没有连接 AI 客户端或设备。
 
+**先离线做个作品也可以。** `starter` 存放模板。若解压后在 `server.py` 旁能看到 `create_ssvep.py`，从这一层选一条运行。原版 0.3.2 MCP 下载包没有这两个创建脚本，可以直接用[完整示例](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip)或继续第 2 步。
+
+```sh
+python create_ssvep.py book --preset reader
+python create.py harbor --template lighthouse
+```
+
+第一条生成翻页器。进入输出的 `main.py` 所在目录，运行 `python selftest.py`，通过后运行 `python main.py`。第二条生成灯塔游戏，双击输出的 `index.html`。重做时换个项目名，旧文件会保留。
+
 ## 2. 选择一个客户端
 
 **Codex** 用户在刚才的目录运行下列命令。
@@ -41,7 +50,7 @@ python -I -B -X utf8 server.py --print-config json
 | 提示 | 能看到什么 |
 | --- | --- |
 | `mynur_reader` | 默认为 10 Hz 上一页、12 Hz 下一页。当前配置经过正常、空闲、断流、双目标四项检查 |
-| `mynur_game` | 做一款能直接在浏览器里玩的灯塔游戏，比较正常和断流时的进度 |
+| `mynur_game` | 做一款能直接在浏览器里玩的灯塔游戏，比较综合演示（`mixed`）和中途断流（`dropout`）的进度 |
 | `mynur_experiment` | 用合成数据对照有无标记，查看按轮验证和离线拟合条件 |
 
 进入 AI 返回的相对目录。网页作品双击 `index.html`。Python 作品先运行 `python selftest.py`，再运行 `python main.py`。自己改过控制端时，先审阅 `controls.py`。自检只测试判定逻辑。需要更改参数时只改 `config.json`，换动作时改 `controls.py`。保留旧作，另起短名即可重做。
@@ -62,3 +71,5 @@ python -I -B -X utf8 server.py --print-config json
 Extract the [standalone ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-MCP-0.3.2.zip) and open a terminal next to `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. Merge the displayed server entry into the corresponding client configuration and restart the client. Neither command changes client settings. Keep the absolute paths private.
 
 Ask for a page turner and a synthetic check of idle, competing signals and connection loss. Expect eight tools and three starter prompts. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/english.md) covers authoring and experiments.
+
+The `starter` directory contains source templates. In builds with local creators next to `server.py`, run `python create_ssvep.py book --preset reader` and open the printed project folder. It contains `config.json` and `ssvep/`. Run `python selftest.py` there, followed by `python main.py`. For a browser game, run `python create.py harbor` next to `server.py` and open the resulting `index.html`.

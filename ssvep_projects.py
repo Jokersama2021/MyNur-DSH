@@ -104,6 +104,7 @@ def _create(root, project_id, config, preset):
 # One fingerprint per released core, never a union of individual file versions.
 # Configuration and the editable controller are checked separately.
 _PRIOR_CORES = {
+    "d07341cf84671f6bc7ae585fdf4d41723dd3a3c0d3ff3ba6cd3513ee0f1964d4": "0.3.2",
     "6d8a78352b2f0130529079b23d36b4187e8de79260bf3b82f1ca24ab3ad2650e": "0.3.1",
     "c045481993f5e1b823e96ab93b0d0681dd384266590cc2c2327d35368f391c8c": "0.3.0",
     "1f65df096146d72d235dc87fa9ccaf1f054d3e794c052dc165f0cf2147a7848a": "0.2.1",

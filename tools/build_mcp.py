@@ -15,6 +15,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_STORED
 ROOT = Path(__file__).absolute().parents[1]
 FILES = (
     "LICENSE", "NOTICE", "server.py", "projects.py", "signals.py", "ssvep_projects.py",
+    "create.py", "create_ssvep.py",
     "mynur_signal.py", "requirements-live.txt",
     "templates/lighthouse.html", "templates/racer.html",
     "examples/reader/config.json", "examples/reader/controls.py",
