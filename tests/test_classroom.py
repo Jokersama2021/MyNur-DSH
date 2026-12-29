@@ -62,6 +62,8 @@ class ClassroomTests(unittest.TestCase):
         self.assertEqual(frames, timeline("mixed"))
         self.assertEqual(frames[13]["score"], 0.486)
         self.assertIsNone(frames[14]["score"])
+        self.assertEqual(simulate("mixed", .81, 6)["completed_at"], 23)
+        self.assertEqual(simulate("mixed", .84, 6)["stars"], 5)
         self.assertEqual(frames[14]["state"], "dropout")
         for cutoff in range(101):
             with self.subTest(cutoff=cutoff):

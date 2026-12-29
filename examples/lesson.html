@@ -163,7 +163,7 @@ sup{font-size:.7em}
 </div>
 <nav aria-label="练习操作"><button type="button" id="reset"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><path d="M4 4v7h7M4 11a8.5 8.5 0 1 1 2 7"/></svg>重新开始</button><button type="button" id="next" class="ts-button" hidden>试试下一题</button></nav>
 </section>
-<footer class="foot"><a href="Lab.html">打开作品工坊</a><a href="Replay.html">看翻页器怎样处理断流</a><p class="helper">只用模拟分数，全程离线。</p></footer>
+<footer class="foot"><a id="workshop" href="Lab.html">打开作品工坊</a><a href="Replay.html">看翻页器怎样处理断流</a><p class="helper">只用模拟分数，全程离线。</p></footer>
 <noscript>请在浏览器中打开文件，允许本地 JavaScript 运行。练习只用合成信号。</noscript>
 </main>
 <script type="application/json" id="values">__MIXED__</script>
@@ -257,7 +257,7 @@ function paint(reason=''){
     good=answer===false;
     if(good){
       text='答对了。没有分数时不计星，门槛降到 0% 也一样。';
-      hint='带着这个规则做自己的游戏。先改标题和目标星数，再试试信号中断。';
+      hint='带着第二题的门槛去工坊。把目标从 5 星改为 6 星，通关时间会变吗？';
     }else if(answer===true){
       text='再看第 15 秒。信号已经中断，屏幕上没有一个数可以和门槛比较。';
       hint='把它和第 14 秒的 48.6% 比一比。';
@@ -269,6 +269,10 @@ function paint(reason=''){
   el('feedback').textContent=text;
   el('feedback').classList.toggle('good',good);
   el('why').textContent=hint;
+  // The final 0% is a counterexample, so keep the second challenge's game setting.
+  const carry=good?(stage===2?81:cut):null;
+  el('workshop').href=carry?'Lab.html#lesson-'+carry:'Lab.html';
+  el('workshop').textContent=carry?'用 '+carry+'% 打开作品工坊':'打开作品工坊';
   el('next').hidden=!good;
   el('next').textContent=stage===0?'挑战更早通关':stage===1?'最后一题':'再玩一次';
   el('options').hidden=stage!==2;

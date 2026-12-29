@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0
+// Optional offline browser test. With playwright-core available, run
+// node tests/check_workshop.mjs <unpacked classroom directory> <Chrome executable>
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const {chromium} = createRequire(import.meta.url)('playwright-core');
+const [folder, executablePath] = process.argv.slice(2);
+assert(folder && executablePath, 'Supply an unpacked classroom folder and Chrome path');
+const local = name => pathToFileURL(join(folder, name)).href;
+const browser = await chromium.launch({executablePath, headless:true});
+try {
+  const context = await browser.newContext({offline:true, acceptDownloads:true,
+    viewport:{width:320, height:680}, reducedMotion:'reduce'});
+  const errors = [];
+  context.on('request', r => {
+    if (!/^(file|blob|about|data):/.test(r.url())) errors.push('external request');
+  });
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(5000);
+  const enter = selector => page.locator(selector).press('Enter');
+  const text = selector => page.locator(selector).textContent();
+  const title = page.locator('#title');
+  const file = page.locator('#file');
+  const download = async () => {
+    const [item] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
+    const name = item.suggestedFilename();
+    assert.match(name, /^mynur-lighthouse-[a-f0-9]{8}\.html$/);
+    assert((await text('#notice')).includes(name));
+    return {name, mimeType:'text/html', buffer:readFileSync(await item.path())};
+  };
+
+  for (const [step, value, second] of [[1,84,26], [2,81,22], [3,81,22]]) {
+    await page.goto(local('00-Start.html'));
+    assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html');
+    await enter('#minus');
+    if (step >= 2) {
+      await enter('#next');
+      for (let i=0; i<3; ++i) await enter('#minus');
+    }
+    if (step === 3) {
+      await enter('#next');
+      await enter('#no');
+    }
+    assert((await text('#workshop')).includes(value + '%'));
+    await enter('#workshop');
+    await page.locator('#download:enabled').waitFor();
+    for (const game of ['racer','lighthouse']) {
+      await enter('[data-game="' + game + '"]');
+      assert.equal(await text('#percent'), value + '%');
+      assert.equal(await text('#prediction'), '预计第 ' + second + ' 秒集齐 5 星');
+      await page.frameLocator('#game').locator('#target').filter({hasText:value+'%'}).waitFor({state:'attached'});
+    }
+  }
+  const work = await download();
+  const copy = await download();
+  assert.notEqual(work.name, copy.name);
+  assert.deepEqual(work.buffer, copy.buffer);
+  await enter('a[href="#edit"]');
+  await page.waitForFunction(() => {
+    const top = document.querySelector('#edit .bar').getBoundingClientRect().top;
+    return location.hash === '#edit' && top < innerHeight && top >= document.querySelector('header').getBoundingClientRect().bottom;
+  });
+
+  for (const [name, hint] of [['Replay.html','信号回放'], ['00-Start.html','课堂练习'], ['Lab.html','工坊本身']]) {
+    await title.fill('保留我的草稿');
+    await file.setInputFiles(join(folder, name));
+    await page.locator('#notice').filter({hasText:hint}).waitFor();
+    assert.equal(await title.inputValue(), '保留我的草稿');
+  }
+  await file.setInputFiles(work);
+  await page.locator('#confirm').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await title.inputValue(), '保留我的草稿');
+  await file.setInputFiles(work);
+  await page.locator('#confirm').waitFor();
+  await enter('#replace');
+  assert.deepEqual((await download()).buffer, work.buffer);
+
+  // Deliberately deliver an older read after the student has moved to another game.
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      await new Promise(resolve => { window.finishRead = resolve; });
+      const bytes = await read.call(this);
+      setTimeout(() => { window.readDone = true; }, 0);
+      return bytes;
+    };
+  });
+  await file.setInputFiles(copy);
+  await page.waitForFunction(() => !!window.finishRead);
+  await enter('[data-game="racer"]');
+  await title.fill('换成飞车');
+  await page.evaluate(() => window.finishRead());
+  await page.waitForFunction(() => window.readDone);
+  assert.equal(await title.inputValue(), '换成飞车');
+  assert.equal(await page.locator('#confirm').isVisible(), false);
+  assert.deepEqual(errors, []);
+  console.log('Classroom handoff, offline downloads and draft protection passed.');
+} finally {
+  await browser.close();
+}

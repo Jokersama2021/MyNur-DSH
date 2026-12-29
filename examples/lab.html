@@ -298,10 +298,13 @@ noscript { display:block; text-align:center; padding:20px }
     }).observe(header);
   }
   const decoder = new TextDecoder('utf-8', {fatal:true});
+  // Apply a solved classroom setting only on first load. In-page links must
+  // never replace a draft, and "Restore defaults" still uses the base game.
+  const lesson = /^#lesson-(81|84)$/.exec(location.hash);
   for (const game of Object.values(games)) {
     game.parts = game.parts.map(text => decoder.decode(Uint8Array.from(atob(text), c => c.charCodeAt(0))));
-    game.draft = {...game.data.config};
-    game.original = game.data.config;
+    game.original = lesson ? {...game.data.config, goal:5, threshold:Number(lesson[1]) / 100} : game.data.config;
+    game.draft = {...game.original};
   }
   let key = 'lighthouse', timer, current = '', openRequest = 0;
   const tape = games[key].data.scenarios.mixed;
@@ -568,6 +571,7 @@ noscript { display:block; text-align:center; padding:20px }
     message('请在下载列表查看 ' + link.download + '。离线试玩用合成信号，接设备请用 MyNur-Connect。');
   });
   select(key);
+  if (lesson) message('已带入课堂设置。两款游戏都是 5 星、' + lesson[1] + '%，试试只改一个条件。');
 })();
 </script>
 </body>
