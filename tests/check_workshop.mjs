@@ -24,6 +24,15 @@ try {
   page.setDefaultTimeout(5000);
   const enter = selector => page.locator(selector).press('Enter');
   const text = selector => page.locator(selector).textContent();
+  const checkTab = async (from, to) => {
+    await page.locator(from).press('Tab');
+    assert(await page.locator(to).evaluate(e => {
+      const r = e.getBoundingClientRect(), css = getComputedStyle(e);
+      const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+      return e.matches(':focus-visible') && ring > 0 && document.documentElement.scrollWidth <= innerWidth &&
+        Math.min(r.left, r.top, innerWidth - r.right, innerHeight - r.bottom) >= ring;
+    }), to + ' focus outline fits narrow screen');
+  };
   const title = page.locator('#title');
   const file = page.locator('#file');
   // Probe cancellation without navigating away from the drafts being tested.
@@ -45,6 +54,7 @@ try {
   // Browser history can restore form values without restoring the running demo.
   await page.goto(local('00-Start.html'));
   await enter('a[href="Replay.html"]');
+  await checkTab('#reset', 'summary');
   await page.locator('#scenario').selectOption('idle');
   await page.locator('#slider').press('End');
   const checkIdle = async step => {
@@ -60,6 +70,7 @@ try {
   await checkIdle(6);
   await enter('#prev');
   await checkIdle(5);
+  await checkTab('#slider', '#play');
 
   // The last question uses 0% but carries the earned 81% to the workshop.
   await page.goto(local('00-Start.html'));
@@ -74,8 +85,10 @@ try {
     assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html?lesson=81');
   };
   await checkAnswer();
+  await checkTab('#next', '#workshop');
   await enter('#workshop');
   await page.locator('#download:enabled').waitFor();
+  await checkTab('#reopen', '#download');
   assert.equal(await text('#percent'), '81%');
   await page.goBack();
   await checkAnswer();
@@ -183,6 +196,23 @@ try {
     await page.locator('#threshold').press(percent < 81 ? 'ArrowLeft' : 'ArrowRight');
     await title.fill(label);
     await title.blur();
+    // Fail once at each stage, then retry the same draft with the native APIs.
+    await page.evaluate(method => {
+      const target = method === 'click' ? HTMLAnchorElement.prototype : URL;
+      const original = Object.getOwnPropertyDescriptor(target, method);
+      target[method] = () => { throw new Error('Simulated download failure'); };
+      try {
+        document.querySelector('#download').click();
+      } finally {
+        if (original) Object.defineProperty(target, method, original);
+        else delete target[method];
+      }
+    }, game === 'lighthouse' ? 'createObjectURL' : 'click');
+    const failure = page.locator('#notice[data-error="true"]');
+    assert(await failure.isVisible());
+    assert.match(await failure.textContent(), /下载.*草稿.*重试/);
+    assert.equal(await page.locator('a[download]').count(), 0);
+    await checkLeaveGuard(true);
     await checkDraft(game, label, percent);
     const {buffer} = await download(game);
     await checkLeaveGuard(true);
@@ -265,6 +295,10 @@ try {
   await page.locator('#confirm').waitFor();
   assert.match(await text('#question'), /76\.5%/);
   assert.match(await text('#confirm-title'), /77%/);
+  assert((await text('#draft-summary')).includes(originalTitle));
+  await page.emulateMedia({forcedColors:'active'});
+  assert(await page.locator('#replace').evaluate(e => parseFloat(getComputedStyle(e).borderTopWidth) > 0));
+  await page.emulateMedia({forcedColors:'none'});
   await enter('#cancel');
   assert.equal(await text('#percent'), '81%');
   await file.setInputFiles({...index,
@@ -322,6 +356,24 @@ try {
       });
       assert.deepEqual({...clipping, lines:Math.round(clipping.lines)},
         {focus:'cancel', overflow:false, results:true, actions:true, lines:1});
+      if (width === 320 && value === '0.818') {
+        // Shrink the open dialog, as when the on-screen keyboard appears.
+        const question = page.locator('#question');
+        assert(await question.evaluate(q => q.scrollHeight <= q.clientHeight && q.tabIndex === -1));
+        await page.setViewportSize({width, height:350});
+        await page.locator('#question[tabindex="0"]').waitFor();
+        assert(await question.evaluate(q => q.scrollHeight > q.clientHeight));
+        await page.keyboard.press('Shift+Tab');
+        assert(await question.evaluate(q => q === document.activeElement));
+        await page.keyboard.press('End');
+        await page.waitForFunction(() => {
+          const q = document.querySelector('#question');
+          return q.scrollTop + q.clientHeight >= q.scrollHeight - 1;
+        });
+        await page.setViewportSize({width, height});
+        await page.locator('#question[tabindex="-1"]').waitFor();
+        assert(await question.evaluate(q => q.scrollHeight <= q.clientHeight && q.scrollTop === 0));
+      }
       await page.keyboard.press('Escape');
     }
   }

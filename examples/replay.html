@@ -25,7 +25,9 @@ button,select { min-height:42px; padding:6px 14px; background:var(--surface); bo
 button { display:inline-flex; justify-content:center; align-items:center; gap:7px; font-weight:550 }
 button:disabled { opacity:.46; cursor:default }
 button:not(:disabled):hover, select:hover { border-color:var(--leaf) }
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible { outline:3px solid var(--ring-color); outline-offset:3px }
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible {
+  outline:3px solid var(--ring-color); outline-offset:3px; scroll-margin-block:7px
+}
 button:active:not(:disabled) { transform:translateY(1px) }
 button svg { width:17px; height:17px; stroke:currentColor; stroke-width:1.75; fill:none; stroke-linecap:round; stroke-linejoin:round }
 .line { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }

@@ -135,6 +135,7 @@ dialog h2 { font-size:20px; line-height:1.4 }
 #compare:not([hidden]) + #draft-summary:not(:empty) { margin-top:12px }
 dialog form { display:flex; gap:10px; justify-content:end; flex:none }
 #replace { background:var(--brand); color:white; padding-inline:14px; font-size:15px }
+@media (forced-colors:active) { #replace { border:1px solid ButtonText } }
 @media(max-width:380px) { dialog { padding:17px } }
 @media(max-height:430px) {
   dialog { width:min(94%,530px); padding:12px 18px }
@@ -613,6 +614,13 @@ noscript { display:block; text-align:center; padding:20px }
     return level >= (lower + .5) / 100 ? lower + 1 : lower;
   }
 
+  // A shorter viewport can make the open comparison scrollable.
+  window.addEventListener('resize', () => {
+    if (!confirm.open) return;
+    const question = byId('question');
+    question.tabIndex = question.scrollHeight > question.clientHeight ? 0 : -1;
+  });
+
   function replaceDraft(next, config, {reset = false, project = false} = {}) {
     const game = games[next];
     const percent = nearestPercent(config.threshold);
@@ -655,6 +663,8 @@ noscript { display:block; text-align:center; padding:20px }
         const back = key === next ? '' : '切回「' + game.data.config.title + '」';
         lines.push('保留后' + back + '，先修改标题，再下载。');
       } else if (key !== next) lines.push('保留后可切回「' + game.data.config.title + '」下载。');
+    } else if (convert) {
+      lines.push(validTitle(config.title) ? '打开　「' + config.title + '」' : '标题需修改');
     }
     byId('draft-summary').textContent = lines.join('\n');
     byId('cancel').textContent = unsaved ? '保留草稿' : '取消';
@@ -714,16 +724,26 @@ noscript { display:block; text-align:center; padding:20px }
   download.addEventListener('click', () => {
     refresh();
     if (download.disabled) return;
-    const file = new Blob([current], {type:'text/html;charset=utf-8'});
-    const url = URL.createObjectURL(file);
     const link = document.createElement('a');
-    link.download = downloadName(games[key].data.project_id);
-    link.href = url;
-    document.body.append(link);
-    link.click();
-    link.remove();
+    if (!('download' in link) || !URL.createObjectURL) {
+      return message('此浏览器不支持下载作品。请保留本页，记下两款游戏的设置，再用其他浏览器打开工坊。', true);
+    }
+    let url;
+    try {
+      const file = new Blob([current], {type:'text/html;charset=utf-8'});
+      url = URL.createObjectURL(file);
+      link.download = downloadName(games[key].data.project_id);
+      link.href = url;
+      document.body.append(link);
+      link.click();
+    } catch {
+      if (url) URL.revokeObjectURL(url);
+      return message('未能启动下载。草稿还在本页，请保留页面，检查浏览器下载权限后重试。', true);
+    } finally {
+      link.remove();
+    }
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    message('仅下载当前游戏，建议文件名 ' + link.download + '。请在下载列表按实际保存名确认。若已取消，可重新下载，别覆盖原件。');
+    message('仅下载当前游戏，建议文件名 ' + link.download + '。请在下载列表按实际保存名确认完成。若已取消或被拦截，可重新下载，别覆盖原件。');
   });
   select(key);
   if (lesson) message('已带入课堂设置。两款游戏都是 5 星、' + lesson[1] + '%，试试只改一个条件。');
