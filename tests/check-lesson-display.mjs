@@ -136,6 +136,12 @@ try {
           el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight &&
           el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
       }), file + ' needs an unobscured first-screen hint');
+      if (file === '00-Start.html') {
+        await page.keyboard.press('Tab');
+        assert(await page.locator('#workshop:focus').count(), 'skip inactive controls without scripts');
+        await page.keyboard.press('Tab');
+        assert(await page.locator('a[href="Replay.html"]:focus').count());
+      }
     }
     await page.close();
   }

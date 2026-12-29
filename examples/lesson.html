@@ -15,7 +15,7 @@
   --focus:#1466d0;--button:#086957;--onButton:#fff;--buttonHover:#045143;
   --corner:17px;--shadow:0 4px 14px #183d3408
 }
-@media(prefers-color-scheme:dark){
+@media screen and (prefers-color-scheme:dark){
   :root{color-scheme:dark;--paper:#0c1d20;--surface:#142b2c;--ink:#f2faf6;--sub:#b4ceca;--line:#365654;
     --brand:#81e2bd;--dim:#698c83;--mint:#1a4239;--muted:#112425;
     --gold:#ffc766;--accent:#ffd79a;--warm:#473522;--focus:#91cdff;
@@ -399,7 +399,26 @@ figure{grid-area:chart;display:flex;flex-direction:column;padding:20px clamp(18p
   .clue{float:left;margin-right:9px}
   #feedback{margin-top:0;font-size:1rem}
 }
+@media (scripting:none){
+  #reset,.steps,#stepHint,.coach>div:first-child,.plot,.ticks,.legend,.seek,.guide,#delta{display:none}
+  .stepper button{visibility:hidden}
+}
 noscript p{margin-bottom:16px;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+@media print{
+  @page{margin:15mm}
+  #sample{font-family:inherit}
+  #reset,.steps,.harbour,.mission::before,.stepper button,#stepHint,.jump,.forward,.seek,.guide,.foot{display:none}
+  .wrap,.brief{width:100%}
+  .mission{min-height:0;background:none}
+  .mission,.progress,#goal{color:#102f33}
+  .brief{padding:0;text-shadow:none}
+  :focus-visible{outline:none!important}
+  .stepper{justify-content:center}
+  .choices button[aria-pressed=true]::before{content:"已选 · "}
+  figure{break-inside:avoid;print-color-adjust:exact}
+  .col.current{outline:2px solid var(--gold);outline-offset:-1px}
+  .col:not(.hit)::before,.legend span:nth-child(2) i,.legend span:nth-child(3) i{background:#aebfba}
+}
 </style>
 </head>
 <body>
@@ -490,19 +509,19 @@ noscript p{margin-bottom:16px;padding:14px 18px;border:1px solid var(--line);bor
     <div class="deck">
       <div class="summary">
         <div class="labelrow">
-          <label for="threshold"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h10m5 0h5"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>得星门槛</label>
+          <label id="cutLabel" for="threshold"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h10m5 0h5"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>得星门槛</label>
           <span class="micro" id="stepHint">每次调 1 个百分点</span>
         </div>
         <div class="stepper">
-          <button type="button" id="minus" aria-label="门槛降低一个百分点">−</button>
+          <button type="button" id="minus" aria-label="门槛降低一个百分点" aria-describedby="goal cutLabel threshold time win">−</button>
           <output id="threshold">85%</output>
-          <button type="button" id="plus" aria-label="门槛提高一个百分点">+</button>
+          <button type="button" id="plus" aria-label="门槛提高一个百分点" aria-describedby="goal cutLabel threshold time win">+</button>
         </div>
         <div class="meter">
           <span class="micro" id="time">整局最多</span>
           <div class="stars" role="img" id="win" aria-label="获得四颗星"><span id="total">4 / 5</span></div>
         </div>
-        <div class="choices" id="options" role="group" aria-label="第 15 秒能得星吗？" hidden><button type="button" id="yes" aria-pressed="false">可以得星</button><button type="button" id="no" aria-pressed="false">不能得星</button></div>
+        <div class="choices" id="options" role="group" aria-label="第 15 秒信号中断，门槛为 0% 时能得星吗？" hidden><button type="button" id="yes" aria-pressed="false">可以得星</button><button type="button" id="no" aria-pressed="false">不能得星</button></div>
       </div>
       <div class="coach">
         <div>

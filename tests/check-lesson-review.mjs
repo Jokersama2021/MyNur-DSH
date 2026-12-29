@@ -63,7 +63,15 @@ try {
     window.writes = 0;
     history.replaceState = (...args)=>{ window.writes++; return replace(...args); };
   });
-  await page.focus('#minus');
+  // Keyboard users can reach the stepper before reading the heading or score.
+  const cdp = await context.newCDPSession(page);
+  const stepperContext = async id=>{
+    await page.focus('#'+id);
+    const {nodes} = await cdp.send('Accessibility.getFullAXTree');
+    return nodes.find(n=>n.role.value==='button' &&
+      n.properties?.some(p=>p.name==='focused' && p.value.value))?.description?.value;
+  };
+  assert.match(await stepperContext('minus'),/一个百分点.*85%.*4 星.*5 星/);
   for (let i=0;i<8;i++) await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
   assert.equal(await page.evaluate(()=>window.writes),1);
@@ -72,7 +80,6 @@ try {
   assert(await number(2).isDisabled());
 
   // A finger still touching the graph belongs to question 1, even after Enter.
-  const cdp = await context.newCDPSession(page);
   // Releasing a preview must not undo a keyboard action within the same question.
   const pressDuringDrag = async (id, tick)=>{
     const cursor = page.locator('#cursor');
@@ -115,6 +122,7 @@ try {
   await check(2,82,22);
   assert.match(await page.textContent('#why'),/81\.8%.*还差 0\.2 个百分点/);
   assert.equal(await page.textContent('#time'),'第 23 秒集齐');
+  assert.match(await stepperContext('plus'),/第 22 秒.*82%.*第 23 秒集齐/);
   await compare(22,23,'82.2%');
   await check(2,82,22);
   await press('plus');
@@ -127,7 +135,7 @@ try {
     assert.match(await page.textContent('#goal'),/只判断第 15 秒/);
     assert.equal(await page.textContent('#time'),'整局 21 秒集齐');
     assert.match(await page.getAttribute('#win','aria-label'),/整局获得 5 星/);
-    assert.match(await page.getAttribute('#options','aria-label'),/第 15 秒/);
+    assert.match(await page.getAttribute('#options','aria-label'),/第 15 秒.*中断.*0%/);
   };
   await checkScope();
   await page.tap('#inspect');
