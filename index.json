@@ -36,12 +36,12 @@
       },
       "versions": [
         {
-          "version": "0.3.0",
-          "publishTimestamp": 1798518232,
+          "version": "0.3.1",
+          "publishTimestamp": 1798519651,
           "source": {
             "type": "git",
             "url": "https://github.com/Jokersama2021/MyNur-DSH",
-            "commit": "319fe99d00a4802b73998f13e6bb44915277aa68"
+            "commit": "8f0f26c53550630a5b2c4934079db9354f2e1518"
           },
           "engines": {
             "dsh": ">=0.4.0-rc.1 <0.5.0"
