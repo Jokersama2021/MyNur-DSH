@@ -50,6 +50,8 @@ assert(!/\?{2,}|\uFFFD/.test(html.split("<script",1)[0]),"unreadable player labe
 const announcements = [];
 let expectedComparison = "";
 Object.defineProperty(get("readout"),"textContent",{set(text){ announcements.push(text); }});
+for (const mode of ["reader","grid"]) get(mode).textContent = mode;
+get("scenario").selectedOptions = [{textContent:"中途断流"}];
 get("scenario").value = "dropout";
 get("replay").textContent = scripts.replay;
 let tick = null;
@@ -455,6 +457,62 @@ async function checkBrowser(executablePath) {
     const messages = await take();
     assert.equal(messages.length,1);
     assert(messages[0].startsWith("第 "+destination+" 步，"));
+    // A scrolled-down phone still identifies the source of the commands.
+    for (const [width,height] of [[320,568],[390,844],[844,390]]) {
+      await page.setViewportSize({width,height});
+      await page.goto(pathToFileURL(process.argv[2]).href+"?phone="+width);
+      await page.locator("#grid").tap();
+      await page.selectOption("#scenario","sequence");
+      await compare.tap();
+      await page.locator('[data-step="12"]').tap();
+      const context = page.locator("#context");
+      assert.match(await context.innerText(),/四向棋盘 · 依次选择/);
+      for (const id of ["context","first-diff","trial-totals","play"]) {
+        const box = await page.locator("#"+id).boundingBox();
+        assert(box && box.y>=0 && box.y+box.height<=height,width+" "+id+" offscreen");
+      }
+      await page.locator("#first-diff").tap();
+      await step(5);
+      if (width===844) assert((await context.innerText()).includes(await page.textContent("#state")));
+      await page.locator("#reset").tap();
+      await step(1);
+    }
+
+    // Explicit notices last one step, even if playback continues.
+    await page.setViewportSize({width:1280,height:720});
+    await page.goto(pathToFileURL(process.argv[2]).href+"?live");
+    await slider.press("End");
+    await status.evaluate(el=>{
+      window.messages = [];
+      new MutationObserver(records=>records.forEach(r=>messages.push(
+        r.addedNodes.length ? r.addedNodes[0].textContent : ""))).observe(el,{childList:true});
+    });
+    await page.locator("#play").press("Enter");
+    assert.match(await status.textContent(),/^第 1 步，/);
+    assert.deepEqual(await take(),[await status.textContent()]);
+    await page.clock.runFor(3000);
+    await step(4);
+    assert.deepEqual(await take(),[""]);
+    await compare.press("Enter");
+    assert.match(await status.textContent(),/^第 4 步，原设置已发 0 条/);
+    assert.deepEqual(await take(),[await status.textContent()]);
+    await page.clock.runFor(2000);
+    await step(6);
+    assert.deepEqual(await take(),[""]);
+    assert.equal(await status.textContent(),"");
+    await page.locator("#play").press("Enter");
+    assert.match(await status.textContent(),/^第 6 步，.*原设置已发 1 条/);
+    assert.deepEqual(await take(),[await status.textContent()]);
+    // A native range change still pending when the scene switches is superseded.
+    await slider.focus();
+    await page.keyboard.down("ArrowRight");
+    await step(7);
+    await page.selectOption("#scenario","sequence");
+    await step(1);
+    assert.deepEqual(await take(),[await status.textContent()]);
+    await page.keyboard.up("ArrowRight");
+    assert.deepEqual(await take(),[]);
+    await step(1);
     assert.deepEqual(errors,[]);
   } finally {
     await browser.close();

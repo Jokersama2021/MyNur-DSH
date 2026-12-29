@@ -80,6 +80,7 @@ try {
     assert.equal(await saved(),expected,label+' history after tick');
     if (replay) {
       const messages = await page.evaluate(()=>window.announcements);
+      if (gesture==='drag-play') assert.equal(messages.pop(),'',label+' clear after resuming');
       assert.equal(messages.length,Number(seek),label+' announcements');
       if (seek) assert(messages[0].startsWith('第 '+settled+' 步，'),label+' wrong step');
     }
