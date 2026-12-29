@@ -374,6 +374,87 @@ async function checkBrowser(executablePath) {
     assert.equal(await page.textContent("#sent"),"原设置 · 向左、向右、向上、向下");
     assert(await page.locator("#sent").evaluate(e=>e.scrollWidth<=e.clientWidth &&
       !e.closest('[role=status],[aria-live]')));
+    // In the short desktop layout, comparing should not push playback below
+    // the fold or move the pointer between an action and a dropout.
+    for (const [width,height,scale] of [[1280,720,1],[1024,768,1.25],[1366,768,1.5]]) {
+      await page.setViewportSize({width,height});
+      await page.goto(pathToFileURL(process.argv[2]).href+"?projector="+width);
+      if (scale>1) await page.evaluate(factor=>{
+        const nodes = [...document.querySelectorAll("body,body *")].filter(e=>e instanceof HTMLElement);
+        const sizes = nodes.map(e=>parseFloat(getComputedStyle(e).fontSize)*factor);
+        nodes.forEach((e,i)=>e.style.fontSize=sizes[i]+"px");
+      },scale);
+      await compare.press("Enter");
+      assert.equal(await page.evaluate(()=>scrollY),0);
+      if (scale===1.5) {
+        // Keep the pointer over First difference as the signal drops out.
+        await page.locator('[data-step="5"]').click();
+        await page.locator("#play").click();
+        await second();
+        await step(6);
+        const box = await page.locator("#first-diff").boundingBox();
+        const x = box.x+box.width/2, y = box.y+box.height/2;
+        await page.mouse.move(x,y);
+        await second();
+        await step(7);
+        await page.mouse.click(x,y);
+        await step(5);
+        continue;
+      }
+      const playBox = await page.locator("#play").boundingBox();
+      assert(playBox.y+playBox.height<=height,"playback below the fold at "+width);
+      for (const n of [5,7,14]) {
+        await page.locator('[data-step="'+n+'"]').press("Enter");
+        await step(n);
+        const hit = await page.evaluate(b=>document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest("button")?.id,playBox);
+        assert.equal(hit,"play","play target moved at step "+n);
+      }
+    }
+
+    // Hold a direction key, then commit once on release or loss of focus.
+    await page.goto(pathToFileURL(process.argv[2]).href+"?speech");
+    const slider = page.locator("#slider"), status = page.locator("#readout");
+    await compare.press("Enter");
+    await page.locator("#play").press("Space");
+    await second();
+    await step(5);
+    assert.equal(await status.textContent(),"");
+    await page.locator("#play").press("Space");
+    assert.match(await status.textContent(),/原设置已发 1 条指令，试算已发 0 条/);
+    await status.evaluate(el=>{
+      window.messages = [];
+      new MutationObserver(records=>messages.push(...records.map(r=>r.addedNodes[0]?.textContent)))
+        .observe(el,{childList:true});
+    });
+    const take = ()=>page.evaluate(()=>messages.splice(0));
+    await slider.focus();
+    for (let i=0; i<4; i++) await page.keyboard.down("ArrowRight");
+    await step(9);
+    assert.match(await slider.getAttribute("aria-valuetext"),/第 9 步/);
+    assert.deepEqual(await take(),[]);
+    await page.keyboard.up("ArrowRight");
+    assert.deepEqual(await take(),[await status.textContent()]);
+    assert.match(await status.textContent(),/^第 9 步，/);
+    await page.keyboard.down("ArrowLeft");
+    await key("Tab");
+    assert.equal((await take()).length,1);
+    assert.match(await status.textContent(),/^第 8 步，/);
+    await page.selectOption("#scenario","sequence");
+    await page.keyboard.up("ArrowLeft");
+    assert.equal((await take()).length,1);
+    assert.match(await status.textContent(),/^第 1 步，/);
+    await slider.scrollIntoViewIfNeeded();
+    const track = await slider.boundingBox();
+    await page.mouse.move(track.x+track.width*0.2,track.y+track.height/2);
+    await page.mouse.down();
+    await page.mouse.move(track.x+track.width*0.8,track.y+track.height/2,{steps:6});
+    const destination = await slider.inputValue();
+    assert(Number(destination)>5);
+    assert.deepEqual(await take(),[]);
+    await page.mouse.up();
+    const messages = await take();
+    assert.equal(messages.length,1);
+    assert(messages[0].startsWith("第 "+destination+" 步，"));
     assert.deepEqual(errors,[]);
   } finally {
     await browser.close();
