@@ -33,6 +33,61 @@ class PickerTest(unittest.TestCase):
         box.event_generate("<<ComboboxSelected>>")
         self.root.update()
 
+    def test_failed_replacement_preserves_the_game_and_focuses_the_file_button(self):
+        picker = self.picker
+        original = picker.game
+        wrong = original.path.parent / "Lab.html"
+        wrong.write_bytes(b"not a game")
+        with patch.object(connect_ui.filedialog, "askopenfilename", side_effect=[str(wrong), ""]), \
+                patch.object(connect_ui, "discover") as discover:
+            picker.browse()
+            self.root.update()
+            self.assertIs(picker.game, original)
+            self.assertIs(self.root.focus_lastfor(), picker.back)
+            picker.browse()
+            self.assertIs(picker.game, original)
+            discover.assert_not_called()
+
+    def test_transient_launch_error_retains_choices_but_moved_file_requires_reselection(self):
+        picker = self.picker
+        original = picker.game
+        picker.choose([dict(name="MyNur", source_id="first", rate_hz=500, channels=["CH1", "CH2"])])
+        self.choose(picker.source, 0)
+        self.choose(picker.channel, 1)
+        with patch.object(connect, "GameServer", side_effect=OSError("private-marker")), \
+                patch.object(connect_ui.webbrowser, "open") as browser:
+            picker.go.invoke()
+            self.assertIs(picker.game, original)
+            self.assertEqual((picker.source.current(), picker.channel.current()), (0, 1))
+            self.assertNotIn("private-marker", picker.message.cget("text"))
+            self.assertIn("重试", picker.go.cget("text"))
+            self.choose(picker.channel, 0)
+            self.assertEqual(picker.go.cget("text"), "打开游戏")
+            browser.assert_not_called()
+        original.path.rename(original.path.with_name("moved.html"))
+        with patch.object(connect.GameServer, "server_bind") as bind:
+            picker.go.invoke()
+            self.assertIsNone(picker.game)
+            bind.assert_not_called()
+
+    def test_short_window_keeps_actions_visible_and_scrolling_does_not_select_a_source(self):
+        picker = self.picker
+        self.root.geometry("380x300")
+        picker.review(connect.NO_SOURCES)
+        self.root.update()
+        for button in (picker.go, picker.back):
+            self.assertTrue(button.winfo_ismapped())
+            self.assertEqual(button.winfo_height(), button.winfo_reqheight())
+            self.assertLessEqual(button.winfo_rooty() + button.winfo_height(),
+                                 self.root.winfo_rooty() + self.root.winfo_height())
+        self.assertLess(picker.view.yview()[1], 1)
+        picker.choose([dict(name="MyNur", source_id="first", rate_hz=500, channels=["CH1"])])
+        self.root.update()
+        picker.source.event_generate("<MouseWheel>", delta=-120)
+        self.root.update()
+        self.assertEqual(picker.source.current(), -1)
+        self.assertTrue(picker.go.instate(["disabled"]))
+
     def test_same_name_new_id_requires_fresh_channel_and_stops_on_return(self):
         calls = []
 
@@ -82,6 +137,26 @@ class PickerTest(unittest.TestCase):
             show_sources.assert_not_called()
             self.assertEqual(len(callbacks), 1)
             self.assertIsNotNone(picker.game)
+
+    def test_enter_then_escape_cancels_without_discarding_the_game(self):
+        picker = self.picker
+        original = picker.game
+        with patch.object(connect_ui, "Thread") as worker, patch.object(connect_ui, "discover") as discover, \
+                patch.object(self.root, "after"):
+            # A fresh test window may not have received keyboard focus from the WM.
+            picker.go.focus_force()
+            self.root.update()
+            picker.go.event_generate("<Return>")
+            self.root.update()
+            worker.return_value.start.assert_called_once_with()
+            self.assertEqual(picker.go.cget("text"), "取消")
+            picker.go.focus_force()
+            self.root.update()
+            picker.go.event_generate("<Escape>")
+            self.root.update()
+            self.assertIs(picker.game, original)
+            self.assertEqual(picker.go.cget("text"), "查找 LSL 来源")
+            discover.assert_not_called()
 
 
 if __name__ == "__main__":

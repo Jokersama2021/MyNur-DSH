@@ -9,7 +9,7 @@ import tkinter as tk
 from tkinter import filedialog, font, ttk
 import webbrowser
 
-from connect import Notice, PRECAUTIONS, describe, discover, inspect_game
+from connect import InvalidGame, Notice, PRECAUTIONS, describe, discover, inspect_game
 
 
 PAPER, INK, TEAL = "#f8faf7", "#102e2b", "#145649"
@@ -25,7 +25,8 @@ class Picker:
         root.title("MyNur Connect")
         root.configure(bg=PAPER)
         root.protocol("WM_DELETE_WINDOW", self.close)
-        root.bind("<Escape>", lambda event: self.close())
+        self.escape = self.close
+        root.bind("<Escape>", lambda event: self.escape())
         default = font.nametofont("TkDefaultFont")
         families = set(font.families())
         family = next((f for f in ("Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC")
@@ -50,15 +51,66 @@ class Picker:
                   foreground=[("readonly", INK)], selectbackground=[("readonly", "white")],
                   selectforeground=[("readonly", INK)])
         root.option_add("*TCombobox*Listbox.font", self.body)
-        self.frame = tk.Frame(root, bg=PAPER, padx=self.pad, pady=self.pad)
-        self.frame.pack(fill="both", expand=True)
-        root.resizable(False, False)
+        # Keep the actions reachable even when the text is taller than the screen.
+        self.bar = tk.Frame(root, bg=PAPER, padx=self.pad, pady=self.pad)
+        self.bar.pack(side="bottom", fill="x")
+        self.view = tk.Canvas(root, bg=PAPER, highlightthickness=0, takefocus=False,
+                              width=self.width + 2 * self.pad, height=1)
+        self.view.pack(fill="both", expand=True)
+        self.scroll = ttk.Scrollbar(root, command=self.view.yview, takefocus=False)
+        self.view.configure(yscrollcommand=self._scroll)
+        self.frame = tk.Frame(self.view, bg=PAPER, padx=self.pad)
+        self.window = self.view.create_window(0, 0, window=self.frame, anchor="nw")
+        self.view.bind("<Configure>", self._resize)
+        self.frame.bind("<Configure>", self._content)
+        root.bind("<FocusIn>", self._reveal)
+        root.bind("<MouseWheel>", self._wheel)
+        for key, step in (("<Prior>", -1), ("<Next>", 1)):
+            root.bind(key, lambda e, delta=step: self.view.yview_scroll(delta, "pages"))
+        root.minsize(min(int(root.winfo_fpixels("3.3i")), root.winfo_screenwidth() - 32), 200)
 
-    def reset(self, step):
-        self.generation += 1
+    def _scroll(self, first, last):
+        if float(first) <= 0 and float(last) >= 1:
+            self.scroll.pack_forget()
+        elif not self.scroll.winfo_manager():
+            self.scroll.pack(side="right", fill="y", before=self.view)
+        self.scroll.set(first, last)
+
+    def _wheel(self, event):
+        self.view.yview_scroll(-1 if event.delta > 0 else 1, "units")
+        return "break"
+
+    def _resize(self, event):
+        self.view.itemconfigure(self.window, width=event.width)
+        self.width = max(1, event.width - 2 * self.pad)
         for child in self.frame.winfo_children():
-            child.destroy()
-        self.label(f"MyNur   /   {step}", TEAL, face=self.small)
+            if isinstance(child, tk.Label):
+                child.configure(wraplength=self.width)
+
+    def _content(self, event):
+        limit = self.root.winfo_screenheight() - self.bar.winfo_reqheight() - 100
+        self.view.configure(scrollregion=(0, 0, event.width, event.height),
+                            height=min(event.height, max(100, limit)))
+
+    def _reveal(self, event):
+        """Tab can land on an entry below the visible part of the page."""
+        if getattr(event.widget, "master", None) is not self.frame:
+            return
+        top = event.widget.winfo_y()
+        bottom = top + event.widget.winfo_height()
+        y = self.view.canvasy(0)
+        height = self.view.winfo_height()
+        if top < y or bottom > y + height:
+            self.view.yview_moveto((top if top < y else bottom - height) / self.frame.winfo_height())
+
+    def reset(self, step, escape=None):
+        self.generation += 1
+        self.escape = escape or self.close
+        for parent in (self.frame, self.bar):
+            for child in parent.winfo_children():
+                child.destroy()
+        self.view.yview_moveto(0)
+        self.label(f"MyNur   /   {step}", TEAL, face=self.small, space=self.pad)
         tk.Frame(self.frame, height=1, width=self.width, bg=HAIRLINE).pack(fill="x", pady=(8, 12))
 
     def label(self, text, color=INK, *, face=None, space=0):
@@ -68,29 +120,42 @@ class Picker:
         return widget
 
     def actions(self, primary, go, secondary=None, back=None):
-        bar = tk.Frame(self.frame, bg=PAPER)
-        bar.pack(fill="x", pady=(self.pad, 0))
-        self.go = ttk.Button(bar, text=primary, command=go, style="Go.TButton")
+        self.go = ttk.Button(self.bar, text=primary, command=go, style="Go.TButton")
         self.go.pack(side="right")
         if secondary:
-            ttk.Button(bar, text=secondary, command=back).pack(side="left")
+            self.back = ttk.Button(self.bar, text=secondary, command=back)
+            self.back.pack(side="left")
+        for button in self.bar.winfo_children():
+            button.bind("<Return>", self._activate)
+            button.bind("<KP_Enter>", self._activate)
         self.go.focus_set()
 
+    @staticmethod
+    def _activate(event):
+        event.widget.invoke()
+        return "break"
+
     def select(self, path=None, note=""):
+        try:
+            self.game = inspect_game(path) if path else None
+        except Notice as exc:
+            if self.game:
+                self.review("未更换作品。" + str(exc))
+                self.back.focus_set()
+                return
+            note = str(exc)
+        self.review(note)
+
+    def review(self, note=""):
         self.session.close()
-        self.game = None
-        if path:
-            try:
-                self.game = inspect_game(path)
-            except Notice as exc:
-                note = str(exc)
         self.reset("01  选择作品")
         if not self.game:
             self.label("打开你的游戏", face=self.heading)
-            self.label("选择工坊下载的游戏，先用合成信号试一局。", SUBTLE, space=8)
-            self.label("第一次玩？在作品工坊里选游戏，改好后点下载。", SUBTLE, space=8)
+            self.label("先用合成信号核对作品，不连接设备。", SUBTLE, space=8)
             if note:
                 self.label(note, WARNING, space=8)
+            else:
+                self.label("在工坊点「下载作品」，再选择下载的游戏 HTML。", SUBTLE, space=8)
             labs = [p for p in Path(__file__).parent.glob("MyNur-Lab-*.html")
                     if p.is_file() and not p.is_symlink()]
             if len(labs) == 1:
@@ -101,20 +166,28 @@ class Picker:
             return
         self.label(self.game.title, face=self.heading)
         self.label(self.game.summary, SUBTLE, face=self.small, space=4)
-        self.label("36 秒合成试跑", TEAL, space=14)
-        board = tk.Frame(self.frame, bg=PAPER)
-        board.pack(fill="x", pady=(4, 0))
-        board.columnconfigure(0, weight=1, uniform="pair")
-        board.columnconfigure(1, weight=1, uniform="pair")
-        for index, (name, outcome) in enumerate(self.game.forecast):
-            cell = tk.Frame(board, bg="#e9f1ec", padx=9, pady=5)
-            cell.grid(row=index // 2, column=index % 2, sticky="ew", padx=(0, 3), pady=1)
-            tk.Label(cell, text=name, fg=TEAL, bg=cell["bg"], font=self.small).pack(side="left")
-            tk.Label(cell, text=outcome, fg=INK, bg=cell["bg"], font=self.small).pack(side="right")
-        self.label(PRECAUTIONS, SUBTLE, face=self.small, space=12)
         if note:
             self.label(note, WARNING, space=8)
+        self.label("36 秒合成试跑 · 未连接设备", TEAL, space=14)
+        board = tk.Frame(self.frame, bg=PAPER)
+        board.pack(fill="x", pady=(4, 0))
+        for name, outcome in self.game.forecast:
+            cell = tk.Frame(board, bg="#e9f1ec", padx=9, pady=5)
+            tk.Label(cell, text=name, fg=TEAL, bg=cell["bg"], font=self.small).pack(side="left")
+            tk.Label(cell, text=outcome, fg=INK, bg=cell["bg"], font=self.small).pack(side="right", padx=(6, 0))
+        board.bind("<Configure>", lambda event: self._forecast(board, event.width))
+        self._forecast(board, self.width)
+        self.label(PRECAUTIONS, SUBTLE, face=self.small, space=12)
         self.actions("查找 LSL 来源", self.scan, "换个游戏", self.browse)
+
+    @staticmethod
+    def _forecast(board, width):
+        cells = board.winfo_children()
+        columns = 2 if width >= 2 * (max(c.winfo_reqwidth() for c in cells) + 3) else 1
+        board.columnconfigure(0, weight=1, uniform="pair")
+        board.columnconfigure(1, weight=columns - 1, uniform="pair" if columns == 2 else "")
+        for index, cell in enumerate(cells):
+            cell.grid(row=index // columns, column=index % columns, sticky="ew", padx=(0, 3), pady=1)
 
     def browse(self):
         path = filedialog.askopenfilename(parent=self.root, title="选择作品工坊下载的游戏",
@@ -123,11 +196,16 @@ class Picker:
             self.select(path)
 
     def scan(self):
-        self.reset("02  核对信号")
+        try:
+            self.game.verify()
+        except InvalidGame as exc:
+            self.select(None, str(exc))
+            return
+        self.reset("02  核对信号", self.review)
         current = self.generation
         self.label("正在查找 LSL 来源", face=self.heading)
         self.label("这里只读取来源和通道信息。", SUBTLE, space=8)
-        self.actions("取消", lambda: self.select(self.game.path))
+        self.actions("取消", self.review)
         results = SimpleQueue()
 
         def search():
@@ -145,15 +223,19 @@ class Picker:
                 self.root.after(60, present)
                 return
             if isinstance(result, str):
-                self.select(self.game.path, result)
+                self.review(result)
             else:
                 self.choose(result)
 
-        Thread(target=search, daemon=True).start()
+        try:
+            Thread(target=search, daemon=True).start()
+        except (OSError, RuntimeError):
+            self.review("暂时无法启动查找，请稍后重试。")
+            return
         self.root.after(60, present)
 
     def choose(self, sources):
-        self.reset("02  核对信号")
+        self.reset("02  核对信号", self.review)
         self.label("选择来源与通道", face=self.heading)
         self.label("请在 Studio 对照完整的来源 ID。同名来源可能来自不同的电脑。", SUBTLE, space=6)
         self.label("LSL 来源", TEAL, face=self.small, space=12)
@@ -165,33 +247,45 @@ class Picker:
         self.label("EEG 通道", TEAL, face=self.small, space=10)
         self.channel = ttk.Combobox(self.frame, state="disabled", font=self.body, width=20)
         self.channel.pack(fill="x", pady=(4, 0))
-        self.label("下一步在本机浏览器打开游戏。点游戏里的开始按钮才接收信号。", SUBTLE, face=self.small, space=12)
+        hint = "下一步在本机浏览器打开游戏。点游戏里的开始按钮才接收真实信号。"
+        self.message = self.label(hint, SUBTLE, face=self.small, space=12)
 
         def selected(event):
-            source = sources[self.source.current()]
-            detail.configure(text="ID   " + source["source_id"])
-            self.channel.set("")
-            self.channel.configure(values=source["channels"], state="readonly")
-            self.go.state(["disabled"])
+            if event.widget is self.source:
+                source = sources[self.source.current()]
+                detail.configure(text="ID   " + source["source_id"])
+                self.channel.set("")
+                self.channel.configure(values=source["channels"], state="readonly")
+            self.go.state(["disabled" if self.channel.current() < 0 else "!disabled"])
+            self.message.configure(text=hint, fg=SUBTLE)
+            self.go.configure(text="打开游戏")
 
         def start():
             i, j = self.source.current(), self.channel.current()
             if i >= 0 and j >= 0:
                 self.launch(sources[i], sources[i]["channels"][j])
 
-        self.source.bind("<<ComboboxSelected>>", selected)
-        self.channel.bind("<<ComboboxSelected>>", lambda e: self.go.state(["!disabled"]))
-        self.actions("打开游戏", start, "返回", lambda: self.select(self.game.path))
+        for box in (self.source, self.channel):
+            # Scrolling the page must not silently change an input.
+            box.bind("<MouseWheel>", self._wheel)
+            box.bind("<<ComboboxSelected>>", selected)
+        self.actions("打开游戏", start, "返回", self.review)
         self.go.state(["disabled"])
         self.source.focus_set()
 
     def launch(self, source, channel):
         try:
             url = self.session.enter_context(self.game.open(source, channel))
-        except Notice as exc:
+        except InvalidGame as exc:
             self.select(None, str(exc))
             return
-        self.reset("03  本机游戏")
+        except Notice as exc:
+            self.message.configure(text=str(exc), fg=WARNING)
+            self.go.configure(text="重试打开")
+            self.view.update_idletasks()
+            self.view.yview_moveto(1)
+            return
+        self.reset("03  本机游戏", self.review)
         self.label(self.game.title, face=self.heading)
         self.label(f"{describe(source)}  ·  {channel}", SUBTLE, face=self.small, space=4)
         self.label("请保留这个窗口，在游戏里点开始。\n连续 5 秒信号有效后才会显示分数。", space=14)
@@ -201,7 +295,7 @@ class Picker:
         address.configure(state="readonly")
         address.pack(fill="x", pady=6)
         self.label("停止连接后，请在 Studio 关闭共享。测阻抗前先停止游戏。", WARNING, face=self.small)
-        self.actions("停止连接", lambda: self.select(self.game.path), "重新打开", lambda: self.open_url(url))
+        self.actions("停止连接", self.review, "重新打开", lambda: self.open_url(url))
         self.open_url(url)
 
     @staticmethod

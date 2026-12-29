@@ -33,14 +33,21 @@ except (ImportError, SyntaxError, OSError):
 SCENES = {"steady": "稳定", "mixed": "综合", "poor_quality": "质量异常", "dropout": "断流"}
 PRECAUTIONS = ("先在 Studio 检查信号质量。经授权后在可信网络上共享正常采集的 LSL。"
                "测阻抗前先停止连接，结束后关闭共享。")
-NO_SOURCES = ("没有找到可选的 MyNur EEG 来源。请检查 Studio 是否正在正常采集并共享 LSL，"
-              "来源 ID 是否唯一，通道是否有名称和微伏单位。")
-BAD_GAME = "请选择从作品工坊下载的游戏 HTML 或原版游戏目录。不要选工坊本身、压缩包或改过代码的页面。"
-NO_LSL = "无法查找信号源。请按说明检查 pylsl、liblsl 和本机共享设置。仍可离线试玩。"
+NO_SOURCES = ("未找到可用来源。请在 Studio 核对采集和 LSL 共享，再查找。"
+              "来源 ID 要唯一，EEG 通道需有名称和微伏单位。")
+NO_LSL = ("查找失败。请按 README.md 检查当前 Python 环境的 pylsl 和 liblsl，再重试。"
+          "双击游戏 HTML 仍可离线试玩。")
+BAD_GAME = "未通过作品校验。请回到工坊点「下载作品」，选择新下载的游戏 HTML，不要用浏览器另存网页。"
+MISSING_GAME = "找不到作品，文件可能已移动或改名。请从下载目录或新位置重新选择游戏 HTML。"
+CHANGED_GAME = "游戏已移动或内容有变，请重新选择文件。"
 
 
 class Notice(Exception):
     """Short diagnostics for the local user. Never include a path or stream ID."""
+
+
+class InvalidGame(Notice):
+    """Choose a game again before attempting a connection."""
 
 
 @dataclass(frozen=True)
@@ -51,6 +58,15 @@ class Game:
     summary: str
     forecast: tuple[tuple[str, str], ...]
 
+    def verify(self):
+        """Check before discovery. GameServer also checks before binding."""
+        try:
+            if projects.validated_page(self.path) == self.page:
+                return
+        except (projects.ToolError, OSError, ValueError):
+            pass
+        raise InvalidGame(CHANGED_GAME)
+
     @contextmanager
     def open(self, source, channel):
         """Keep a single local page available until the user stops it."""
@@ -59,17 +75,34 @@ class Game:
         try:
             host = GameServer(self.path, source["source_id"], channel, expected_page=self.page)
         except (projects.ToolError, FileNotFoundError, NotADirectoryError):
-            raise Notice("游戏已移动或内容有变，请重新选择文件。") from None
+            raise InvalidGame(CHANGED_GAME) from None
         except (ValueError, OSError):
             raise Notice("无法打开本机游戏，请检查文件及回环连接后重试。") from None
         with host:
             thread = Thread(target=host.serve_forever, kwargs={"poll_interval": .1}, daemon=True)
-            thread.start()
+            try:
+                thread.start()
+            except (RuntimeError, OSError):
+                raise Notice("本机游戏暂时无法启动。请稍后重试。") from None
             try:
                 yield host.url
             finally:
                 host.shutdown()
                 thread.join()
+
+
+def _game_hint(path):
+    """Use names only to explain a failed validation. Never open another file."""
+    name = path.name.lower()
+    if name.endswith(".zip"):
+        return "请先完整解压 ZIP。打开作品工坊，点「下载作品」，再选择下载的游戏 HTML。"
+    if name == "lab.html" or (name.startswith("mynur-lab-") and name.endswith(".html")):
+        return "选到的是作品工坊。请在工坊点「下载作品」，再来选择下载的游戏 HTML。"
+    if name in ("00-start.html", "replay.html"):
+        return "这是课堂练习或回放页。请打开课堂包里的 Lab.html，点「下载作品」，再选择游戏 HTML。"
+    if path.suffix.lower() != ".html":
+        return "请选择下载的游戏 HTML 或含 index.html 的原版作品目录。课堂包请先打开 Lab.html 下载作品。"
+    return BAD_GAME
 
 
 def inspect_game(path):
@@ -79,9 +112,15 @@ def inspect_game(path):
         project, template, config = projects.load_game(path)
         page = projects._render(project, template, config)
     except projects.ToolError as exc:
-        raise Notice(INCOMPLETE if exc.code == "template_unavailable" else BAD_GAME) from None
+        if exc.code == "template_unavailable":
+            raise Notice(INCOMPLETE) from None
+        raise InvalidGame(_game_hint(path)) from None
+    except (FileNotFoundError, NotADirectoryError):
+        raise InvalidGame(MISSING_GAME if path.suffix.lower() == ".html" else _game_hint(path)) from None
+    except PermissionError:
+        raise InvalidGame("无法读取作品。请检查文件权限，或选择保存在本机的游戏 HTML。") from None
     except (ValueError, OSError):
-        raise Notice(BAD_GAME) from None
+        raise InvalidGame(BAD_GAME) from None
     level, goal = config["threshold"], config["goal"]
     summary = f"{projects.TITLES[template]} · {project} · 门槛 {level * 100:.8g}% · 目标 {goal} 星"
     report = []
@@ -100,7 +139,7 @@ def discover():
     """One explicit, metadata-only search. No automatic fallback or default channel."""
     try:
         sources = list_sources()
-    except (RuntimeError, ValueError, OSError):
+    except (ImportError, RuntimeError, ValueError, OSError):
         raise Notice(NO_LSL) from None
     # A displayed choice must unambiguously identify the exact selected label.
     sources = [s for s in sources if s["channels"] and all(
@@ -171,18 +210,32 @@ def show_report(game):
         print(label, outcome, sep="  ")
 
 
-def text_mode(path):
-    if not path:
-        path = _prompt("输入或拖入游戏 HTML 文件路径（回车取消）> ")
-        if path[0] in "\"'" and path.endswith(path[0]):
-            path = path[1:-1]
+def _choose_game(path):
+    # Keep a bad command-line argument a failure for noninteractive callers.
+    retry = not path or (sys.stdin is not None and sys.stdin.isatty())
+    while True:
         if not path:
-            raise Cancelled
-    game = inspect_game(path)
+            path = _prompt("输入或拖入游戏 HTML 文件路径（回车取消）> ")
+            if path[0] in "\"'" and path.endswith(path[0]):
+                path = path[1:-1]
+            if not path:
+                raise Cancelled
+        try:
+            return inspect_game(path)
+        except InvalidGame as exc:
+            if not retry:
+                raise
+            print(exc, file=sys.stderr)
+            path = None
+
+
+def text_mode(path):
+    game = _choose_game(path)
     show_report(game)
     print("\n" + PRECAUTIONS)
     if _prompt("已核对，输入 1 查找 LSL 来源（回车取消）> ") != "1":
         raise Cancelled
+    game.verify()
     sources = discover()
     source = sources[choose([describe(s) for s in sources], "来源")]
     channel = source["channels"][choose(source["channels"], "EEG 通道")]
@@ -203,8 +256,15 @@ def text_mode(path):
     print("连接已停止。请在 Studio 关闭共享。")
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse normally echoes unknown arguments, including fragments of an unquoted path.
+        self.print_usage(sys.stderr)
+        self.exit(2, '请只选一种模式，含空格的路径要加双引号。例如 python connect.py --inspect "我的游戏.html"\n')
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="用 MyNur Studio 的本机 LSL 玩自己的游戏。", allow_abbrev=False)
+    parser = _Parser(prog="connect.py", description="用 MyNur Studio 的本机 LSL 玩自己的游戏。", allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="离线自检安装内容")
     mode.add_argument("--inspect", action="store_true", help="只核对游戏并试跑合成输入")
@@ -213,9 +273,9 @@ def main(argv=None):
     parser.add_argument("game", nargs="?", metavar="GAME", help="工坊下载的游戏 HTML 或 MyNur 游戏目录")
     args = parser.parse_args(argv)
     if args.inspect and not args.game:
-        parser.error("--inspect 需要游戏 HTML 或项目目录。")
+        parser.exit(2, "--inspect 需要游戏 HTML 或项目目录。\n")
     if args.check and args.game:
-        parser.error("--check 用于自检，核对游戏请改用 --inspect。")
+        parser.exit(2, "--check 用于自检，核对游戏请改用 --inspect。\n")
     try:
         if args.check:
             check()

@@ -59,6 +59,70 @@ class ConnectTest(unittest.TestCase):
             probe.assert_not_called()
             host.assert_not_called()
 
+    def test_mistaken_inputs_have_private_actionable_hints_and_never_probe(self):
+        cases = {
+            "Lab.html": "作品工坊",
+            "MyNur-Lab-0.3.2.html": "下载作品",
+            "00-Start.html": "Lab.html",
+            "Replay.html": "Lab.html",
+            "课程 (2).ZIP": "解压",
+            "notes.html": "校验",
+            "moved.html": "移动",
+        }
+        with patch.object(connect, "list_sources") as probe, patch.object(connect, "GameServer") as host:
+            for filename, hint in cases.items():
+                with self.subTest(filename=filename):
+                    path = self.root / filename
+                    if filename != "moved.html":
+                        path.write_bytes(b"<html>private-marker</html>")
+                    code, log = self.run_cli("--inspect", str(path))
+                    self.assertEqual(code, 1)
+                    self.assertIn(hint, log)
+                    self.assertNotIn("private-marker", log)
+            probe.assert_not_called()
+            host.assert_not_called()
+
+    def test_download_names_only_affect_hints_after_validation(self):
+        for template in ("lighthouse", "racer"):
+            game = "mynur-" + template
+            projects.run_tool(self.root, "create_project", {"project_id": game, "template_id": template})
+            original = (self.root / game / "index.html").read_bytes()
+            for name in ("Lab.html", f"{game}-1a23bc45.html", f"{game}-1a23bc45 (2).html"):
+                with self.subTest(template=template, name=name):
+                    copy = self.root / name
+                    copy.write_bytes(original)
+                    self.assertEqual(connect.inspect_game(copy).page, original)
+                    self.assertEqual(copy.read_bytes(), original)
+
+    def test_unquoted_arguments_do_not_echo_a_local_path(self):
+        err = StringIO()
+        with redirect_stderr(err), self.assertRaises(SystemExit) as caught:
+            connect.main(["--inspect", "my", "private-marker/file.html"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("双引号", err.getvalue())
+        self.assertNotIn("private-marker", err.getvalue())
+
+    def test_retry_a_bad_paste_then_cancel_before_discovery(self):
+        with patch.object(connect, "list_sources") as probe, patch.object(connect, "GameServer") as host:
+            answers = [str(self.root / "missing.html"), f'"{self.file}"', ""]
+            status, log = self.run_cli("--text", answers=answers)
+            self.assertEqual(status, 0)
+            self.assertIn(connect.MISSING_GAME, log)
+            self.assertIn("河湾赛车", log)
+            probe.assert_not_called()
+            host.assert_not_called()
+
+    def test_moved_game_stops_before_discovery(self):
+        def move_then_confirm(prompt):
+            self.file.rename(self.root / "moved.html")
+            return "1"
+
+        with patch.object(connect, "list_sources") as probe:
+            code, log = self.run_cli("--text", str(self.file), answers=move_then_confirm)
+            self.assertEqual(code, 1)
+            self.assertIn(connect.CHANGED_GAME, log)
+            probe.assert_not_called()
+
     def test_legacy_blank_titles_are_repairable_and_new_games_require_visible_text(self):
         name, template, config = projects.load_game(self.file)
         for blank in ("\u2800", "\u3164", "\ufe0f", " \u0301 ", "\u115f\u1160", "\uffa0"):
