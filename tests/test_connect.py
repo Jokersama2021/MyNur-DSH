@@ -40,7 +40,8 @@ class ConnectTest(unittest.TestCase):
 
     def run_cli(self, *args, answers=()):
         out, err = StringIO(), StringIO()
-        with redirect_stdout(out), redirect_stderr(err), patch("builtins.input", side_effect=answers):
+        with redirect_stdout(out), redirect_stderr(err), patch.object(sys, "stdin", StringIO()), \
+                patch("builtins.input", side_effect=answers):
             status = connect.main(args)
         log = out.getvalue() + err.getvalue()
         self.assertNotIn(str(self.root), log)
@@ -111,6 +112,34 @@ class ConnectTest(unittest.TestCase):
             self.assertIn("河湾赛车", log)
             probe.assert_not_called()
             host.assert_not_called()
+
+    def test_redirected_paths_accept_utf8_or_the_local_windows_encoding(self):
+        redirected = """
+import runpy, sys
+sys.stdin.reconfigure(encoding="cp1252")
+sys.argv = [sys.argv[1], "--text"]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        cmd = [sys.executable, "-IBS", "-c", redirected, ROOT / "connect.py"]
+        for name, encoding in ((self.file.name, "utf-8"), (self.file.name, "utf-8-sig"),
+                               ("Café (2).html", "cp1252")):
+            with self.subTest(encoding=encoding):
+                path = self.root / name
+                if path != self.file:
+                    shutil.copyfile(self.file, path)
+                replies = f'"{name}"\r\n\r\n'.encode(encoding)
+                proc = subprocess.run(cmd, cwd=self.root, input=replies, capture_output=True, timeout=10)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.stderr, b"")
+                report = proc.stdout.decode("utf-8")
+                self.assertIn("河湾赛车", report)
+                self.assertIn("已退出", report)
+                self.assertNotIn(name, report)
+        bad = subprocess.run(cmd, cwd=self.root, input=b"private-marker-\x81.html\n",
+                             capture_output=True, timeout=10)
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn("UTF-8", bad.stderr.decode("utf-8"))
+        self.assertNotIn(b"private-marker", bad.stderr + bad.stdout)
 
     def test_moved_game_stops_before_discovery(self):
         def move_then_confirm(prompt):

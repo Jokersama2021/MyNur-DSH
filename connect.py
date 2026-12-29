@@ -178,11 +178,29 @@ def check():
     print("MyNur Connect OK · 2 款游戏 · 4 种合成场景 · 未查找设备或启动连接。")
 
 
-def _prompt(message):
-    try:
-        reply = input(message).strip()
-    except EOFError:
-        reply = ""
+def _pipe_path(message):
+    # A UTF-8 path can arrive on a Windows pipe configured for a local code page.
+    # Choose one decoding before attempting to open any file.
+    print(message, end="", flush=True)
+    raw = sys.stdin.buffer.readline()
+    for encoding in ("utf-8-sig", sys.stdin.encoding):
+        try:
+            return raw.decode(encoding).strip()
+        except UnicodeDecodeError:
+            continue
+    raise Notice("无法读取路径，请用 UTF-8 输入或直接指定游戏文件。")
+
+
+def _prompt(message, *, file_path=False):
+    if sys.stdin is None:
+        raise Cancelled
+    if file_path and not sys.stdin.isatty() and hasattr(sys.stdin, "buffer"):
+        reply = _pipe_path(message)
+    else:
+        try:
+            reply = input(message).strip()
+        except EOFError:
+            reply = ""
     if not reply or reply.lower() == "q":
         raise Cancelled
     return reply
@@ -215,7 +233,7 @@ def _choose_game(path):
     retry = not path or (sys.stdin is not None and sys.stdin.isatty())
     while True:
         if not path:
-            path = _prompt("输入或拖入游戏 HTML 文件路径（回车取消）> ")
+            path = _prompt("输入或拖入游戏 HTML 文件路径（回车取消）> ", file_path=True)
             if path[0] in "\"'" and path.endswith(path[0]):
                 path = path[1:-1]
             if not path:
