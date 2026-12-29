@@ -13,25 +13,35 @@ from pathlib import Path
 # -I intentionally excludes the script directory. Trust only our installed
 # siblings, never the host's current directory or a user-selected output path.
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if sys.stderr is not None:
+        sys.stderr.reconfigure(encoding="utf-8")
+    if sys.version_info < (3, 10):
+        raise SystemExit("MyNur requires Python 3.10 or newer. Check the interpreter used by the host.")
 
-from projects import (
-    DEFAULTS, ID_PATTERN, PALETTES, RESERVED_ID_PATTERN, TITLES, ToolError, parse_json,
-    project_io_message, run_tool,
-)
-from signals import SCENARIOS
-from ssvep.settings import SETTINGS_SCHEMA
-from ssvep.synthetic import SCENARIOS as SSVEP_SCENARIOS
-from ssvep_projects import PRESETS, VERSION, catalogue, run_ssvep_tool
+try:
+    from projects import (
+        DEFAULTS, ID_PATTERN, PALETTES, RESERVED_ID_PATTERN, TITLES, ToolError, parse_json,
+        project_io_message, run_tool,
+    )
+    from signals import SCENARIOS
+    from ssvep.settings import SETTINGS_SCHEMA
+    from ssvep.synthetic import SCENARIOS as SSVEP_SCENARIOS
+    from ssvep_projects import PRESETS, VERSION, catalogue, run_ssvep_tool
+except (ImportError, SyntaxError, OSError):
+    if __name__ != "__main__":
+        raise
+    raise SystemExit("MyNur MCP 文件不完整或已损坏。请完整解压到新目录或重新安装插件，再运行 server.py --check。") from None
 
 PROTOCOL = "2025-11-25"
 MAX_LINE = 64 * 1024
 INSTRUCTIONS = (
-    "Start with list_templates. Create only on request. Preserve existing work. Use ssvep.create_examples "
-    "for reader or grid. ssvep.defaults is grid-only. Validate, then simulate_ssvep_project with scenario=all "
-    "and check assessment.passed. For games, validate_project then simulate_project with scenario=all "
-    "to compare results. All inputs are synthetic. Never run custom code or request recordings or device IDs. "
-    "Live setup needs local consent. Explain errors and next steps in the user's language."
+    "Start with list_templates. Resolve output_root_error first. Only create on request. Preserve originals. "
+    "Use ssvep.create_examples for reader or grid. Validate and run simulate_ssvep_project with scenario=all. "
+    "Check assessment.passed. For games, validate_project then simulate_project. Use preview for temporary "
+    "changes. Results are synthetic. Never run custom code or ask for recordings or device IDs. "
+    "Live setup needs local consent. Explain next steps in the user's language."
 )
 
 # Discovery returns text only. Creating anything still takes an explicit tool call.
@@ -44,7 +54,8 @@ PROMPTS = {
     "mynur_game": (
         "做一款可以带走的离线游戏 · Create a game",
         "用 MyNur 做一款叫「晚潮」的星港灯塔游戏，点亮 5 颗星就过关。核对作品，"
-        "用 scenario=all 对照四种场景的星数和通关时间。告诉我打开哪个文件、如何换个标题。",
+        "用 scenario=all 对照四种场景。再用 preview 临时试算 85% 门槛的结果。"
+        "分开报告原作和试算的星数、通关时间，告诉我打开哪个文件。",
     ),
     "mynur_experiment": (
         "对照有无标记的实验 · Rehearse an experiment",
@@ -84,22 +95,30 @@ PROJECT_ID = {"type": "string", "pattern": ID_PATTERN, "maxLength": 40,
 CONFIG = fields({
     "title": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": r"\S",
               "description": "标题需包含可见文字，省略时使用模板标题。"},
-    "threshold": {"type": "number", "minimum": 0, "maximum": 1, "default": DEFAULTS["threshold"]},
-    "goal": {"type": "integer", "minimum": 1, "maximum": 20, "default": DEFAULTS["goal"]},
+    "threshold": {"type": "number", "minimum": 0, "maximum": 1, "default": DEFAULTS["threshold"],
+                  "description": "得星门槛，按 0 到 1 填写，例如 84% 填 0.84。"},
+    "goal": {"type": "integer", "minimum": 1, "maximum": 20, "default": DEFAULTS["goal"],
+             "description": "目标星数，填整数，如 5。"},
     "palette": {"type": "string", "enum": list(PALETTES), "default": DEFAULTS["palette"]},
 })
+# A form must not fill the optional preview with a new project's defaults.
+PREVIEW = fields({key: {k: v for k, v in CONFIG["properties"][key].items() if k != "default"}
+                  for key in ("threshold", "goal")})
+PREVIEW["description"] = "只试算，不写入。只填想改的值，其余沿用原作。顶层是原作，临时结果见 preview。"
+
 TOOLS = [
-    tool("list_templates", "列出本机模板和合成场景。ssvep.create_examples 按预设提供创建参数，ssvep.defaults 仅适用于 grid。", {}),
+    tool("list_templates", "列出模板和合成场景。若有 output_root_error 请先检查输出目录。ssvep.create_examples 按预设提供参数，defaults 仅适用于 grid。", {}),
     tool("create_project", "在指定输出根目录新建离线 HTML 作品。已有同名目录会被拒绝。", {
         "project_id": PROJECT_ID,
         "template_id": {"type": "string", "enum": list(TITLES), "default": "lighthouse"},
         "config": CONFIG,
     }, read_only=False),
-    tool("validate_project", "核对本地作品与模板和合成规则是否一致，不执行 HTML。", {
+    tool("validate_project", "按短名核对输出目录中的项目，不执行 HTML。工坊下载的单个文件请在工坊打开，不要猜短名。", {
         "project_id": PROJECT_ID,
     }),
-    tool("simulate_project", "用 5 秒窗、1 秒步长试跑游戏。all 返回四种合成场景的星数和通关时间，单项另含逐秒帧。", {
+    tool("simulate_project", "按项目短名试跑游戏。all 对照四种合成场景，单项另含逐秒帧。preview 可临时比较不同门槛或目标，不改原作。", {
         "project_id": PROJECT_ID,
+        "preview": PREVIEW,
         "scenario": {"type": "string", "enum": [*SCENARIOS, "all"], "default": "mixed",
                      "description": "选 all 比较 results 下各场景的 stars、completed、completed_at。未通关时秒数为 null。"},
     }),
@@ -144,6 +163,11 @@ def call_tool(root, name, args):
         data = runner(root, name, args)
         if name == "list_templates":
             data["ssvep"] = catalogue()
+            # A bad output path must not prevent discovery or trigger host reconnects.
+            try:
+                _check_output_root(root)
+            except ToolError as exc:
+                data["output_root_error"] = {"code": exc.code, "message": str(exc)}
     except ToolError as exc:
         data = {"ok": False, "error": {"code": exc.code, "message": str(exc)}}
     except FileNotFoundError:
@@ -274,8 +298,8 @@ def serve(root, source, sink):
                 return
 
 
-def _configuration(flavor, root):
-    """Render one local launch entry. Never read or edit a client's settings."""
+def _check_output_root(root):
+    """Check the configured path without creating or listing any directory."""
     from projects import _check_root
 
     try:
@@ -285,6 +309,11 @@ def _configuration(flavor, root):
         pass
     except OSError:
         raise ToolError("io_error", "无法核对作品目录，请检查本地路径和访问权限。") from None
+
+
+def _configuration(flavor, root):
+    """Render one local launch entry. Never read or edit a client's settings."""
+    _check_output_root(root)
     command = sys.executable
     args = ["-I", "-B", "-X", "utf8", str(Path(__file__).resolve()), "--output-root", str(root)]
     if flavor == "codex":
@@ -316,11 +345,24 @@ def _check_install():
         for game in TITLES:
             check("create_project", project_id=game, template_id=game)
             check("validate_project", project_id=game)
-            check("simulate_project", project_id=game, scenario="mixed")
+            run = check("simulate_project", project_id=game, scenario="all", preview={"threshold": 0.85})
+            if (run["results"]["mixed"]["completed_at"] != 22
+                    or run["preview"]["results"]["mixed"]["stars"] != 4
+                    or run["preview"]["results"]["mixed"]["completed"]):
+                raise ValueError(f"{game} 的原作和试算对照未通过。")
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # Unknown arguments and invalid choices can contain fragments of local paths.
+        super().error("Check the options and quote the entire absolute path after --output-root.")
+
+    def fail(self, safe_message):
+        super().error(safe_message)
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser = _Parser(prog="server.py", description=__doc__, allow_abbrev=False)
     parser.add_argument("--output-root", type=Path, help="Absolute path for new local projects")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--print-config", choices=("codex", "json"),
@@ -329,23 +371,25 @@ def main(argv=None):
                       help="Test the installed templates with synthetic signals, then exit")
     options = parser.parse_args(argv)
     if options.check or options.print_config:
-        for stream in (sys.stdout, sys.stderr):
-            stream.reconfigure(encoding="utf-8")
+        if sys.stdout is not None:
+            sys.stdout.reconfigure(encoding="utf-8")
         try:
             if options.check:
                 if options.output_root is not None:
-                    parser.error("--check uses temporary projects. Omit --output-root.")
+                    parser.fail("--check uses temporary projects. Omit --output-root.")
                 _check_install()
                 print(f"MyNur {VERSION} OK · {len(TOOLS)} tools · {len(PROMPTS)} prompts\n"
                       "翻页、棋盘和两款游戏的合成检查通过，未连接设备或 AI 客户端。")
             else:
                 root = options.output_root or Path.home() / "MyNur" / "Projects"
                 print(_configuration(options.print_config, root))
-        except (OSError, ToolError, ValueError) as exc:
-            parser.error(str(exc))
+        except OSError:
+            parser.fail("Cannot check local files. Verify access to the installation and temporary directory.")
+        except (ToolError, ValueError) as exc:
+            parser.fail(str(exc))
         return
     if options.output_root is None:
-        parser.error("Provide --output-root to serve, --check to test or --print-config to set up.")
+        parser.fail("Provide --output-root to serve, --check to test or --print-config to set up.")
     serve(options.output_root, sys.stdin.buffer, sys.stdout.buffer)
 
 

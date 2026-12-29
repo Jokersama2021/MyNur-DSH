@@ -113,6 +113,16 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                 scenario = schema["properties"]["scenario"]
                 self.assertCountEqual(scenario["enum"], (*GAME_SCENARIOS, "all"))
                 self.assertEqual(scenario["default"], "mixed")
+                preview = schema["properties"]["preview"]
+                self.assertEqual(preview["type"], "object")
+                self.assertFalse(preview["additionalProperties"])
+                self.assertFalse(preview.get("required"))
+                self.assertNotIn("default", preview)
+                self.assertCountEqual(preview["properties"], ("threshold", "goal"))
+                for key, kind, low, high in (("threshold", "number", 0, 1), ("goal", "integer", 1, 20)):
+                    field = preview["properties"][key]
+                    self.assertNotIn("default", field)
+                    self.assertEqual((field["type"], field["minimum"], field["maximum"]), (kind, low, high))
                 self.assertTrue(tool["annotations"]["readOnlyHint"])
         templates = (await self.call("list_templates"))["templates"]
         ids = [item.get("id", item.get("template_id")) for item in templates]
@@ -218,6 +228,54 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                         expected = "ready" if scenario in ("mixed", "steady") else scenario
                         self.assertIn(expected, {frame["state"] for frame in run["frames"]})
                 self.assertEqual(self.snapshot(), before)
+
+    async def test_game_preview_keeps_original_results_and_files(self):
+        async def run(**options):
+            return await self.call("simulate_project", project_id="lesson", **options)
+
+        await self.call("create_project", project_id="lesson", config={"threshold": 0.85, "goal": 5})
+        before = self.snapshot()
+        original = await run()
+        summary = await run(scenario="all")
+        self.assertNotIn("preview", original)
+        self.assertNotIn("preview", summary)
+        self.assertEqual(summary["results"]["mixed"], dict(stars=4, completed=False, completed_at=None))
+        self.assertEqual(await run(preview={}), original)
+        for change, level, goal, stars, tick in (
+            ({"threshold": 0.84}, 0.84, 5, 5, 26),
+            ({"threshold": 0.81}, 0.81, 5, 5, 22),
+            ({"goal": 6}, 0.85, 6, 4, None),
+            ({"threshold": 0.81, "goal": 6}, 0.81, 6, 6, 23),
+        ):
+            with self.subTest(change=change):
+                trial = await run(preview=change)
+                self.assertEqual(trial.pop("preview"), dict(threshold=level, goal=goal, stars=stars,
+                                                            completed=tick is not None, completed_at=tick))
+                self.assertEqual(trial, original)
+        combined = await run(scenario="all", preview={"threshold": 0.84})
+        results = {}
+        for scenario in GAME_SCENARIOS:
+            trial = await run(scenario=scenario, preview={"threshold": 0.84})
+            results[scenario] = {key: trial["preview"][key] for key in ("stars", "completed", "completed_at")}
+        self.assertEqual(combined.pop("preview"), dict(threshold=0.84, goal=5, results=results))
+        self.assertEqual(combined, summary)
+        self.assertEqual(await run(), original)
+        self.assertEqual(self.snapshot(), before)
+
+    async def test_game_preview_boundaries_and_invalid_changes(self):
+        await self.call("create_project", project_id="track", template_id="racer", config={"goal": 6})
+        before = self.snapshot()
+        for change, goal in (({"threshold": 0}, 6), ({"threshold": 1, "goal": 20}, 20), ({"goal": 1}, 1)):
+            reply = await self.call("simulate_project", project_id="track", preview=change)
+            self.assertEqual(reply["preview"]["goal"], goal)
+            self.assertEqual(reply["preview"]["threshold"], change.get("threshold", 0.6))
+        for change in (None, [], "bad", {"palette": "sunset"}, {"threshold": True}, {"goal": False},
+                       {"threshold": -0.01}, {"threshold": 1.01}, {"threshold": "0.84"},
+                       {"goal": 0}, {"goal": 21}, {"goal": 1.5}, {"goal": None}):
+            with self.subTest(change=change):
+                reply = await self.call("simulate_project", project_id="track", preview=change, error=True)
+                self.assertEqual(reply["error"]["code"], "invalid_preview")
+        self.assertEqual(self.snapshot(), before)
 
     def assert_frames(self, frames):
         self.assertEqual(len(frames), 36)

@@ -47,8 +47,8 @@ def _outcome(frames, threshold, goal):
     return {"stars": stars, "completed": completed_at is not None, "completed_at": completed_at}
 
 
-def simulate(scenario: str, threshold: float, goal: int) -> dict:
-    """Return one complete tape or compare outcomes without sending any frames."""
+def simulate(scenario: str, threshold: float, goal: int, *, preview: dict | None = None) -> dict:
+    """Compare settings on identical input. Only a single scenario includes frames."""
     result = {
         "source": "synthetic",
         "scenario": scenario,
@@ -58,9 +58,18 @@ def simulate(scenario: str, threshold: float, goal: int) -> dict:
         "threshold": threshold,
         "goal": goal,
     }
-    if scenario == "all":
-        result["results"] = {name: _outcome(timeline(name), threshold, goal) for name in SCENARIOS}
-    else:
-        frames = timeline(scenario)
-        result.update(_outcome(frames, threshold, goal), frames=frames)
+    tapes = {name: timeline(name) for name in (SCENARIOS if scenario == "all" else (scenario,))}
+
+    def score(level, target):
+        if scenario == "all":
+            return {"results": {name: _outcome(frames, level, target) for name, frames in tapes.items()}}
+        return _outcome(tapes[scenario], level, target)
+
+    result.update(score(threshold, goal))
+    if scenario != "all":
+        result["frames"] = tapes[scenario]
+    if preview:
+        level = preview.get("threshold", threshold)
+        target = preview.get("goal", goal)
+        result["preview"] = {"threshold": level, "goal": target, **score(level, target)}
     return result

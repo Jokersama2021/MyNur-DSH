@@ -34,6 +34,26 @@ class Setup(unittest.TestCase):
         self.assertFalse(self.root.exists())
         return proc.stdout.decode()
 
+    def test_incomplete_install_reports_how_to_recover_without_local_paths(self):
+        folder = self.base / "private-install"
+        folder.mkdir()
+        for name in ("server.py", "projects.py"):
+            (folder / name).write_bytes((ROOT / name).read_bytes())
+        for contents in (None, b"invalid python source!"):
+            with self.subTest(missing=contents is None):
+                if contents is not None:
+                    (folder / "signals.py").write_bytes(contents)
+                proc = subprocess.run([sys.executable, "-IBS", "-X", "utf8=0",
+                                       str(folder / "server.py"), "--check"],
+                                      cwd=self.base, input=b"", capture_output=True, timeout=10)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertEqual(proc.stdout, b"")
+                message = proc.stderr.decode("utf-8")
+                self.assertIn("完整解压", message)
+                self.assertNotIn("Traceback", message)
+                self.assertNotIn("private-install", message)
+                self.assertNotIn(str(self.base), message)
+
     def test_check_uses_temporary_projects_only(self):
         status = self.run_cli("--check")
         self.assertIn("8 tools", status)
@@ -41,6 +61,51 @@ class Setup(unittest.TestCase):
         self.run_cli("--check", "--output-root", str(self.root), success=False)
         self.run_cli("--print-config", "json", "--output-root", "relative", success=False)
         self.assertEqual(list(self.base.iterdir()), [])
+
+    def test_split_paths_and_unknown_options_do_not_echo_arguments(self):
+        for args in (["--output-root", str(self.root), "private-fragment"],
+                     ["--print-config", "json", "--private-option"], ["--print-config", "private-value"]):
+            with self.subTest(args=args):
+                proc = subprocess.run([*self.cmd, *args], cwd=self.base, input=b"", capture_output=True, timeout=10)
+                self.assertEqual((proc.returncode, proc.stdout), (2, b""))
+                self.assertIn(b"--output-root", proc.stderr)
+                self.assertNotIn(b"private", proc.stderr)
+        self.assertEqual(list(self.base.iterdir()), [])
+
+    def test_unavailable_root_keeps_stdio_discovery_and_project_errors(self):
+        blocked = self.base / "private-file"
+        blocked.write_bytes(b"original")
+        requests = [
+            dict(id=1, method="initialize", params=dict(protocolVersion=server.PROTOCOL, capabilities={},
+                                                       clientInfo=dict(name="test", version="1"))),
+            dict(method="notifications/initialized"),
+            dict(id=2, method="tools/call", params=dict(name="list_templates", arguments={})),
+            dict(id=3, method="tools/call", params=dict(name="create_project", arguments=dict(project_id="book"))),
+        ]
+        wire = "".join(json.dumps(dict(jsonrpc="2.0", **r)) + "\n" for r in requests).encode()
+        for root in ("private-relative", ".", str(blocked), str(self.root / ".." / "private")):
+            with self.subTest(root=root):
+                self.run_cli("--print-config", "json", "--output-root", root, success=False)
+                proc = subprocess.run([*self.cmd, "--output-root", root], cwd=self.base, input=wire,
+                                      capture_output=True, timeout=10, check=True)
+                self.assertEqual(proc.stderr, b"")
+                self.assertNotIn(b"private", proc.stdout)
+                hello, listing, create = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
+                self.assertIn("tools", hello["capabilities"])
+                self.assertFalse(listing["isError"])
+                data = listing["structuredContent"]
+                self.assertEqual(json.loads(listing["content"][0]["text"]), data)
+                self.assertTrue(data["templates"])
+                self.assertEqual(data["output_root_error"]["code"], "unsafe_path")
+                self.assertTrue(data["output_root_error"]["message"])
+                self.assertTrue(create["isError"])
+                self.assertEqual(create["structuredContent"]["error"]["code"], "unsafe_path")
+        self.assertEqual(blocked.read_bytes(), b"original")
+        self.assertEqual(list(self.base.iterdir()), [blocked])
+        blocked.unlink()
+        result = server.call_tool(blocked, "list_templates", {})["structuredContent"]
+        self.assertNotIn("output_root_error", result)
+        self.assertFalse(blocked.exists())
 
     @unittest.skipUnless(sys.platform == "win32", "Windows output paths")
     def test_invalid_components_are_rejected_before_access(self):
@@ -56,6 +121,8 @@ class Setup(unittest.TestCase):
                     with self.assertRaises(projects.ToolError) as caught:
                         server._configuration("json", path)
                     self.assertEqual(caught.exception.code, "unsafe_path")
+                    data = server.call_tool(path, "list_templates", {})["structuredContent"]
+                    self.assertEqual(data["output_root_error"]["code"], "unsafe_path")
 
     @unittest.skipUnless(sys.platform == "win32", "Windows output paths")
     def test_missing_drive_is_not_a_creatable_folder(self):
@@ -114,6 +181,9 @@ class Setup(unittest.TestCase):
         with patch.object(projects, "_check_root", side_effect=PermissionError("private-path")):
             with self.assertRaises(projects.ToolError) as caught:
                 server._configuration("codex", self.root)
+            data = server.call_tool(self.root, "list_templates", {})["structuredContent"]
+            self.assertEqual(data["output_root_error"]["code"], "io_error")
+            self.assertNotIn("private-path", str(data))
         self.assertEqual(caught.exception.code, "io_error")
         self.assertNotIn("private-path", str(caught.exception))
 

@@ -16,6 +16,7 @@ PALETTES = ("aurora", "sunset")
 ID_PATTERN = r"^[a-z][a-z0-9_-]{0,39}$"
 _RESERVED = re.compile(r"con|prn|aux|nul|com[0-9]|lpt[0-9]")
 RESERVED_ID_PATTERN = rf"^(?:{_RESERVED.pattern})$"
+_WORKSHOP_HINT = "若是工坊下载的单个 HTML，请在工坊点「打开作品」或用 Connect 核对，勿从文件名猜短名。"
 # Output folders follow Windows filename rules, independently of project IDs.
 _WINDOWS_DEVICE = re.compile(r"CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]", re.I | re.ASCII)
 _TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -101,8 +102,9 @@ def parse_json(text):
 def _project_id(value):
     if (not isinstance(value, str) or not re.fullmatch(ID_PATTERN, value)
             or _RESERVED.fullmatch(value)):
+        hint = _WORKSHOP_HINT if isinstance(value, str) and value.lower().endswith(".html") else ""
         raise ToolError("invalid_id", "project_id 只填文件夹短名，例如 book/main.py 填 book。"
-                        "需以小写字母开头，限 1–40 位小写字母、数字、_ 或 -，避开设备名。")
+                        "需以小写字母开头，限 1–40 位小写字母、数字、_ 或 -，避开设备名。" + hint)
     return value
 
 
@@ -110,6 +112,13 @@ def has_title_ink(title):
     """A lone combining mark, variation selector or blank cell cannot name a game."""
     return any(not ch.isspace() and not unicodedata.category(ch).startswith("M")
                and ch not in "\u115f\u1160\u2800\u3164\uffa0" for ch in title)
+
+
+def _check_goal(level, goal, code):
+    if type(level) not in (int, float) or not 0 <= level <= 1:
+        raise ToolError(code, "threshold 需为 0 到 1 的数字。")
+    if type(goal) is not int or not 1 <= goal <= 20:
+        raise ToolError(code, "goal 需为 1 到 20 的整数。")
 
 
 def _config(template_id, options, *, reopening=False):
@@ -123,11 +132,7 @@ def _config(template_id, options, *, reopening=False):
             or (not reopening and not has_title_ink(title))
             or any(unicodedata.category(c) in ("Cc", "Cs", "Cf") for c in title)):
         raise ToolError("invalid_config", "标题需为 1–32 个字符，不能全为空白或包含控制字符。")
-    level = config["threshold"]
-    if type(level) not in (int, float) or not 0 <= level <= 1:
-        raise ToolError("invalid_config", "threshold 需为 0 到 1 的数字。")
-    if type(config["goal"]) is not int or not 1 <= config["goal"] <= 20:
-        raise ToolError("invalid_config", "goal 需为 1 到 20 的整数。")
+    _check_goal(config["threshold"], config["goal"], "invalid_config")
     if config["palette"] not in PALETTES:
         raise ToolError("invalid_config", "palette 需为 aurora 或 sunset。")
     return config
@@ -262,9 +267,9 @@ def _load(root, project_id):
         _check_directory(root / project_id)
         _, template_id, config = _load_html(root / project_id / "index.html", project_id)
     except FileNotFoundError:
-        raise ToolError("not_found", "找不到 index.html。请核对输出根目录和作品短名。"
-                        "根目录应是作品文件夹的上一级，改动后重启服务再核对，勿同名新建。"
-                        "若要另建作品，请换个短名。Python 项目请用 validate_ssvep_project。") from None
+        raise ToolError("not_found", "找不到 index.html。请核对作品短名和输出根目录（作品文件夹的上一级）。"
+                        "改动根目录后重启服务再核对，勿同名新建。另建作品请换个短名。"
+                        "Python 项目请用 validate_ssvep_project。" + _WORKSHOP_HINT) from None
     return template_id, config
 
 
@@ -306,7 +311,7 @@ def _load_html(path, expected_id=None):
             continue
         if expected_id is not None and project_id != expected_id:
             raise ToolError("invalid_project", "目录名与网页中的作品短名不一致。请核对文件，"
-                            "若改过目录名，请恢复创建时的原短名。")
+                            "若改过目录名，请恢复创建时的原短名。" + _WORKSHOP_HINT)
         return project_id, template_id, config
     if incomplete:
         raise ToolError("template_unavailable", "游戏模板缺失或格式不正确，请检查插件安装目录。")
@@ -331,7 +336,12 @@ def run_tool(root: Path, name: str, args: dict) -> dict:
             scenario = args.get("scenario", "mixed")
             if scenario not in (*SCENARIOS, "all"):
                 raise ToolError("invalid_scenario", "请选 mixed、steady、poor_quality、dropout，或用 all 对照四种场景。")
-            result.update(simulate(scenario, config["threshold"], config["goal"]))
+            preview = args.get("preview", {})
+            if not isinstance(preview, dict) or preview.keys() - {"threshold", "goal"}:
+                raise ToolError("invalid_preview", "preview 只接受临时门槛 threshold 和目标星数 goal。")
+            _check_goal(preview.get("threshold", config["threshold"]), preview.get("goal", config["goal"]),
+                        "invalid_preview")
+            result.update(simulate(scenario, config["threshold"], config["goal"], preview=preview))
         else:
             result["valid"] = True
     return {**result, "template_id": template_id, "config": config}

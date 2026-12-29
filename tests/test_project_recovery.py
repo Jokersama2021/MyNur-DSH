@@ -114,6 +114,23 @@ class ProjectRecoveryTests(unittest.TestCase):
         (folder / "main.py").write_bytes(b"raise AssertionError('private')")
         self.assertEqual(self.error("validate_project", folder.name, "not_found"), hint)
 
+    def test_workshop_download_names_are_not_project_lookups(self):
+        stem = "mynur-lighthouse-a1b2c3d4"
+        for name, code in [(stem + ".html", "invalid_id"),
+                           ("mynur-racer-abcdef01 (2).html", "invalid_id"),
+                           (stem, "not_found")]:
+            with self.subTest(name=name), patch.object(projects, "_read_regular") as read:
+                hint = self.error("simulate_project", name, code)
+                read.assert_not_called()
+                for word in ("工坊", "打开作品", "Connect", "勿从文件名猜短名"):
+                    self.assertIn(word, hint)
+                self.assertNotIn(name, hint)
+        self.assertFalse(self.root.exists())
+        args = {"project_id": stem}
+        projects.run_tool(self.root, "create_project", args)
+        self.assertTrue(projects.run_tool(self.root, "validate_project", args)["valid"])
+        self.assertEqual(projects.run_tool(self.root, "simulate_project", args)["project_id"], stem)
+
     def test_only_verified_pages_get_a_directory_name_hint(self):
         original = self.root / "private-game"
         projects.run_tool(self.root, "create_project", {
@@ -124,7 +141,9 @@ class ProjectRecoveryTests(unittest.TestCase):
         raw = page.read_bytes()
         self.assertEqual(projects.load_game(page)[0], original.name)
         for tool in ("validate_project", "simulate_project"):
-            self.assertIn("原短名", self.error(tool, renamed.name, "invalid_project"))
+            hint = self.error(tool, renamed.name, "invalid_project")
+            for word in ("原短名", "打开作品", "Connect"):
+                self.assertIn(word, hint)
         self.assertEqual(page.read_bytes(), raw)
         changed = raw.replace(b'"tick":1,', b'"tick":2,', 1)
         self.assertNotEqual(changed, raw)
