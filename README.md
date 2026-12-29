@@ -20,13 +20,15 @@
 dsh plugin --profile web add -w "https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/dsh-mynur-0.3.2.tgz"
 ```
 
-也可以先下载插件，再在下载目录运行 `dsh plugin --profile web add ./dsh-mynur-0.3.2.tgz`。升级会保留原作品。0.2.0、0.2.1、0.3.0 和 0.3.1 的原版项目都可核对，合成试跑使用新版插件和旧配置。需要实时接收时，请使用新版以复核重复来源 ID。要更新作品内核，请新建目录后迁移 `config.json` 和自己审阅过的 `controls.py`。
+也可以先下载插件，再在下载目录运行 `dsh plugin --profile web add ./dsh-mynur-0.3.2.tgz`。升级会保留原作品。0.2.0、0.2.1、0.3.0 和 0.3.1 的原版项目都可核对，合成试跑使用新版插件和旧配置。需要实时接收时，请使用新版以复核重复来源 ID。要更新作品内核，请另建项目，把 `config.json` 和已审阅的 `controls.py` 复制过去，保留原件。
 
-在新对话中试试这句话。
+在新对话中试试这句话。已有 `book` 时，复测只需请助手核对并试跑原作。要做新示例，请把下面的 `book` 换成未用过的短名。
 
 > 用 MyNur 做一个双目标翻页器，目录名 book。10 Hz 上一页，12 Hz 下一页。先核对工程，再试正常输入、空闲、断流和两个目标同时出现，最后演练一次带标记的实验。
 
-进入生成目录，默认是主目录下的 `MyNur/Projects/book`。先运行 `python selftest.py`。四项通过后运行 `python main.py`，阅读器会从第 2 页翻到第 1 页，再返回第 2 页。所有示例默认只用合成信号。拿到工程后，离开 DSH 也能继续开发。
+若 DSH 或 MCP 中的 `simulate_ssvep_project` 提供 `preview`，可接着问「临时把 `min_score` 调到 1，哪些合成命令变了？」试算不改原作，也不测真人表现。
+
+按返回的入口进入 `main.py` 所在目录，默认示例是主目录下的 `MyNur/Projects/book`。先运行 `python selftest.py`。四项通过后可运行 `python main.py`。若 `controls.py` 有改动，请先审阅再运行。原版阅读器会从第 2 页翻到第 1 页，再返回第 2 页。所有示例默认只用合成信号。拿到工程后，离开 DSH 也能继续开发。
 
 ### 想从发现页安装
 
@@ -69,7 +71,7 @@ https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.
 
 ## 直接用 Python
 
-也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.3.2.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。
+也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.3.2.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。若 `games` 下已有同名项目，新建时请换短名，后续命令也要换成对应的目录。创建失败时先停下，避免误跑旧作。
 
 ```sh
 python create_ssvep.py compass --output-root ./games

@@ -42,15 +42,17 @@ Try asking “What happens in the mixed scenario at 84%? Keep my original unchan
 
 With the default output folder, open `~/MyNur/Projects/nightport/index.html`. If `nightport` already exists, choose a new folder name for this example and open the returned entry. To retest an existing game, skip creation and use its saved threshold. The optional `mynur-develop` skill guides the host through eight tools under `mcp__mynur__`. They list templates, create an offline project, validate saved content against installed templates and simulate synthetic input. No hardware or account is required to run the standalone games.
 
-Set `MYNUR_HARNESS_PYTHON` to an absolute interpreter path or `MYNUR_HARNESS_OUTPUT` to an absolute output directory before starting DSH if needed. Uninstall with `dsh plugin --profile web remove dsh-mynur`. The projects remain on disk.
+If needed, set `MYNUR_HARNESS_PYTHON` to the absolute path of a local Python executable, such as `python.exe` on Windows. A folder or command line such as `py -3` won’t work. For a custom output folder, set `MYNUR_HARNESS_OUTPUT` to its absolute path. Restart DSH after changing either setting. Uninstall with `dsh plugin --profile web remove dsh-mynur`. The projects remain on disk.
 
 ## Build a standalone SSVEP project
 
-Try this in DSH.
+Try this in DSH. If `book` already exists, ask to validate and simulate it without creating anything. For a new example, replace `book` below with an unused name.
 
 > Make a MyNur two-target reader in a folder named book. Use 10 Hz for previous and 12 Hz for next. Check the project, try normal input and a dropout, then rehearse a marked experiment.
 
-If DSH created the reader, open a terminal in its `book` folder. You can also [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip), extract the ZIP and open a terminal in `book`. To create the reader from source instead, run these two commands from the repository root.
+If `simulate_ssvep_project` offers `preview` in DSH or MCP, ask “Which synthetic commands change if I temporarily set `min_score` to 1?” This leaves the original untouched and does not measure human performance.
+
+Use the returned entry to open a terminal in the folder containing `main.py`. You can also [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip), extract the ZIP into a fresh folder and open a terminal in `book`. To create the reader from source instead, run these commands from the repository root. If `games/book` exists, choose a new name in both commands. Stop if creation fails.
 
 ```sh
 python create_ssvep.py book --preset reader --output-root ./games
@@ -124,7 +126,7 @@ The offline classifier can learn reversed labels. Compare the single-window CCA 
 
 The [offline replay](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Replay-0.3.2.html) shows the synthetic decisions step by step. Download and open it locally. It does not read EEG or send commands.
 
-The plugin can check intact 0.2.0, 0.2.1, 0.3.0 and 0.3.1 projects. Rehearsals use the current plugin with your saved configuration. To update the standalone code, create a separate project and transfer your configuration and reviewed controller.
+The plugin can check intact 0.2.0, 0.2.1, 0.3.0 and 0.3.1 projects. Rehearsals use the current plugin with your saved configuration. To update the standalone code, create a separate project and copy your configuration and reviewed controller into it. Keep the original intact.
 
 ## Optional live input
 

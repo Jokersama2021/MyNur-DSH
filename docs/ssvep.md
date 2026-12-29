@@ -4,6 +4,8 @@
 
 使用原版或已审阅的控制端时，自检通过后可运行 `python main.py` 体验合成演示，无需硬件。实时控制还需另行确认设备连接、信号质量和外部实验时序。
 
+**先比较，再决定是否修改。** 如果 DSH 或 MCP 的 `simulate_ssvep_project` 列出 `preview`，可用[同一组合成输入试算](mcp.md#3-说一句试一次)。把最低得分临时提高到 1，观察默认翻页器第 5 步的 `previous` 为什么消失。保留原配置，分开看两份自检。得分反映目标匹配程度，不能据此判断信号质量或真实准确率。
+
 修改 `config.json` 后，运行 `python selftest.py --json`。总结果是 `passed`。分别查看 `scenarios` 下的 `expected`（预期动作）、`commands`（实际动作）和 `issues`（差异）。例如，空闲时程序就算没有报错，也不能发出翻页命令。这个检查不加载控制端代码。翻页器要在 `config.json` 中保留 `"adapter": "console"` 和 `"commands": ["previous", "next"]`。删掉 `commands` 后，自检可能按左右移动通过。核对 `sequence` 的实际命令是否仍是 `previous`、`next`。
 
 ## 先决定要改什么
@@ -30,7 +32,7 @@
 | `commands` | left、right、up、down | 与目标逐个对应。`grid` 只接受这四个方向，其他命令选 `console`。用 1–24 个小写英文字母、数字、`_` 或 `-`，首位须为字母。命令不能重复，避开 `neutral`、`idle` 和 `idles` |
 | `window_s`、`step_s` | 2、0.5 | 窗长 1–4 秒，步长 0.1–1 秒。都必须对应整数个采样点 |
 | `harmonics` | 2 | 1–3。参考频率及各次谐波须低于采样率的一半，彼此至少相隔 `1 / window_s` Hz |
-| `min_score`、`min_margin` | 0.55、0.10 | 最高分和领先第二名的分差都必须过线，取值大于 0 且不超过 1 |
+| `min_score`、`min_margin` | 0.55、0.10 | 最高分和领先第二名的分差都须达到或超过各自门槛，取值大于 0 且不超过 1 |
 | `confirm_windows` | 2 | 1–5 次连续达标才发出一次命令。持续选中不会连发 |
 
 这些默认值用于合成演练。换设备或任务后要独立验证。默认的第 1 窗需要 500 个连续采样点，第 2 窗再增加 125 点，首次动作最早在第 5 步。信号失效会清空旧窗口。用 `python main.py --scenario dropout --jsonl` 查看判定，检查中断前后是否重新预热。没有动作时看 `uncertain` 和 `confirming`，先检查信号、频率和分差。

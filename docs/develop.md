@@ -133,7 +133,7 @@ with closing(frames("SOURCE_ID", "CH1")) as stream:
 
 - 已有 DSH 时，在插件所在的配置中安装。`dsh --profile web --dump-config` 的本地输出应包含 `mynur-games`。重启同一配置再查看工具。不要公开完整配置。
 - 源码、配置和管道输出统一使用 UTF-8。调用方用 `subprocess.run` 捕获重定向输出时，请指定 `encoding="utf-8"`。
-- 默认启动 `python3`，Windows 优先使用 `py -3`，找不到启动器时尝试 `python.exe`。可在开启 DSH 前设置 `MYNUR_HARNESS_PYTHON` 为解释器绝对路径，`MYNUR_HARNESS_OUTPUT` 为独立本地输出目录的绝对路径。宿主配置 `python` 与 `outputRoot` 优先。不用这两项时请省略，显式填写空值会报错。`list_templates` 如返回 `output_root_error`，先核对目录并重启对应的宿主配置。`server.py --check` 只检查隔离临时目录。
+- 默认启动 `python3`，Windows 优先使用 `py -3`，找不到启动器时尝试 `python.exe`。可在开启 DSH 前设置 `MYNUR_HARNESS_PYTHON` 为解释器文件的绝对路径（例如指向 `python.exe`，不要填目录或 `py -3`），`MYNUR_HARNESS_OUTPUT` 为独立本地输出目录的绝对路径。宿主配置 `python` 与 `outputRoot` 优先。不用这两项时请省略，显式填写空值会报错。`list_templates` 如返回 `output_root_error`，先核对目录并重启对应的宿主配置。`server.py --check` 只检查隔离临时目录。
 - 输出目录不接受软链接、Windows 重解析点或 UNC 路径。Windows 保留设备名、末尾句点或空格请换名。
 - 看不到输入时，先确认 Studio 开启了正确的通道，接收环境能加载 liblsl，再用 `--list` 核对源。多个同名流请检查唯一 ID。真实输入中断时不会自动换成模拟输入。
 

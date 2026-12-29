@@ -6,7 +6,7 @@
 
 ## 1. 确认能运行
 
-首次使用可选正式版。若 `server.py` 旁已有 `create.py` 和 `create_ssvep.py`，直接使用随包脚本即可。缺少脚本又需要创建副本，或正式版无法核对过渡版作品时，下载 [0.3.3-rc.1 固定源码 ZIP（c0cdede）](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip)。
+首次使用可选正式版。若 `server.py` 旁已有 `create.py` 和 `create_ssvep.py`，直接使用随包脚本即可。若要试算、补齐创建副本所需的脚本或核对过渡版作品，可下载 [0.3.3-rc.1 固定源码 ZIP（c0cdede）](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip)。
 
 各版本分开解压，保留旧版文件。在所选版本的 `server.py` 所在目录打开终端，用 Python 3.10 或更高版本运行。无需再按包内旧链接下载源码。
 
@@ -15,6 +15,8 @@ python -I -B -X utf8 server.py --check
 ```
 
 在 macOS 或 Linux 上可把 `python` 换成 `python3`。Windows 装了启动器时可用 `py -3`。看到 `OK · 8 tools · 3 prompts`，说明安装自检通过。`--check` 只测试临时项目，不检查你的输出根目录或作品，也不需要客户端或设备。
+
+**更新后先确认试算入口。** 同为 `0.3.3-rc.1` 的不同构建可能支持不同参数。用新目录里的 `server.py` 重新生成配置，保留原作品根目录。重启客户端或重载 DSH 插件，再看当前工具列表，分别检查 `simulate_project` 和 `simulate_ssvep_project` 有没有 `preview`。若看到 `simulation_unavailable`，请将完整包解压到另一新目录，再查一次。
 
 **先离线做个作品也可以。** 正式版 MCP ZIP 不含创建脚本，可用[完整示例](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip)或继续第 2 步。已有作品可跳过创建。若随包提供创建脚本，可在 `server.py` 旁选一条命令新建。`starter` 里只有模板。
 
@@ -53,9 +55,13 @@ python -I -B -X utf8 server.py --print-config json
 
 已有翻页器时，把 `book` 换成作品短名。新建可选下表的 `mynur_reader`。
 
-> 只核对已有的翻页器 book，不要新建。用合成信号试跑，看看断流时会不会翻页，并告诉我在哪里打开。
+> 核对已有的翻页器 book，告诉我从哪里打开。用同一组合成输入比较原设置与最低得分临时调到 1 后的结果。分别列出四项自检和判定出的命令。若不支持试算，只查原作。不要改文件、运行控制端或连接设备。
 
-在 DSH 中直接用自然语言提问即可。支持 MCP 提示的客户端还可以直接选用以下例子。选中提示只会取回文字，待你发送请求后，客户端才可能调用创建工具。
+只有 `simulate_ssvep_project` 列出 `preview` 时才试算，例如 `{"project_id":"book","scenario":"all","preview":{"min_score":1}}`。只可调整最低得分 `min_score` 和最小领先分差 `min_margin`，均大于 0 且不超过 1。未填项沿用原值，省略 `preview` 或将它设为 `{}` 只查原作。
+
+分别看原作的 `assessment.passed` 和试算的 `preview.assessment.passed`。默认翻页器四项通过。最低得分调到 1 后，正常和断流场景都没有判定出预期命令，试算未通过。合成命令不会真的翻页。
+
+在 DSH 中直接用自然语言提问即可。下列三个 MCP 提示都请求新建项目。复测已有作品请用上面的说法。选中提示只会取回文字，待你发送请求后，客户端才可能调用创建工具。
 
 | 提示 | 能看到什么 |
 | --- | --- |
@@ -124,17 +130,25 @@ python3 create_ssvep.py compass_copy --preset grid --config "$root/compass/confi
 
 ## Quick start
 
-For a first installation, extract the [stable 0.3.2 MCP ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-MCP-0.3.2.zip). If `create.py` and `create_ssvep.py` are already next to `server.py`, use them directly. If your ZIP lacks the scripts you need or 0.3.2 cannot validate an interim project, use the [pinned 0.3.3-rc.1 source ZIP (c0cdede)](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip).
+For a first installation, extract the [stable 0.3.2 MCP ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-MCP-0.3.2.zip). If `create.py` and `create_ssvep.py` are already next to `server.py`, use them directly. For previews, missing creation scripts or support for interim projects, use the [pinned 0.3.3-rc.1 source ZIP (c0cdede)](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip).
 
 Extract each version into its own folder. Use the scripts in the folder you chose, even if the bundled guide links to an earlier archive.
 
 Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This tests temporary projects only and skips your output root and projects. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. The default output root is `~/MyNur/Projects`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
 
+**After updating**, restart your MCP client or reload the DSH plugin. Builds labeled `0.3.3-rc.1` can offer different options. Check the connected tool list for `preview` on `simulate_project` and `simulate_ssvep_project` separately. If a call returns `simulation_unavailable`, extract the complete package into a fresh folder, update the entry point, keep the same projects folder and reconnect.
+
 Ask the client to call `list_templates`. Older versions may skip the output check. An absent `output_root_error` does not guarantee write access. If it appears, even alongside a list of templates, correct the output root, restart the client and check again before creating anything.
 
 If you get `not_found`, avoid creating another project with the same name. For `Projects/book/main.py`, set the output root to `Projects`, one level above `book`. Update the root after a move, too. Restart the client and check the original ID (`book`). Use `validate_ssvep_project` for Python projects and `validate_project` for `index.html` games. Keep each game folder’s original name.
 
-For an existing reader, ask “Validate book and simulate idle, competing signals and connection loss. Do not create a new project.” For a new reader, ask for a page turner. If prompted for settings, choose `preset=reader` and omit `config` to avoid sending prefilled grid values. The server provides eight tools. Clients that support MCP prompts also offer three starter prompts. In DSH, type your request directly. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/english.md) covers authoring and experiments.
+> Validate the existing reader book and tell me where to open it. Use the same synthetic inputs to compare the saved settings with a temporary minimum score of 1. Report the four checks and commands for each. If preview is unavailable, check only the original. Leave files unchanged, skip the controller and use no device.
+
+Only try `{"project_id":"book","scenario":"all","preview":{"min_score":1}}` if `simulate_ssvep_project` lists `preview`. It accepts `min_score` (minimum score) and `min_margin` (minimum lead over the runner-up), both greater than 0 and at most 1. Omitted settings keep their saved values. Omitting `preview` or setting it to `{}` checks only the original.
+
+Read `assessment.passed` and `preview.assessment.passed` separately. The default reader passes all four checks. At a minimum score of 1, the preview misses the expected commands in the sequence and dropout checks. Synthetic commands do not turn real pages.
+
+For a new reader, ask for a page turner. If prompted for settings, choose `preset=reader` and omit `config` to avoid sending prefilled grid values. The server provides eight tools. Clients that support MCP prompts also offer three starter prompts. In DSH, type your request directly. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/english.md) covers authoring and experiments.
 
 The stable MCP ZIP omits both creation scripts. Skip creation for existing projects. If your folder includes the scripts, create a reader with `python create_ssvep.py book --preset reader` next to `server.py`. Open the folder containing `main.py` at the printed path and run `python selftest.py`. Both this check and `python main.py --jsonl` skip the controller. Once the check passes, review any edits to `controls.py` before running `python main.py`, which executes the controller.
 

@@ -31,7 +31,9 @@
 
 1. 用户要求创建时，用 `mcp__mynur__create_ssvep_project`。翻页示例给 `{"project_id":"book","preset":"reader"}`。四向示例给 `{"project_id":"maze","preset":"grid"}`。默认窗口 2 秒，步长 0.5 秒，连续确认两次。优先调整参数或替换控制端，保留采集、识别、断流复位和验证流程。需要辨认新范式时先明确目标和标签，不虚构算法。
 2. 用 `mcp__mynur__validate_ssvep_project` 和 `{"project_id":"book"}` 核对参数与内核。若失败，解释错误并停止。`controller=custom` 表示控制端由用户修改，不能声称已验证其行为。对比 `template_version` 与试跑的 `simulation_version`。若版本不同，说明只使用旧配置和当前插件进行演练，不能声称验证了旧内核的运行结果。不得执行未知的控制端。不要把插件系统的命令或文件操作绑定给脑电动作。
-3. 用 `mcp__mynur__simulate_ssvep_project` 和 `{"project_id":"book","scenario":"all"}` 一次检查当前配置的 `sequence`、`idle`、`dropout` 和 `ambiguous`。必须读取 `assessment.passed`。`ok=true` 只说明工具运行完成。未通过时，查看 `assessment.scenarios` 中各项的 `expected`、`commands` 和 `issues`，说明哪一项的实际动作与预期不同，停在此处。需要细看时用单个场景查看 `actions` 和 `states`。只报告真实出现的动作。持续选中只触发一次，断流后必须重新积满窗口。请用户核对频率、门槛和领先分差，不要擅自降低阈值。
+3. 用 `mcp__mynur__simulate_ssvep_project` 和 `{"project_id":"book","scenario":"all"}` 一次检查当前配置的 `sequence`、`idle`、`dropout` 和 `ambiguous`。必须读取 `assessment.passed`。`ok=true` 只说明工具运行完成。原作未通过时，查看 `assessment.scenarios` 中各项的 `expected`、`commands` 和 `issues`，说明哪一项的判定命令与预期不同，停在此处。需要细看时用单个场景查看 `actions`、`states` 和 `steps`。只报告合成判定的命令，不声称已实际翻页。持续选中只触发一次，断流后必须重新积满窗口。请用户核对频率、门槛和领先分差，不要擅自降低阈值。
+
+   用户要比较门槛时，确认宿主为 `simulate_ssvep_project` 列出 `preview`，再用 `{"project_id":"book","scenario":"all","preview":{"min_score":1}}` 试算。只接受 `min_score` 和 `min_margin`，均大于 0 且不超过 1。未填项沿用原值，省略 `preview` 或将它设为 `{}` 只返回原作。顶层是原作，`preview` 给出两个生效门槛和同一组合成输入的结果。四项对照分别读 `assessment.passed` 与 `preview.assessment.passed`，单项对照两处的命令和状态。试算失败不代表原作失败。旧版不支持时说明未试算，不改文件或另建项目代试。
 4. 做实验时，用 `mcp__mynur__rehearse_experiment` 和 `{"project_id":"book","markers":true}` 演练带标签路径。默认各目标每轮一次，共三轮。每次整轮留出验证，拒判计为错误。单独说明 `mapping_diagnostic` 中单窗最高分与计划标签的匹配数、总数和拒判数。即使离线分类通过也要核对每个动作。仅当 `validation.passed` 为真才在内存全量拟合。`markers=false` 时只提取特征，`validation=null`，不会训练。常规 CCA 直接比较参考信号，无需训练。绝不把合成结果说成真实准确率、已采集、已保存模型或已验证硬件。
 5. 请用户在生成目录运行 `python selftest.py`。若 `controller=custom`，请用户先在本机审阅 `controls.py`。审阅前只做自检或用 `python main.py --jsonl` 查看合成判定，两者都跳过控制端。使用原版或已审阅的控制端时，自检通过后可运行 `python main.py`。本机实验流程见项目中的 `README.md` 和 `python experiment.py --help`。
 
