@@ -27,7 +27,7 @@ python create.py harbor --template lighthouse
 
 本版新建的棋盘和翻页器也能用正式版 0.3.2 核对。旧版报 `core_changed` 时，请保留原目录，用本版 MCP 再核对一次。若仍然未通过，请排查文件差异，避免混用脚本。
 
-如果核对通过并提示「过渡版项目」，可以继续用本版打开它。要给正式版 0.3.2 使用，请在含 `create_ssvep.py` 的目录打开 PowerShell，按实际路径和项目名修改下列命令。先设置作品根目录，再选翻页器或棋盘这一行。
+如果核对通过并提示「过渡版项目」，可以继续用本版打开它。要给正式版 0.3.2 使用，请在含 `create_ssvep.py` 的目录打开 PowerShell，按实际路径和项目名修改下列命令。先设置作品根目录，再选翻页器或棋盘这一行。没有 `py` 启动器时，将 `py -3` 换成 `python`。
 
 ```powershell
 $root = "$HOME\MyNur\Projects"
