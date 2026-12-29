@@ -2,7 +2,22 @@
 
 对应产品源码 [82f3514d](https://github.com/Jokersama2021/MyNur-DSH/commit/82f3514da2ba127083b6ba7264d407afe2550bee)，候选版 0.3.3-rc.1。所有练习都用合成信号，无需账号或设备。讲义、图解与演示结果固定在这一版课堂内容。这里不包含已安装的插件或个人作业。
 
-## 生成上课材料
+## 直接投屏与打印 · Ready-to-use PDFs
+
+点开文件即可预览或下载，无需 Python。向全班投屏请选择第一行。先写下预测，再用下方互动练习验证。
+
+Open a PDF to preview or download it. No installation is needed. Project the questions and let students record predictions before testing them in the interactive lesson.
+
+| 用途 · Use | 中文 | English | 打印 · Print |
+| --- | --- | --- | --- |
+| 投屏，不含答案 · Project without answers | [五道提问](Teacher/Questions-zh.pdf) | [Five questions](Teacher/Questions-en.pdf) | A4 横向 · Landscape |
+| 学生填写 · Students | [空白预测记录单](Student/预测记录单.pdf) | [Blank worksheet](Student/Student-Worksheet.pdf) | A4 纵向 · Portrait |
+
+**教师备课专用，首页含答案。** [打开 12 页教师讲义](Teacher/MyNur-教师讲义.pdf)。请先切换到上方的五道提问，再分享屏幕。
+
+**Teacher only.** The Chinese handout above includes results on the first page. Switch to the questions before sharing your screen.
+
+## 生成互动课堂材料
 
 在仓库根目录用 Python 3.10 或更高版本运行。输出目录必须是新目录，不会覆盖已有文件。请先构建再打开页面，源码目录里不放生成的 ZIP 和游戏运行文件。
 
