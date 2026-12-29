@@ -146,6 +146,46 @@ class MCPDistributionTests(unittest.TestCase):
         launch(folder / "create.py", "harbor", "--output-root", project_root, code=2)
         self.assertEqual(page.read_bytes(), original)
 
+    def test_extracted_check_reports_saved_and_preview_without_writing_projects(self):
+        folder = self.base / "private-install"
+        cwd = self.base / "private-cwd"
+        cwd.mkdir()
+        with ZipFile(self.build()) as bundle:
+            bundle.extractall(folder)
+
+        def report(*args, code=0):
+            proc = subprocess.run([sys.executable, "-IBS", "-X", "utf8=0", folder / "server.py", *args],
+                                  cwd=cwd, input=b"", capture_output=True, timeout=30)
+            self.assertEqual(proc.returncode, code, proc.stderr)
+            for marker in (b"private-", b"mynur-check-", self.base.name.encode()):
+                self.assertNotIn(marker, proc.stdout + proc.stderr)
+            self.assertNotIn(b"Traceback", proc.stderr)
+            self.assertEqual(list(cwd.iterdir()), [])
+            if not code:
+                self.assertEqual(proc.stderr, b"")
+            return proc.stdout.decode("utf-8")
+
+        self.assertEqual(report("--report", "json", code=2), "")
+        text = report("--check", "--report", "text")
+        for hint in ("8 tools", "原作", "试算", "拒判"):
+            self.assertIn(hint, text)
+        data = json.loads(report("--check", "--report", "json"))
+        self.assertIs(data["ok"], True)
+        self.assertEqual(data["origin"], "synthetic")
+        self.assertIs(data["device_checked"], False)
+        self.assertIs(data["model_saved"], False)
+        for key, names in (("tools", TOOLS), ("prompts", ["mynur_reader", "mynur_game", "mynur_experiment"])):
+            self.assertIsInstance(data[key], list)
+            self.assertCountEqual(data[key], names)
+        for key, fields, expected in (
+            ("game", ("stars", "completed_at"), [(5, 22), (4, None)]),
+            ("actions", ("passed",), [(True,), (False,)]),
+            ("experiment", ("accuracy", "fit", "abstentions"), [(1, True, 0), (0, False, 6)]),
+        ):
+            pair = data["comparisons"][key]
+            actual = [tuple(pair[side][field] for field in fields) for side in ("saved", "preview")]
+            self.assertEqual(actual, expected, key)
+
     @unittest.skipUnless(sys.platform == "win32", "Windows directory junctions")
     def test_reject_junction_input_and_output_parent(self):
         try:

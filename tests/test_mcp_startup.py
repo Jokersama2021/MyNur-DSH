@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Local onboarding must be read-only until a user requests a project."""
 
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -61,6 +62,70 @@ class Setup(unittest.TestCase):
         self.run_cli("--check", "--output-root", str(self.root), success=False)
         self.run_cli("--print-config", "json", "--output-root", "relative", success=False)
         self.assertEqual(list(self.base.iterdir()), [])
+
+    def test_check_rejects_inconsistent_synthetic_results(self):
+        # Record one real run, then replay it with one damaged result at a time.
+        original = server.call_tool
+        replies = {}
+
+        def record(root, name, args):
+            reply = original(root, name, args)
+            replies[name, args.get("project_id")] = reply
+            return reply
+
+        with patch.object(server, "call_tool", record):
+            server._check_install()
+        game = ("simulate_project", "lighthouse")
+        actions = ("simulate_ssvep_project", "reader")
+        experiment = ("rehearse_experiment", "reader")
+        for case, key, damage in (
+            ("missing game scenario", game, lambda r: r["preview"]["results"].pop("dropout")),
+            ("missing action scenario", actions, lambda r: r["assessment"]["scenarios"].pop("idle")),
+            ("bad scenarios", actions, lambda r: r["assessment"].update(scenarios=[])),
+            ("reader command", actions,
+             lambda r: r["assessment"]["scenarios"]["sequence"].update(commands=["other", "next"])),
+            ("model saved", experiment, lambda r: r["preview"].update(model_saved=True)),
+            ("device checked", experiment, lambda r: r.update(device_checked=True)),
+            ("all rejected", experiment, lambda r: r["validation"].update(abstentions=r["trials"], accuracy=0)),
+        ):
+            with self.subTest(case=case):
+                def replay(root, name, args):
+                    current = (name, args.get("project_id"))
+                    reply = deepcopy(replies[current])
+                    if current == key:
+                        damage(reply["structuredContent"])
+                    return reply
+
+                with patch.object(server, "call_tool", replay):
+                    with self.assertRaisesRegex(ValueError, "整包.*新目录"):
+                        server._check_install()
+
+    def test_only_require_streams_used_by_each_mode(self):
+        # Simulate a windowless interpreter without starting a GUI process.
+        def missing(stream, *args):
+            probe = ("import runpy, sys; setattr(sys, sys.argv.pop(1), None); "
+                     "runpy.run_path(sys.argv.pop(1), run_name='__main__')")
+            return subprocess.run([sys.executable, "-IBS", "-c", probe, stream, str(ROOT / "server.py"), *args],
+                                  cwd=self.base, input=b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n',
+                                  capture_output=True, timeout=30)
+
+        serve = ("--output-root", str(self.root))
+        for stream, args in (("stdout", ("--check",)), ("stdout", ("--print-config", "json", *serve)),
+                             ("stdout", serve), ("stdin", serve)):
+            with self.subTest(stream=stream, mode=args[0]):
+                proc = missing(stream, *args)
+                self.assertEqual((proc.returncode, proc.stdout), (2, b""))
+                self.assertIn(b"python.exe", proc.stderr)
+                for private in (b"Traceback", str(ROOT).encode(), str(self.base).encode()):
+                    self.assertNotIn(private, proc.stderr)
+
+        check = missing("stdin", "--check")
+        self.assertEqual(check.returncode, 0, check.stderr)
+        self.assertIn(b"8 tools", check.stdout)
+        ping = missing("stderr", *serve)
+        self.assertEqual(ping.returncode, 0, ping.stderr)
+        self.assertEqual(json.loads(ping.stdout), {"jsonrpc": "2.0", "id": 1, "result": {}})
+        self.assertFalse(self.root.exists())
 
     def copy_install(self):
         from tools.build_mcp import FILES

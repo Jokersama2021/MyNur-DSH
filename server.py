@@ -352,6 +352,51 @@ def _configuration(flavor, root):
     return json.dumps({"mcpServers": {"mynur": entry}}, ensure_ascii=False, indent=2)
 
 
+def _comparison(run, kind):
+    """Select public teaching results, excluding project names, local paths and samples."""
+    pair = {}
+    for side, result in (("saved", run), ("preview", run["preview"])):
+        if kind == "game":
+            outcomes = result["results"]
+            if (run["source"] != "synthetic" or not isinstance(outcomes, dict)
+                    or not outcomes.keys() >= set(SCENARIOS)):
+                raise ValueError(_REPAIR)
+            mixed = outcomes["mixed"]
+            pair[side] = {key: result[key] for key in ("threshold", "goal")}
+            pair[side].update({key: mixed[key] for key in ("stars", "completed", "completed_at")})
+            continue
+        if result["origin"] != "synthetic" or result["device_checked"] is not False:
+            raise ValueError(_REPAIR)
+        config = run["parameters"] if side == "saved" else result
+        row = {key: config[key] for key in ("min_score", "min_margin")}
+        if kind == "actions":
+            checks = result["assessment"]
+            scenarios = checks["scenarios"]
+            if not isinstance(scenarios, dict) or not scenarios.keys() >= set(SSVEP_SCENARIOS):
+                raise ValueError(_REPAIR)
+            row.update(passed=checks["passed"], scenarios={})
+            for name in SSVEP_SCENARIOS:
+                case = scenarios[name]
+                commands = case["commands"]
+                # Only the built-in reader is included in this installation report.
+                if (not isinstance(commands, list) or any(c not in ("previous", "next") for c in commands)
+                        or type(case["passed"]) is not bool):
+                    raise ValueError(_REPAIR)
+                row["scenarios"][name] = {"passed": case["passed"], "commands": commands}
+            if row["passed"] is not all(case["passed"] for case in row["scenarios"].values()):
+                raise ValueError(_REPAIR)
+        else:
+            row.update({key: result[key] for key in ("runs", "trials", "fit", "model_saved")})
+            row.update({key: result["validation"][key] for key in ("passed", "accuracy", "abstentions")})
+            n, missed = row["trials"], row["abstentions"]
+            if (row["model_saved"] is not False or not 0 <= missed <= n or n <= 0
+                    or not 0 <= row["accuracy"] <= (n - missed) / n
+                    or (row["passed"] and missed == n)):
+                raise ValueError(_REPAIR)
+        pair[side] = row
+    return pair
+
+
 def _check_install():
     """Smoke-test the installed templates in a temporary folder, without a host."""
     with tempfile.TemporaryDirectory(prefix="mynur-check-") as tmp:
@@ -371,23 +416,56 @@ def _check_install():
             return outcome["stars"], outcome["completed"], outcome["completed_at"]
 
         check("list_templates")
+        comparisons = {}
         for preset in PRESETS:
             check("create_ssvep_project", project_id=preset, preset=preset)
             check("validate_ssvep_project", project_id=preset)
             run = check("simulate_ssvep_project", project_id=preset, scenario="all", preview={"min_score": 1})
             if run["assessment"]["passed"] is not True or run["preview"]["assessment"]["passed"] is not False:
                 raise ValueError(f"{preset} 的合成动作对照未通过。{_REPAIR}")
+            if preset == "reader":
+                comparisons["actions"] = _comparison(run, "actions")
         experiment = check("rehearse_experiment", project_id="reader", preview={"min_score": 1})
         trial = experiment["preview"]
         if (experiment["validation"]["passed"] is not True or experiment["fit"] is not True
                 or trial["validation"]["passed"] is not False or trial["fit"] is not False):
             raise ValueError(_REPAIR)
+        comparisons["experiment"] = _comparison(experiment, "experiment")
         for game in TITLES:
             check("create_project", project_id=game, template_id=game)
             check("validate_project", project_id=game)
             run = check("simulate_project", project_id=game, scenario="all", preview={"threshold": 0.85})
             if mixed(run) != (5, True, 22) or mixed(run["preview"]) != (4, False, None):
                 raise ValueError(f"{game} 的原作和试算对照未通过。{_REPAIR}")
+            if game == "lighthouse":
+                comparisons["game"] = _comparison(run, "game")
+        return {
+            "ok": True, "version": VERSION, "origin": "synthetic",
+            "device_checked": False, "model_saved": False,
+            "tools": [tool["name"] for tool in TOOLS], "prompts": list(PROMPTS),
+            "comparisons": comparisons,
+        }
+
+
+def _check_text(report):
+    pairs = report["comparisons"]
+    lines = ["合成示例 · 试算故意提高门槛，未通过是预期结果。"]
+    for side, label in (("saved", "原作"), ("preview", "试算")):
+        game = pairs["game"][side]
+        actions = pairs["actions"][side]
+        marked = pairs["experiment"][side]
+        status = f"第 {game['completed_at']} 秒完成" if game["completed"] else "未完成"
+        passed = sum(item["passed"] for item in actions["scenarios"].values())
+        fit = "已在内存拟合" if marked["fit"] else "未拟合最终模型"
+        lines.extend([
+            f"{label} · 灯塔门槛 {game['threshold']:.0%}，翻页器最低得分 {actions['min_score']:g}",
+            f"  灯塔综合演示  {game['stars']}/{game['goal']} 星，{status}",
+            f"  翻页动作自检  {passed}/{len(actions['scenarios'])} 项通过",
+            f"  带标记实验    按轮正确率 {marked['accuracy']:.0%}，拒判 "
+            f"{marked['abstentions']}/{marked['trials']} 次，{fit}",
+        ])
+    lines.append("只使用临时作品，未保存模型。动作自检与按轮验证分别判断。")
+    return "\n".join(lines)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -407,21 +485,32 @@ def main(argv=None):
                       help="Print one configuration entry. No settings will be changed.")
     mode.add_argument("--check", action="store_true",
                       help="Test the installed templates with synthetic signals, then exit")
+    parser.add_argument("--report", choices=("text", "json"),
+                        help="Show saved and preview results for the temporary --check examples")
     options = parser.parse_args(argv)
+    if options.report and not options.check:
+        parser.fail("--report requires --check.")
+    if sys.stdout is None or (sys.stdin is None and not (options.check or options.print_config)):
+        parser.fail("Missing standard streams. Use a terminal or configure the host to use python.exe.")
     if options.check or options.print_config:
-        if sys.stdout is not None:
-            sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8")
         try:
             if options.check:
                 if options.output_root is not None:
                     parser.fail("--check uses temporary projects. Omit --output-root.")
                 try:
-                    _check_install()
+                    report = _check_install()
+                    if options.report == "json":
+                        print(encode(report))
+                        return
+                    detail = _check_text(report) if options.report == "text" else ""
                 except (KeyError, TypeError):
                     # A mixed installation can still return an older response shape.
                     parser.fail(_REPAIR)
                 print(f"MyNur {VERSION} OK · {len(TOOLS)} tools · {len(PROMPTS)} prompts\n"
                       "游戏、动作和带标记实验的合成检查与只读试算（preview）通过，未连接设备或 AI 客户端。")
+                if detail:
+                    print(detail)
             else:
                 root = options.output_root or Path.home() / "MyNur" / "Projects"
                 print(_configuration(options.print_config, root))
