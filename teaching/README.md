@@ -25,6 +25,14 @@ Open a PDF to preview or download it. No installation is needed. Project the que
 python -B teaching/build.py dist/lesson
 ```
 
+如果想在本机直接试课，用下面这条命令。它仍会生成两份 ZIP，还会在新目录里放好可直接打开的页面。
+
+```sh
+python -B teaching/build.py dist/preview --unpack
+```
+
+在 `dist/preview` 下打开 `Student/00-Open.html` 或 `Teacher/Start-Teacher.html`。
+
 1. 只把 `MyNur-Student-Kit-82f3514d.zip` 发给学生。完整解压后打开 `00-Open.html`，先开一份记录单，再做练习。长回答请打印或保存全部页面。
 2. 教师完整解压 `MyNur-Handouts-82f3514d.zip`，打开 `Start-Teacher.html`。投屏前点「只投问题」。方向键翻页，B 暂时黑屏。也可选用五题中英文 PDF。
 3. 先猜 83% 和 84% 各能拿几颗星，再玩两局「综合演示」。讲义与图解含答案，分发前请核对文件名。
@@ -38,7 +46,7 @@ npm pack --ignore-scripts
 python -B teaching/build.py dist/workspace --plugin dsh-mynur-0.3.3-rc.1.tgz
 ```
 
-完整解压 `MyNur-Workspace-82f3514d.zip` 后打开最外层 `00-Start.html`。接入工具前请读 `Offline/本机接入.txt`。组包脚本只接受已核对的插件字节，哈希见 `build.py`。若 npm 版本或源文件导致打包内容变化，可以省略 `--plugin` 先生成两份课堂材料。每个 ZIP 都有独立的 SHA-256 清单。
+完整解压 `MyNur-Workspace-82f3514d.zip` 后打开最外层 `00-Start.html`。接入工具前请读 `Offline/本机接入.txt`。在带有 `--plugin` 的命令末尾加上 `--unpack`，构建完成后即可直接打开输出目录下的 `00-Start.html`。组包脚本只接受已核对的插件字节，哈希见 `build.py`。若 npm 版本或源文件导致打包内容变化，可以省略 `--plugin` 先生成两份课堂材料。每个 ZIP 都有独立的 SHA-256 清单。
 
 ## English
 
@@ -46,6 +54,8 @@ Run the first command from the repository root with Python 3.10 or later. Use a 
 
 Teachers open `Start-Teacher.html` in the extracted handouts, choose English and select **Present questions** before sharing their screen. Use the arrow keys to navigate and B to blank the screen. The two question PDFs are also safe to project. The illustrated guide and teacher handout include answers.
 
-The second pair of commands builds the optional workspace with the checked DSH package and all seven offline kits. Open the outermost `00-Start.html`. Read the bilingual setup guide in the Offline folder before configuring a client. Setup is optional and no hardware is used for this lesson.
+Add `--unpack` to either build command to open `Student/00-Open.html` and `Teacher/Start-Teacher.html` directly in the new output folder. The ZIPs are still included. With `--plugin`, you can also open `00-Start.html` at the top level.
+
+The npm and Python commands under the full workspace heading build the optional workspace with the checked DSH package and all seven offline kits. Open the outermost `00-Start.html`. Read the bilingual setup guide in the Offline folder before configuring a client. Setup is optional and no hardware is used for this lesson.
 
 The games, guide and handouts use the repository's [license](../LICENSE) and [notice](../NOTICE).

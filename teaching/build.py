@@ -71,7 +71,20 @@ def _members(archive):
         return {name: bundle.read(name) for name in bundle.namelist()}
 
 
-def build(output, plugin=None):
+def _write_pages(destination, pages):
+    # Write the same in-memory members as the ZIPs, never an archive supplied by a user.
+    folders = {Path(name).parent for name in pages}
+    if not folders.issubset({Path("."), Path("Student"), Path("Teacher"),
+                             Path("Offline"), Path("Offline/Classroom")}):
+        raise BundleError("Unexpected lesson folder.")
+    for folder in sorted(folders - {Path(".")}, key=lambda p: len(p.parts)):
+        _output_directory(destination / folder, fresh=True)
+    for name, data in pages.items():
+        _publish_file(destination / name, data)
+
+
+def build(output, plugin=None, *, unpack=False):
+    """Return only ZIP paths. Optionally place ready-to-open pages beside them."""
     if _version() != VERSION:
         raise BundleError("Use the lesson source revision documented in teaching/README.md.")
     package = None
@@ -102,18 +115,27 @@ def build(output, plugin=None):
     teacher["SHA256SUMS.txt"] = _checksums(teacher)
     packs[TEACHER_ZIP] = _archive(teacher)
 
+    sections = {"Student": student, "Teacher": teacher}
     if package is not None:
         # Retain the upstream manifest unchanged. The outer manifest also covers
         # the DSH plugin, the local setup guide and the complete classroom.
         offline[PLUGIN] = package
         offline["本机接入.txt"] = _asset("Offline/本机接入.txt")
-        workspace = {"00-Start.html": _asset("00-Start.html")}
-        for folder, entries in (("Student", student), ("Teacher", teacher), ("Offline", offline)):
-            workspace.update({f"{folder}/{name}": data for name, data in entries.items()})
+        sections["Offline"] = offline
+
+    workspace = {
+        f"{folder}/{name}": data
+        for folder, entries in sections.items()
+        for name, data in entries.items()
+    }
+    if package is not None:
+        workspace["00-Start.html"] = _asset("00-Start.html")
         workspace["SHA256SUMS.txt"] = _checksums(workspace)
         packs[WORKSPACE_ZIP] = _archive(workspace)
 
     destination = _output_directory(output, fresh=True)
+    if unpack:
+        _write_pages(destination, workspace)
     return [_publish_file(destination / name, data) for name, data in packs.items()]
 
 
@@ -122,9 +144,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=_output_dir_arg, help="new local directory")
     parser.add_argument("--plugin", type=Path, help=f"checked {PLUGIN} for the optional workspace")
+    parser.add_argument("--unpack", action="store_true", help="also write local pages beside the ZIPs")
     args = parser.parse_args()
     try:
-        for path in build(args.output, args.plugin):
+        for path in build(args.output, args.plugin, unpack=args.unpack):
             print(path.name, sha256(path.read_bytes()).hexdigest())
+        if args.unpack:
+            print("Students: Student/00-Open.html")
+            print("Teachers: Teacher/Start-Teacher.html")
+            if args.plugin:
+                print("Workspace: 00-Start.html")
     except (OSError, ValueError, BadZipFile, ToolError) as error:
         parser.error(_bundle_error(error))

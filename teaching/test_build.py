@@ -45,6 +45,28 @@ class TestTeachingKit(unittest.TestCase):
                 build.build(output)
             self.assertEqual(students.read_bytes(), student_bytes)
 
+    def test_unpack_matches_each_kit_and_preserves_previous_work(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            packed = build.build(root / "archives")
+            self.assertEqual(set((root / "archives").iterdir()), set(packed))
+            output = root / "直接打开 (2)"
+            expanded = build.build(output, unpack=True)
+            self.assertEqual([p.read_bytes() for p in expanded], [p.read_bytes() for p in packed])
+            self.assertEqual({p.name for p in output.iterdir()},
+                             {build.STUDENT_ZIP, build.TEACHER_ZIP, "Student", "Teacher"})
+            for folder, path in zip(("Student", "Teacher"), expanded):
+                section = output / folder
+                actual = {f.relative_to(section).as_posix(): f.read_bytes()
+                          for f in section.rglob("*") if f.is_file()}
+                with ZipFile(path) as archive:
+                    self.assertEqual(actual, {n: archive.read(n) for n in archive.namelist()})
+            note = output / "Student" / "notes.txt"
+            note.write_bytes(b"keep")
+            with self.assertRaises(FileExistsError):
+                build.build(output, unpack=True)
+            self.assertEqual(note.read_bytes(), b"keep")
+
     def test_unknown_plugin_is_never_distributed(self):
         with TemporaryDirectory() as tmp:
             parent = Path(tmp).resolve()
