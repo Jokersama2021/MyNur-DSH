@@ -2,6 +2,13 @@
 
 对应产品源码 [82f3514d](https://github.com/Jokersama2021/MyNur-DSH/commit/82f3514da2ba127083b6ba7264d407afe2550bee)，候选版 0.3.3-rc.1。所有练习都用合成信号，无需账号或设备。讲义、图解与演示结果固定在这一版课堂内容。这里不包含已安装的插件或个人作业。
 
+## 上手速查 · Quick start
+
+每份两页，中文在第 1 页，英文在第 2 页。按语言单独打印即可。Each guide has Chinese on page 1 and English on page 2.
+
+- [记录单保存与续填 · Save and reopen a worksheet](Worksheet-Quick-Start.pdf) — 学生可直接使用，不含答案。For students, without answers.
+- [核对已有作品 · Check an existing project](Project-Check-Quick-Start.pdf) — 选对游戏或 SSVEP 项目目录，或者单独检查工坊导出的 HTML。Choose a game or SSVEP folder, or inspect a single HTML file.
+
 ## 直接投屏与打印 · Ready-to-use PDFs
 
 点开文件即可预览或下载，无需 Python。向全班投屏请选择第一行。先写下预测，再用下方互动练习验证。
