@@ -20,6 +20,36 @@ _MAX_TEMPLATE = 2 * 1024 * 1024
 _MAX_DATA = 32 * 1024
 _ESCAPES = {ord(c): f"\\u{ord(c):04x}" for c in "<>&\u2028\u2029"}
 
+# Keep the original standalone program byte-for-byte for all ordinary projects.
+# Only the display of a threshold beyond the original formatter's precision
+# changes. Both script fragments are fixed; no project data becomes JavaScript.
+_LEVEL_PLACES = {"lighthouse": 6, "racer": 4}  # original decimals in [0, 1] units
+_LEVEL_DISPLAY = (
+    "percent(threshold)",
+    "threshold.toLocaleString('en-US', {style:'percent', maximumSignificantDigits:17, "
+    "notation:threshold < 1e-6 ? 'scientific' : 'standard'})",
+)
+
+
+def _needs_fine_level(template_id, level):
+    return level != round(level, _LEVEL_PLACES[template_id])
+
+
+def _level_edits(template_id):
+    # In the racer the advice replaces the entire rule while idle and at the
+    # finish. Keep the actual threshold visible alongside the suggested one.
+    if template_id == "racer":
+        return (_LEVEL_DISPLAY, ("return '本局最多 '", "return '门槛 ' + $('target').textContent + ' · 最多 '"))
+    return (_LEVEL_DISPLAY,)
+
+
+def _level_tail(template_id, tail):
+    for old, new in _level_edits(template_id):
+        if old.encode() not in tail:
+            raise ToolError("template_unavailable", "请核对插件安装目录中的游戏模板。")
+        tail = tail.replace(old.encode(), new.encode())
+    return tail
+
 
 class ToolError(Exception):
     """Only these fixed, path-free diagnostics may be returned to a client."""
@@ -152,6 +182,8 @@ def _payload(project_id, template_id, config):
 
 def _render(project_id, template_id, config):
     prefix, suffix = _template(template_id)
+    if _needs_fine_level(template_id, config["threshold"]):
+        suffix = _level_tail(template_id, suffix)
     return prefix + _payload(project_id, template_id, config) + suffix
 
 
@@ -204,8 +236,13 @@ def _load_html(path, expected_id=None):
         try:
             prefix, suffix = _template(template_id)
             available = True
-            if not html.startswith(prefix) or not html.endswith(suffix):
+            if not html.startswith(prefix):
                 continue
+            precise = not html.endswith(suffix)
+            if precise:
+                suffix = _level_tail(template_id, suffix)
+                if not html.endswith(suffix):
+                    continue
             raw = html[len(prefix):len(html) - len(suffix)]
             if len(raw) > _MAX_DATA:
                 continue
@@ -216,6 +253,8 @@ def _load_html(path, expected_id=None):
             if expected_id is not None and project_id != expected_id:
                 continue
             config = _config(template_id, data.get("config"), reopening=True)
+            if precise and not _needs_fine_level(template_id, config["threshold"]):
+                continue
             if raw == _payload(project_id, template_id, config):
                 return project_id, template_id, config
         except (ValueError, RecursionError, ToolError):

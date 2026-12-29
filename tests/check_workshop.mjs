@@ -116,6 +116,47 @@ try {
   await page.locator('#notice').filter({hasText:'未通过作品校验'}).waitFor();
   assert.equal(await text('#percent'), '77%');
 
+  // On short screens a long, unsaved draft used to push the comparison
+  // above the visible area as soon as the cancel button received focus.
+  const longName = '原创海边练习草稿'.repeat(4);
+  await title.fill(longName);
+  await enter('[data-game="racer"]');
+  for (const [width, height] of [[568,320],[960,330],[320,568]]) {
+    await page.setViewportSize({width, height});
+    for (const value of ['0.818','0.1111111111111111','0.8400001','0.8400000000000001']) {
+      await file.setInputFiles({...index,
+        buffer:Buffer.from(index.buffer.toString().replace('"threshold":0.81', '"threshold":' + value))});
+      await page.locator('#confirm').waitFor();
+      if (value.startsWith('0.84')) {
+        assert.equal(await text('#before-level'), value === '0.8400001' ? '84.00001%' : '84.00000000000001%');
+        assert.equal(await text('#before-result'), '最多 4 星');
+        assert.equal(await text('#after-level'), '84%');
+        assert.equal(await text('#after-result'), '第 26 秒达标');
+      }
+      const clipping = await page.locator('#confirm').evaluate(dialog => {
+        const area = dialog.querySelector('#question');
+        const body = area.getBoundingClientRect();
+        const within = (element, top, bottom) => {
+          const box = element.getBoundingClientRect();
+          return box.top >= top - 1 && box.bottom <= bottom + 1 && box.left >= 0 && box.right <= innerWidth;
+        };
+        return {
+          focus:document.activeElement.id,
+          overflow:area.scrollWidth > area.clientWidth || area.scrollTop !== 0,
+          results:[...dialog.querySelectorAll('#compare p')].every(el => within(el, body.top, body.bottom)),
+          actions:[...dialog.querySelectorAll('button')].every(el => within(el, body.bottom, innerHeight)),
+          lines:dialog.querySelector('#before-level').clientHeight / parseFloat(getComputedStyle(area).lineHeight)
+        };
+      });
+      assert.deepEqual({...clipping, lines:Math.round(clipping.lines)},
+        {focus:'cancel', overflow:false, results:true, actions:true, lines:1});
+      await page.keyboard.press('Escape');
+    }
+  }
+  await page.setViewportSize({width:320, height:680});
+  await enter('[data-game="lighthouse"]');
+  assert.equal(await title.inputValue(), longName);
+
   // Deliberately deliver an older read after the student has moved to another game.
   await page.evaluate(() => {
     const read = File.prototype.arrayBuffer;

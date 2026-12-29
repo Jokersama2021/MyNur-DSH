@@ -4,6 +4,7 @@
 import argparse
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -122,7 +123,10 @@ def inspect_game(path):
     except (ValueError, OSError):
         raise InvalidGame(BAD_GAME) from None
     level, goal = config["threshold"], config["goal"]
-    summary = f"{projects.TITLES[template]} · {project} · 门槛 {level * 100:.8g}% · 目标 {goal} 星"
+    # Scaling the shortest round-trip decimal keeps adjacent thresholds distinct.
+    percentage = Decimal(str(abs(level))).scaleb(2).normalize()
+    target = format(percentage, "E" if 0 < level < 1e-6 else "f")
+    summary = f"{projects.TITLES[template]} · {project} · 门槛 {target}% · 目标 {goal} 星"
     report = []
     for key, label in SCENES.items():
         run = simulate(key, level, goal)

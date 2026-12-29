@@ -169,6 +169,8 @@ for (const {key, config, page} of cases) {
     assert(!compose(games[key], imported.config).includes('"project_id":"group-5"'));
   }
   for (const invalid of [
+    ...(page.includes("maximumSignificantDigits:17")
+        ? [page.replace("maximumSignificantDigits:17", "maximumSignificantDigits:15")] : []),
     page + " ", page.replace("<script>", "<script>/* changed */"),
     page.replace('"tick":1', '"tick":2'), page.replace('"goal":', '"goal":1,"goal":'),
     page.replace('"score":null', '"score":0'), page.replace('"config":', '"extra":0,"config":'),
@@ -179,11 +181,14 @@ for (const {key, config, page} of cases) {
 """
         cases = []
         for key in self.games:
-            for level in (0, 0.0, -0.0, 0.00001, 1e-9, 0.07, 0.29, 0.765, 0.85, 1, 1.0):
+            head, tail = _template(key)
+            for level in (0, 0.0, -0.0, 0.00001, 1e-9, 5e-324, 0.07, 0.29, 0.765, 0.818,
+                          0.8400001, 0.8400000000000001, 0.85, 0.85201, 0.852000001, 1, 1.0):
                 config = _config(key, {"title": "海</script>港&", "palette": "sunset",
                                        "goal": 6, "threshold": level})
-                cases.append({"key": key, "config": config,
-                              "page": _render("group-5", key, config).decode("utf-8")})
+                previous = head + _payload("group-5", key, config) + tail
+                for page in dict.fromkeys([previous, _render("group-5", key, config)]):
+                    cases.append({"key": key, "config": config, "page": page.decode("utf-8")})
         proc = subprocess.run(["node", "-e", script], input=json.dumps({"games": self.games, "cases": cases}).encode(),
                               capture_output=True, timeout=20)
         self.assertEqual(proc.returncode, 0, proc.stderr.decode(errors="replace")[-900:])
@@ -215,6 +220,7 @@ for (const {data:{scenarios}} of Object.values(games)) {
 
         cases = [[level, pct, goal, result(level, goal), result(pct / 100, goal)]
                  for level, pct in [(0, 0), (0.145, 15), (0.765, 77), (0.818, 82), (0.852, 85),
+                                    (0.8400001, 84), (0.8400000000000001, 84), (0.852000001, 85),
                                     (0.853, 85), (0.995, 100), (1, 100)]
                  for goal in range(1, 21)]
         subprocess.run(["node", "-e", script], input=json.dumps({"games": self.games, "cases": cases}).encode(),

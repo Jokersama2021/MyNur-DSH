@@ -27,7 +27,7 @@ def script_hash(page):
 
 
 def build_lab():
-    from projects import _config, _payload, _project_id, _template
+    from projects import _LEVEL_PLACES, _config, _level_edits, _payload, _project_id, _template
 
     shell = (ROOT / "examples" / "lab.html").read_text(encoding="utf-8")
     if shell.count("__MYNUR_PROGRAMS__") != 1 or shell.count("__MYNUR_LAB__") != 1:
@@ -39,11 +39,14 @@ def build_lab():
         tail = parts[1].decode("utf-8")
         if tail.count(_GAME_HINT) != 1 or 'id="scenario"' not in parts[0].decode("utf-8"):
             raise ValueError(f"Unrecognized {name} preview controls")
+        if any(old not in tail for old, _ in _level_edits(name)):
+            raise ValueError(f"Unrecognized {name} threshold display")
         hashes.append(script_hash(tail.replace(_GAME_HINT, _EDITOR_HINT)))
         raw = _payload(_project_id("mynur-" + name), name, _config(name, {}))
         games[name] = {
             "data": json.loads(raw),
             "previewHint": [_GAME_HINT, _EDITOR_HINT],
+            "levelDisplay": {"edits": _level_edits(name), "scale": 10 ** _LEVEL_PLACES[name]},
             # Keep the original HTML and its program outside the editor's markup.
             "parts": [b64encode(part).decode("ascii") for part in parts],
         }

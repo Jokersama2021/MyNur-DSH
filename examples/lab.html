@@ -119,11 +119,26 @@ fieldset,legend { padding:0; border:0; min-width:0 }
 #notice { overflow-wrap:anywhere; color:var(--brand); font-size:14px; font-weight:500 }
 #notice:not(:empty) { margin-top:-5px; padding-bottom:12px }
 #notice[data-error=true] { color:var(--warn) }
-dialog { margin:auto; max-width:min(90%,390px); padding:24px; border:0; border-radius:16px; color:var(--ink) }
+dialog { margin:auto; width:min(92%,410px); padding:22px; border:0; border-radius:16px; color:var(--ink);
+  max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px) }
+dialog[open] { display:flex; flex-direction:column; gap:16px }
 dialog::backdrop { background:#0c23297a }
-dialog p { font-size:15px; color:var(--sub); margin:12px 0 22px; overflow-wrap:anywhere; white-space:pre-line }
-dialog form { display:flex; gap:10px; justify-content:end }
+dialog h2 { font-size:20px; line-height:1.4 }
+#question { overflow:auto; overscroll-behavior:contain; font-size:15px; color:var(--sub); overflow-wrap:anywhere }
+#compare { display:grid; gap:4px }
+#compare p { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; color:var(--ink) }
+#compare strong { color:var(--brand) }
+#compare p span { margin-left:auto }
+#draft-summary { white-space:pre-line; text-wrap:pretty }
+#compare:not([hidden]) + #draft-summary:not(:empty) { margin-top:12px }
+dialog form { display:flex; gap:10px; justify-content:end; flex:none }
 #replace { background:var(--brand); color:white; padding-inline:14px; font-size:15px }
+@media(max-width:380px) { dialog { padding:17px } }
+@media(max-height:430px) {
+  dialog { width:min(94%,530px); padding:12px 18px }
+  dialog[open] { gap:10px }
+  #compare { gap:2px }
+}
 noscript { display:block; text-align:center; padding:20px }
 @media(max-width:1050px) {
   .wrap { width:95% }
@@ -272,7 +287,15 @@ noscript { display:block; text-align:center; padding:20px }
 </main>
 <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="question">
   <h2 id="confirm-title">替换这份草稿？</h2>
-  <p id="question"></p>
+  <div id="question">
+    <div id="compare" hidden>
+      <span id="trial"></span>
+      <p>原作 <strong id="before-level"></strong> <span id="before-result"></span></p>
+      <p>副本 <strong id="after-level"></strong> <span id="after-result"></span></p>
+      <span>副本门槛取整，原文件不变。</span>
+    </div>
+    <p id="draft-summary"></p>
+  </div>
   <form method="dialog">
     <button id="cancel" value="cancel" autofocus>保留草稿</button>
     <button id="replace" value="replace">替换草稿</button>
@@ -351,8 +374,12 @@ noscript { display:block; text-align:center; padding:20px }
         text.includes('<title>MyNur · 从信号到动作</title>')) return {replay:true};
     const page = text.replace(/\r\n/g, '\n');
     for (const [key, game] of Object.entries(games)) {
-      const [head, tail] = game.parts;
-      if (!page.startsWith(head) || !page.endsWith(tail)) continue;
+      const [head, original] = game.parts;
+      if (!page.startsWith(head)) continue;
+      const {edits, scale} = game.levelDisplay;
+      const precise = !page.endsWith(original);
+      const tail = precise ? edits.reduce((s, [from, to]) => s.split(from).join(to), original) : original;
+      if (!page.endsWith(tail)) continue;
       const raw = page.slice(head.length, -tail.length);
       if (raw.length > 32768) return null;
       let data;
@@ -364,13 +391,14 @@ noscript { display:block; text-align:center; padding:20px }
           || !Number.isInteger(goal) || goal < 1 || goal > 20
           || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) return null;
       const config = {title, threshold, goal, palette};
+      if (precise && threshold === Math.round(threshold * scale) / scale) return null;
       if (threshold === Math.round(threshold * 100) / 100 && compose(game, config) === page) {
         return {key, config};
       }
       const id = data.project_id;
       if (!/^index(?: \([0-9]+\))?\.html$/i.test(filename) || typeof id !== 'string'
           || !/^[a-z][a-z0-9_-]{0,39}$/.test(id) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(id)) return null;
-      const project = {parts:game.parts, data:{...game.data, project_id:id}};
+      const project = {parts:[head, tail], data:{...game.data, project_id:id}};
       const expected = compose(project, config);
       if (expected !== page) {
         // Python also emits 0.0/1.0 for floats and uses e-05 rather than 0.00001.
@@ -542,27 +570,33 @@ noscript { display:block; text-align:center; padding:20px }
       validTitle(item.title) ? '「' + item.title + '」' : '未命名作品',
       Math.round(item.threshold * 100) + '%', item.goal + ' 星', item.palette === 'aurora' ? '极光' : '晚霞'
     ].join(' · ');
-    byId('confirm-title').textContent = convert ? '用 ' + percent + '% 继续编辑？' : '替换这份草稿？';
-    const lines = [];
+    byId('confirm-title').textContent = convert
+      ? '用 ' + percent + (unsaved ? '% 替换草稿？' : '% 继续编辑？') : '替换这份草稿？';
+    byId('compare').hidden = !convert;
     if (convert) {
-      const result = level => {
+      byId('trial').textContent = '合成试跑 · 目标 ' + config.goal + ' 星';
+      for (const [group, level] of [['before', originalLevel], ['after', config.threshold]]) {
         const {at, stars} = forecast(game.data.scenarios.mixed, level, config.goal);
-        const label = level.toLocaleString('zh-CN', {style:'percent', maximumSignificantDigits:17});
-        return label + '　' + (at ? '第 ' + at + ' 秒达标' : '最多 ' + stars + ' 星');
-      };
-      lines.push('工坊按整数百分比调节，原文件不变。', '',
-        '合成试跑 · 目标 ' + config.goal + ' 星', '原作　' + result(originalLevel), '副本　' + result(config.threshold));
+        byId(group + '-level').textContent = level.toLocaleString('en-US', {
+          style:'percent', maximumSignificantDigits:17, notation:level > 0 && level < 1e-6 ? 'scientific' : 'standard'
+        });
+        byId(group + '-result').textContent = at ? '第 ' + at + ' 秒达标' : '最多 ' + stars + ' 星';
+      }
     }
+    const lines = [];
     if (unsaved) {
-      if (convert) lines.push('');
       lines.push('草稿　' + describe(game.draft), (reset ? '默认　' : '打开　') + describe(config));
-      if (key !== next) lines.push('', '想先下载草稿，请选「保留草稿」，再切到「' + game.data.config.title + '」。');
+      if (key !== next) lines.push('保留后可切回「' + game.data.config.title + '」下载。');
     }
-    byId('question').textContent = lines.join('\n');
+    byId('draft-summary').textContent = lines.join('\n');
     byId('cancel').textContent = unsaved ? '保留草稿' : '取消';
     byId('replace').textContent = reset ? '恢复默认' : unsaved ? '替换草稿' : '使用副本';
     // Opening the dialog can itself blur the title and flush its last change.
     confirm.showModal();
+    // Keep both outcomes visible even when autofocus moves to the cancel button.
+    const question = byId('question');
+    question.scrollTop = 0;
+    question.tabIndex = question.scrollHeight > question.clientHeight ? 0 : -1;
     const request = openRequest;
     confirm.querySelector('form').onsubmit = event => {
       if (request === openRequest && event.submitter === byId('replace')) apply();

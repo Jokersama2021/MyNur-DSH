@@ -60,6 +60,36 @@ class ConnectTest(unittest.TestCase):
             probe.assert_not_called()
             host.assert_not_called()
 
+    def test_exact_thresholds_and_legacy_pages_share_only_verified_settings(self):
+        for template in projects.TITLES:
+            head, tail = projects._template(template)
+            for level, text in ((0.84, "84%"), (0.818, "81.8%"), (0.8400001, "84.00001%"),
+                                (0.8400000000000001, "84.00000000000001%"), (5e-324, "5E-322%"),
+                                (0.85201, "85.201%"), (0.852000001, "85.2000001%")):
+                with self.subTest(template=template, level=level):
+                    config = projects._config(template, {"title": "percent(threshold)", "threshold": level})
+                    raw = projects._payload("sail", template, config)
+                    legacy = head + raw + tail
+                    current = projects._render("sail", template, config)
+                    same = level in (0.84, 0.818) or (level == 0.85201 and template == "lighthouse")
+                    self.assertEqual(current == legacy, same)
+                    for page in (legacy, current):
+                        self.file.write_bytes(page)
+                        game = connect.inspect_game(self.file)
+                        self.assertIn("门槛 " + text + " ·", game.summary)
+                        self.assertEqual(game.title, "percent(threshold)")
+                        self.assertEqual(game.page, current)
+                        self.assertEqual(self.file.read_bytes(), page)
+                        game.verify()
+                        if level == 0.84 or level == 0.8400001:
+                            result = "第 26 秒达标" if level == 0.84 else "仅得 4 星"
+                            self.assertEqual(dict(game.forecast)["综合"], result)
+                    if not same:
+                        self.file.write_bytes(current.replace(b"maximumSignificantDigits:17",
+                                                              b"maximumSignificantDigits:15", 1))
+                        with self.assertRaises(connect.InvalidGame):
+                            connect.inspect_game(self.file)
+
     def test_mistaken_inputs_have_private_actionable_hints_and_never_probe(self):
         cases = {
             "Lab.html": "作品工坊",
