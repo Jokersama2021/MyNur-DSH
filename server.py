@@ -7,6 +7,7 @@ import os
 import stat
 import sys
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 
 # -I intentionally excludes the script directory. Trust only our installed
@@ -14,7 +15,10 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from projects import DEFAULTS, ID_PATTERN, PALETTES, TITLES, ToolError, parse_json, run_tool
+from projects import (
+    DEFAULTS, ID_PATTERN, PALETTES, RESERVED_ID_PATTERN, TITLES, ToolError, parse_json,
+    project_io_message, run_tool,
+)
 from signals import SCENARIOS
 from ssvep.settings import SETTINGS_SCHEMA
 from ssvep.synthetic import SCENARIOS as SSVEP_SCENARIOS
@@ -65,10 +69,21 @@ def tool(name, description, properties, read_only=True):
     }
 
 
+def ssvep_config_schema():
+    # Form clients can submit every advertised default. These three depend on
+    # the chosen preset or target count, unlike the standalone grid defaults.
+    schema = deepcopy(SETTINGS_SCHEMA)
+    for key in ("adapter", "commands", "frequencies_hz"):
+        del schema["properties"][key]["default"]
+    return schema
+
+
 PROJECT_ID = {"type": "string", "pattern": ID_PATTERN, "maxLength": 40,
+              "not": {"pattern": RESERVED_ID_PATTERN},
               "description": "作品短名，如 harbor。不要提供路径或 Windows 设备名。"}
 CONFIG = fields({
-    "title": {"type": "string", "minLength": 1, "maxLength": 32},
+    "title": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": r"\S",
+              "description": "标题需包含可见文字，省略时使用模板标题。"},
     "threshold": {"type": "number", "minimum": 0, "maximum": 1, "default": DEFAULTS["threshold"]},
     "goal": {"type": "integer", "minimum": 1, "maximum": 20, "default": DEFAULTS["goal"]},
     "palette": {"type": "string", "enum": list(PALETTES), "default": DEFAULTS["palette"]},
@@ -92,8 +107,9 @@ SSVEP_TOOLS = [
     tool("create_ssvep_project", "创建可独立运行的 Python SSVEP 项目。默认合成输入，不启用设备。", {
         "project_id": PROJECT_ID,
         "preset": {"type": "string", "enum": list(PRESETS), "default": "grid",
-                   "description": "grid 四向移动，reader 双目标翻页。"},
-        "config": SETTINGS_SCHEMA,
+                   "description": "grid 默认四向移动。reader 默认 10、12 Hz 双目标翻页，"
+                                  "需使用 console 和依次排列的 previous、next。省略 config 即可使用预设。"},
+        "config": ssvep_config_schema(),
     }, read_only=False),
     tool("validate_ssvep_project", "比对核心文件和参数。控制端允许自定义，不执行或验证用户代码。", {
         "project_id": PROJECT_ID,
@@ -131,8 +147,8 @@ def call_tool(root, name, args):
         data = {"ok": False, "error": {"code": exc.code, "message": str(exc)}}
     except FileNotFoundError:
         data = {"ok": False, "error": {"code": "not_found", "message": "找不到指定作品。"}}
-    except OSError:
-        data = {"ok": False, "error": {"code": "io_error", "message": "请检查本地输出目录和读写权限。"}}
+    except OSError as exc:
+        data = {"ok": False, "error": {"code": "io_error", "message": project_io_message(exc)}}
     return {
         "content": [{"type": "text", "text": encode(data)}],
         "structuredContent": data,

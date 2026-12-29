@@ -9,7 +9,7 @@ import sys
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from projects import ToolError, parse_json, _read_regular
+from projects import ToolError, parse_json, project_io_message, _read_regular
 from ssvep_projects import PRESETS, run_ssvep_tool
 
 
@@ -27,14 +27,19 @@ def main():
     try:
         options = {}
         if args.config is not None:
-            data = _read_regular(args.config, 16 * 1024, installed=True)
+            try:
+                data = _read_regular(args.config, 16 * 1024, installed=True)
+            except OSError as exc:
+                parser.error("无法读取 --config 配置文件。" + project_io_message(exc, reading_config=True))
             options = parse_json(data.decode("utf-8-sig"))
         run_ssvep_tool(root, "create_ssvep_project", {
             **project, "config": options, "preset": args.preset,
         })
         checked = run_ssvep_tool(root, "validate_ssvep_project", project)
-    except (ToolError, OSError) as exc:
+    except ToolError as exc:
         parser.error(str(exc))
+    except OSError as exc:
+        parser.error(project_io_message(exc))
     except (ValueError, RecursionError):
         parser.error("请提供没有重复键的 UTF-8 JSON 配置文件。")
     print(root / checked["entry"])

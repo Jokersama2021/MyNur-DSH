@@ -1,5 +1,6 @@
 """Render a fixed, local HTML template. Never execute or import project files."""
 
+import errno
 import json
 import os
 import re
@@ -14,6 +15,7 @@ DEFAULTS = {"threshold": 0.6, "goal": 5, "palette": "aurora"}
 PALETTES = ("aurora", "sunset")
 ID_PATTERN = r"^[a-z][a-z0-9_-]{0,39}$"
 _RESERVED = re.compile(r"con|prn|aux|nul|com[0-9]|lpt[0-9]")
+RESERVED_ID_PATTERN = rf"^(?:{_RESERVED.pattern})$"
 # Output folders follow Windows filename rules, independently of project IDs.
 _WINDOWS_DEVICE = re.compile(r"CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]", re.I | re.ASCII)
 _TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -59,6 +61,24 @@ class ToolError(Exception):
     def __init__(self, code, message):
         super().__init__(message)
         self.code = code
+
+
+def project_io_message(exc, *, reading_config=False):
+    """Describe a local I/O failure without forwarding filenames or OS text."""
+    winerror = getattr(exc, "winerror", None)
+    if exc.errno == errno.ENOSPC or winerror in (39, 112):
+        hint = "磁盘空间不足，请先腾出空间。"
+        return hint if reading_config else hint + "若已生成部分文件，请保留该目录，换新短名创建。"
+    # Windows reports sharing and lock violations as permission errors too.
+    if winerror in (32, 33) or exc.errno == errno.EBUSY:
+        return "文件或目录被占用，请关闭占用它的程序后重试。"
+    if isinstance(exc, PermissionError) or exc.errno == errno.EROFS:
+        # The Windows CRT may report a sharing violation as EACCES alone.
+        occupied = "文件也可能被其他程序占用。" if os.name == "nt" and winerror is None else ""
+        if reading_config:
+            return "请检查配置文件的读取权限。" + occupied
+        return "请检查文件权限和输出目录是否只读。" + occupied
+    return "无法访问文件或目录，请核对本地路径和存储位置是否可用。"
 
 
 def _unique(pairs):
@@ -231,9 +251,13 @@ def _create(root, project_id, template_id, config):
 
 
 def _load(root, project_id):
-    _check_root(root, create=False)
-    _check_directory(root / project_id)
-    _, template_id, config = _load_html(root / project_id / "index.html", project_id)
+    try:
+        _check_root(root, create=False)
+        _check_directory(root / project_id)
+        _, template_id, config = _load_html(root / project_id / "index.html", project_id)
+    except FileNotFoundError:
+        raise ToolError("not_found", "找不到 index.html。请核对输出根目录和作品短名。"
+                        "Python 项目请用 validate_ssvep_project。新建时若目录已占用，请换个短名。") from None
     return template_id, config
 
 
@@ -266,15 +290,17 @@ def _load_html(path, expected_id=None):
             if not isinstance(data, dict) or data.get("template_id") != template_id:
                 continue
             project_id = _project_id(data.get("project_id"))
-            if expected_id is not None and project_id != expected_id:
-                continue
             config = _config(template_id, data.get("config"), reopening=True)
             if precise and not _needs_fine_level(template_id, config["threshold"]):
                 continue
-            if raw == _payload(project_id, template_id, config):
-                return project_id, template_id, config
+            if raw != _payload(project_id, template_id, config):
+                continue
         except (ValueError, RecursionError, ToolError):
             continue
+        if expected_id is not None and project_id != expected_id:
+            raise ToolError("invalid_project", "目录名与网页中的作品短名不一致。请核对文件，"
+                            "若改过目录名，请恢复创建时的原短名。")
+        return project_id, template_id, config
     if incomplete:
         raise ToolError("template_unavailable", "游戏模板缺失或格式不正确，请检查插件安装目录。")
     raise ToolError("invalid_project", "内容与已安装模板或合成规则不一致，请核对作品和插件版本。")

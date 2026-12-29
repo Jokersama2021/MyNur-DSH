@@ -236,6 +236,34 @@ class ProjectTests(unittest.TestCase):
             self.call("create_ssvep_project", error="template_unavailable")
         self.assertFalse(self.root.exists())
 
+    def test_missing_root_or_short_name_preserves_not_found_and_does_not_create(self):
+        for existing_root in (False, True):
+            if existing_root:
+                self.root.mkdir()
+            result = self.call("validate_ssvep_project", project_id="missing_book", error="not_found")
+            message = result["error"]["message"]
+            self.assertIn("输出根目录", message)
+            self.assertIn("作品短名", message)
+            self.assertNotIn("missing_book", message)
+            self.assertNotIn(str(self.root), message)
+            self.assertEqual(self.root.exists(), existing_root)
+            self.assertFalse((self.root / "missing_book").exists())
+
+    def test_web_game_hint_does_not_read_or_modify_the_page(self):
+        self.call("create_project", project_id="harbor", config={"title": "private-marker"})
+        page = self.root / "harbor" / "index.html"
+        original = page.read_bytes()
+        with patch.object(ssvep_projects, "_read_regular") as read:
+            result = self.call("validate_ssvep_project", project_id="harbor", error="incomplete_project")
+            read.assert_not_called()
+        message = result["error"]["message"]
+        for hint in ("输出根目录", "作品短名", "index.html", "validate_project"):
+            self.assertIn(hint, message)
+        for private in (str(self.root), "harbor", "private-marker"):
+            self.assertNotIn(private, message)
+        self.assertTrue(self.call("validate_project", project_id="harbor")["valid"])
+        self.assertEqual(page.read_bytes(), original)
+
     def test_invalid_stored_configuration_and_missing_core(self):
         self.call("create_ssvep_project")
         self.call("simulate_ssvep_project", scenario="live", error="invalid_scenario")

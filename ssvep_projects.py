@@ -139,9 +139,13 @@ def _fingerprint(files):
 
 
 def _inspect(root, project_id):
-    _check_root(root, create=False)
     folder = root / project_id
-    _check_directory(folder)
+    try:
+        _check_root(root, create=False)
+        _check_directory(folder)
+    except FileNotFoundError:
+        raise ToolError("not_found", "找不到指定作品。请核对输出根目录和作品短名。"
+                        "根目录应是作品文件夹的上一级，project_id 只填文件夹名。") from None
     try:
         _check_directory(folder / "ssvep")
         data = _read_regular(folder / "config.json", _CONFIG_LIMIT)
@@ -161,7 +165,8 @@ def _inspect(root, project_id):
         adapter = next((key for key, name in _CONTROLS.items() if code == _installed(name)), "custom")
         _check_adapter(adapter, config)
     except FileNotFoundError:
-        raise ToolError("incomplete_project", "缺少配置、控制端或识别文件，请核对作品目录。") from None
+        raise ToolError("incomplete_project", "请核对输出根目录和作品短名。若是以 index.html 为入口的网页游戏，"
+                        "请用 validate_project 核对。若是 SSVEP 项目，请检查配置、控制端和识别文件是否齐全。") from None
     return config, adapter, version
 
 

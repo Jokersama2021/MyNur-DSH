@@ -41,7 +41,9 @@ python -I -B -X utf8 server.py --print-config json
 
 生成器只把配置打印到终端，不改任何文件。配置含本机绝对路径，请勿公开粘贴。默认作品根目录是用户主目录中的 `MyNur/Projects`。如果作品放在别处，在 `--print-config` 命令末尾加 `--output-root "作品所在父目录的绝对路径"`。移动了解压目录或换了解释器，请重新生成配置。
 
-如果第 1 步已经创建作品，客户端和创建脚本要使用同一个作品根目录。比如 `Projects/book/main.py` 的根目录是 `Projects`，核对时只填 `book`。遇到 `not_found` 时，先检查这两项。
+如果第 1 步已经创建作品，客户端和创建脚本要用同一个根目录。比如 `Projects/book/main.py` 的根目录是 `Projects`，`project_id` 只填 `book`。创建脚本会读取 `MYNUR_HARNESS_OUTPUT`，`--print-config` 不读取它。用过这个变量时，请在打印配置时用 `--output-root` 明确指定同一目录。
+
+**已有作品找不到时，先核对再新建。** 移动作品根目录后，更新客户端配置并重启，再用原短名核对。`index.html` 用 `validate_project`，`main.py` 和 `config.json` 用 `validate_ssvep_project`。网页作品的文件夹若改过名，请恢复原短名。同名目录即使为空也不会被覆盖。
 
 ## 3. 说一句，试一次
 
@@ -92,7 +94,7 @@ python3 create_ssvep.py compass_copy --preset grid --config "$root/compass/confi
 
 - `list_templates` 列出预设和合成场景。
 - `create_project`、`validate_project`、`simulate_project` 创建、核对和演练网页游戏。
-- `create_ssvep_project`、`validate_ssvep_project`、`simulate_ssvep_project` 创建和检查 Python 控制项目。`scenario=all` 时要看 `assessment.passed` 和每个场景的 `issues`，不能用调用成功代替自检通过。
+- `create_ssvep_project`、`validate_ssvep_project`、`simulate_ssvep_project` 创建和检查 Python 控制项目。翻页器选 `preset=reader` 并省略 `config` 即可使用默认设置。若表单预填了棋盘参数，请清除这些值。`scenario=all` 时要看 `assessment.passed` 和每个场景的 `issues`，不能用调用成功代替自检通过。
 - `rehearse_experiment` 在内存中演练实验，无标记时不训练。合成的结果仅用于检查流程。
 
 服务通过标准输入输出与客户端通信，不监听网络端口。客户端启动服务后，等待请求时没有欢迎文字属于正常现象。MyNur 工具不读生理记录、不执行作品脚本、不连接设备。AI 客户端本身可能把对话、工具参数和返回值发往模型服务，请用不含个人资料的项目短名、标题和命令。不要把原始数据或设备标识交给模型。
@@ -103,9 +105,11 @@ python3 create_ssvep.py compass_copy --preset grid --config "$root/compass/confi
 
 For a first installation, extract the [stable 0.3.2 MCP ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-MCP-0.3.2.zip). For local creation scripts or an interim project, use the [pinned 0.3.3-rc.1 source ZIP](https://github.com/Jokersama2021/MyNur-DSH/archive/7884c8f07000ca89f9874008dc42439315d66872.zip). Extract each into a separate folder.
 
-Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This checks temporary samples only. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. A mismatch can cause `not_found`.
+Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This checks temporary samples only. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
 
-Ask for a page turner and a synthetic check of idle, competing signals and connection loss. The server provides eight tools. Clients that support MCP prompts also offer three starter prompts. In DSH, type your request directly. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/english.md) covers authoring and experiments.
+If a project goes missing after a move, update the root in the client, restart it and check the existing project before creating another. For `Projects/book/main.py`, use `Projects` as the root and `book` as the ID. Use `validate_ssvep_project` for Python projects and `validate_project` for `index.html` games. Keep each game folder’s original name.
+
+Ask for a page turner and a synthetic check of idle, competing signals and connection loss. If prompted for settings, choose `preset=reader` and omit `config` to avoid sending prefilled grid values. The server provides eight tools. Clients that support MCP prompts also offer three starter prompts. In DSH, type your request directly. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/english.md) covers authoring and experiments.
 
 The stable MCP ZIP omits both creation scripts. In the pinned source folder, run `python create_ssvep.py book --preset reader` next to `server.py`. Open the folder containing the printed `main.py` path and run `python selftest.py`, followed by `python main.py`. For a browser game, run `python create.py harbor` next to `server.py` and open the resulting `index.html`.
 

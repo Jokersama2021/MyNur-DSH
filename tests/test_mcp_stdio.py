@@ -100,9 +100,47 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(schema["type"], "object")
             required = [] if tool["name"] == "list_templates" else ["project_id"]
             self.assertEqual(schema.get("required", []), required)
+            if required:
+                reserved = schema["properties"]["project_id"]["not"]["pattern"]
+                self.assertRegex("com0", reserved)
+                self.assertNotRegex("compass", reserved)
+            if tool["name"] == "create_project":
+                title = schema["properties"]["config"]["properties"]["title"]
+                self.assertNotRegex("　 ", title["pattern"])
+                self.assertRegex("星港", title["pattern"])
         templates = (await self.call("list_templates"))["templates"]
         ids = [item.get("id", item.get("template_id")) for item in templates]
         self.assertCountEqual(ids, ["lighthouse", "racer"])
+        self.assertEqual(self.snapshot(), before)
+
+    async def test_ssvep_preset_defaults_from_tools_list(self):
+        tools = (await self.request("tools/list", {}))["tools"]
+        create = next(tool for tool in tools if tool["name"] == "create_ssvep_project")
+        fields = create["inputSchema"]["properties"]["config"]["properties"]
+        # A form may submit defaults for every field it displays.
+        defaults = {key: spec["default"] for key, spec in fields.items() if "default" in spec}
+        for preset, adapter, frequencies, commands in (
+            ("reader", "console", [10, 12], ["previous", "next"]),
+            ("grid", "grid", [8, 10, 12, 15], ["left", "right", "up", "down"]),
+        ):
+            with self.subTest(preset=preset):
+                created = await self.call("create_ssvep_project", project_id=preset,
+                                          preset=preset, config=defaults)
+                checked = await self.call("validate_ssvep_project", project_id=preset)
+                self.assertEqual(created["parameters"], checked["parameters"])
+                self.assertEqual(checked["controller"], preset)
+                self.assertEqual(checked["parameters"]["frequencies_hz"], frequencies)
+                self.assertEqual(checked["parameters"]["commands"], commands)
+                self.assertEqual(checked["parameters"]["adapter"], adapter)
+                self.assertFalse(checked["controller_executed"])
+
+        short_grid = await self.call("create_ssvep_project", project_id="pair",
+                                     config={**defaults, "frequencies_hz": [8, 10]})
+        self.assertEqual(short_grid["parameters"]["commands"], ["left", "right"])
+        before = self.snapshot()
+        bad = await self.call("create_ssvep_project", project_id="wrong", preset="reader",
+                              config={"adapter": "grid"}, error=True)
+        self.assertEqual(bad["error"]["code"], "invalid_config")
         self.assertEqual(self.snapshot(), before)
 
     async def test_html_matches_simulation(self):

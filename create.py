@@ -9,7 +9,7 @@ import sys
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from projects import TITLES, PALETTES, ToolError, run_tool
+from projects import TITLES, PALETTES, ToolError, project_io_message, run_tool
 
 
 def main():
@@ -33,8 +33,10 @@ def main():
             **project, "template_id": args.template, "config": config,
         })
         result = run_tool(root, "validate_project", project)
-    except (ToolError, OSError) as exc:
+    except ToolError as exc:
         parser.error(str(exc))
+    except OSError as exc:
+        parser.error(project_io_message(exc))
     print(root / result["entry"])
 
 

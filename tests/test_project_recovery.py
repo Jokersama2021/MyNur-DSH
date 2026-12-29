@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Keep project recovery hints useful without disclosing local data."""
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+import errno
+from io import StringIO
+from pathlib import Path
+import re
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import create
+import create_ssvep
+import projects
+import server
+
+
+class ProjectRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "private-root"
+
+    def error(self, name, project_id, code):
+        with self.assertRaises(projects.ToolError) as caught:
+            projects.run_tool(self.root, name, {"project_id": project_id})
+        self.assertEqual(caught.exception.code, code)
+        message = str(caught.exception)
+        self.assertNotIn("private", message)
+        return message
+
+    def cli_error(self, module, name, *options):
+        args = [module.__name__ + ".py", name, "--output-root", str(self.root), *options]
+        out, err = StringIO(), StringIO()
+        with patch.object(sys, "argv", args), redirect_stdout(out), redirect_stderr(err):
+            with self.assertRaises(SystemExit) as exit_code:
+                module.main()
+        self.assertEqual(exit_code.exception.code, 2)
+        self.assertFalse(out.getvalue())
+        self.assertNotIn("private", err.getvalue())
+        self.assertNotIn(str(self.root.parent), err.getvalue())
+        return err.getvalue()
+
+    def test_mcp_reports_low_space_without_disclosing_paths(self):
+        failure = OSError(errno.ENOSPC, "private", str(self.root))
+        with patch.object(Path, "mkdir", side_effect=failure):
+            for tool in ("create_project", "create_ssvep_project"):
+                reply = server.call_tool(self.root, tool, {"project_id": "test"})
+                self.assertTrue(reply["isError"])
+                error = reply["structuredContent"]["error"]
+                self.assertEqual(error["code"], "io_error")
+                self.assertIn("空间不足", error["message"])
+                self.assertNotIn("private", str(reply))
+        self.assertFalse(self.root.exists())
+
+    def test_file_errors_do_not_expose_paths(self):
+        locked = PermissionError(errno.EACCES, "private", str(self.root))
+        locked.winerror = 32
+        for error, hint in [(locked, "占用"), (PermissionError("private"), "权限"),
+                            (OSError(errno.ENOSPC, "private"), "空间不足"), (OSError("private"), "路径")]:
+            with self.subTest(hint=hint), patch.object(create_ssvep, "_read_regular", side_effect=error):
+                message = self.cli_error(create_ssvep, "book", "--config", "private.json")
+                self.assertIn("--config", message)
+                self.assertIn(hint, message)
+                if sys.platform == "win32" and isinstance(error, PermissionError):
+                    self.assertIn("占用", message)
+                self.assertNotIn("部分文件", message)
+        self.assertFalse(self.root.exists())
+        with patch.object(Path, "mkdir", side_effect=OSError(errno.EROFS, "private", str(self.root))):
+            for module in (create, create_ssvep):
+                self.assertIn("只读", self.cli_error(module, "test"))
+        self.assertFalse(self.root.exists())
+
+    def test_disk_full_preserves_partial_files_on_retry(self):
+        original_open = Path.open
+        for module, name, entry in [(create, "harbor", "index.html"), (create_ssvep, "book", "config.json")]:
+            folder = self.root / name
+            target = folder / entry
+
+            @contextmanager
+            def open_file(path, mode="r", *args, **kwargs):
+                with original_open(path, mode, *args, **kwargs) as stream:
+                    if path != target or mode != "xb":
+                        yield stream
+                        return
+
+                    def interrupted(data):
+                        stream.write(data[:17])
+                        raise OSError(errno.ENOSPC, "private", str(path))
+
+                    yield Mock(write=interrupted)
+
+            with patch.object(Path, "open", open_file):
+                message = self.cli_error(module, name)
+            for hint in ("空间不足", "保留", "新短名"):
+                self.assertIn(hint, message)
+            self.assertEqual(target.stat().st_size, 17)
+            before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+            self.assertIn("已存在", self.cli_error(module, name))
+            self.assertEqual({p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}, before)
+
+    def test_missing_page_and_occupied_name(self):
+        folder = self.root / "private-book"
+        hint = self.error("validate_project", folder.name, "not_found")
+        self.assertFalse(self.root.exists())
+        for word in ("index.html", "输出根目录", "短名", "validate_ssvep_project", "换"):
+            self.assertIn(word, hint)
+        folder.mkdir(parents=True)
+        self.assertEqual(self.error("simulate_project", folder.name, "not_found"), hint)
+        self.error("create_project", folder.name, "already_exists")
+        self.assertEqual(list(folder.iterdir()), [])
+        (folder / "main.py").write_bytes(b"raise AssertionError('private')")
+        self.assertEqual(self.error("validate_project", folder.name, "not_found"), hint)
+
+    def test_only_verified_pages_get_a_directory_name_hint(self):
+        original = self.root / "private-game"
+        projects.run_tool(self.root, "create_project", {
+            "project_id": original.name, "config": {"title": "private-title"},
+        })
+        renamed = original.rename(self.root / "private-copy")
+        page = renamed / "index.html"
+        raw = page.read_bytes()
+        self.assertEqual(projects.load_game(page)[0], original.name)
+        for tool in ("validate_project", "simulate_project"):
+            self.assertIn("原短名", self.error(tool, renamed.name, "invalid_project"))
+        self.assertEqual(page.read_bytes(), raw)
+        changed = raw.replace(b'"tick":1,', b'"tick":2,', 1)
+        self.assertNotEqual(changed, raw)
+        page.write_bytes(changed)
+        self.assertNotIn("原短名", self.error("validate_project", renamed.name, "invalid_project"))
+        page.write_bytes(raw)
+        renamed.rename(original)
+        self.assertEqual(projects.validated_page(original), raw)
+
+    def test_reserved_id_pattern_matches_runtime(self):
+        for name in ("con", "prn", "aux", "nul", "com0", "com9", "lpt0", "lpt9",
+                     "mycon", "console", "lpt10", "com1-demo"):
+            if re.search(projects.RESERVED_ID_PATTERN, name):
+                with self.assertRaises(projects.ToolError):
+                    projects._project_id(name)
+            else:
+                self.assertEqual(projects._project_id(name), name)
