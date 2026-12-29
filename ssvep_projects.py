@@ -11,7 +11,7 @@ from ssvep.settings import DEFAULTS, load_config, normalize
 from ssvep.synthetic import SCENARIOS, assess_controls, run_demo
 
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 PRESETS = ("grid", "reader")
 _ROOT = Path(__file__).resolve().parent
 _LIMIT = 96 * 1024
@@ -104,6 +104,7 @@ def _create(root, project_id, config, preset):
 # One fingerprint per released core, never a union of individual file versions.
 # Configuration and the editable controller are checked separately.
 _PRIOR_CORES = {
+    "6d8a78352b2f0130529079b23d36b4187e8de79260bf3b82f1ca24ab3ad2650e": "0.3.1",
     "c045481993f5e1b823e96ab93b0d0681dd384266590cc2c2327d35368f391c8c": "0.3.0",
     "1f65df096146d72d235dc87fa9ccaf1f054d3e794c052dc165f0cf2147a7848a": "0.2.1",
     "4c72d8c8adbc91941d94331c21f793b66ba3af2f694e0e7b1498a264e03de617": "0.2.0",

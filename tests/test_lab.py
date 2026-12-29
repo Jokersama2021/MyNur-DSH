@@ -35,7 +35,10 @@ class LabTests(unittest.TestCase):
         for name, game in self.games.items():
             parts = [b64decode(text, validate=True) for text in game["parts"]]
             self.assertEqual(parts, _template(name))
-            programs.append(b"".join(parts).decode("utf-8"))
+            plain, preview = game["previewHint"]
+            original = b"".join(parts).decode("utf-8")
+            self.assertEqual(original.count(plain), 1)
+            programs.append(original.replace(plain, preview))
             expected = _payload("mynur-" + name, name, _config(name, {}))
             self.assertEqual(game["data"], json.loads(expected))
         for doc in programs:
@@ -117,6 +120,42 @@ for (const [key, game] of Object.entries(games)) {
             examples[key] = {"config": config, "page": page}
         data = {"games": self.games, "editor": self.page, "examples": examples}
         subprocess.run(["node", "-e", script], input=json.dumps(data).encode(), timeout=20, check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for preview checks")
+    def test_preview_uses_selected_scenarios_integer_limit_without_changing_exports(self):
+        parts = re.findall(r"^  function (?:compose|composePreview|sliderLimit)\(.*?^  }",
+                           self.page, re.M | re.S)
+        self.assertEqual(len(parts), 3)
+        script = "\n".join(parts) + r"""
+const assert = require("node:assert/strict");
+const games = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+for (const [key, game] of Object.entries(games)) {
+  game.parts = game.parts.map(s => Buffer.from(s, "base64").toString("utf8"));
+  // Exercise the real inline hint routine with the same select element as the preview.
+  for (let goal=1; goal<=20; goal++) {
+    const cfg = {...game.data.config, title:game.previewHint[0], goal, threshold:1};
+    const before = compose(game, cfg);
+    const preview = composePreview(game, cfg);
+    assert.equal(compose(game,cfg), before);
+    assert.ok(!before.includes("sliderLimits"));
+    const data = JSON.parse(preview.match(/<script type="application\/json" id="mynur-data">(.+?)<\/script>/)[1]);
+    assert.equal(data.config.title,cfg.title);
+    assert.ok(!("sliderLimits" in cfg));
+    const hint = preview.match(/  function roundAdvice\(\) \{[\s\S]*?\n  \}/)[0];
+    for (const [id, frames] of Object.entries(data.scenarios)) {
+      const select={value:id};
+      const advice = Function("scenarios","config","threshold","goal","select","scenario","scoreOf",
+          "frameScore","document",hint+"\nreturn roundAdvice();");
+      const score = f => f.state === "ready" ? f.score : null;
+      const message = advice(data.scenarios,data.config,1,goal,select,select,score,score,
+        {getElementById: name => { assert.equal(name,"scenario"); return select; }});
+      const limit = sliderLimit(frames,goal);
+      assert.ok(message.includes(limit+"% 或更低"), [key,goal,id,message,limit].join("/"));
+    }
+  }
+}
+"""
+        subprocess.run(["node", "-e", script], input=json.dumps(self.games).encode(), timeout=20, check=True)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js needed for slider advice checks")
     def test_slider_advice_matches_reachable_integer_settings(self):

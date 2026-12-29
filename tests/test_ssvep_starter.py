@@ -136,6 +136,38 @@ class StarterTests(unittest.TestCase):
             self.assertEqual(result.stdout, "")
         self.assertIn("自检未通过", self.launch(entry="selftest.py", expected=1).stderr)
 
+    def test_config_diagnostics_match_in_all_entry_points_without_echoing_input(self):
+        shutil.copyfile(ROOT / "starter/experiment.py", self.project / "experiment.py")
+        path = self.project / "config.json"
+        cases = (
+            (None, "缺少 config.json"),
+            (b"\x80", "UTF-8"),
+            (b'{\n  "secret-key": }', "第 2 行第 17 列"),
+            (b'{"secret-key":"secret-value"}', "未知字段"),
+            (b'{"source_id":"secret-value"}', "source_id"),
+            (b'{"channels":["secret-value","secret-value"]}', "不能重复"),
+            (b'{"window_s":0}', "window_s"),
+            (b'{"harmonics":2,"harmonics":1}', "harmonics 重复"),
+        )
+        for payload, hint in cases:
+            with self.subTest(hint=hint):
+                if payload is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(payload)
+                check = self.launch("--json", entry="selftest.py", expected=1)
+                message = json.loads(check.stdout)["error"]
+                self.assertIn(hint, message)
+                self.assertNotIn("secret-", message)
+                self.assertNotIn(str(self.project), message)
+                self.assertEqual(check.stderr, "")
+                for entry, args in (("main.py", []), ("experiment.py", ["check", "--source-id", "local"])):
+                    run = self.launch(*args, entry=entry, expected=2)
+                    self.assertIn(message, run.stderr)
+                    self.assertNotIn(str(self.project), run.stderr)
+                    self.assertNotIn("secret-", run.stderr)
+                    self.assertEqual(run.stdout, "")
+
     def test_explicit_modes_are_mutually_exclusive_and_do_not_auto_select(self):
         for args in (("--live", "  "), ("--li", "fake"), ("--list-sources", "--live", "fake"),
                      ("--scenario", "sequence", "--live", "fake"), ("--list-sources", "--scenario", "idle"),

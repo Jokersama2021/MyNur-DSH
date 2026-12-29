@@ -53,7 +53,13 @@ def _project_id(value):
     return value
 
 
-def _config(template_id, options):
+def has_title_ink(title):
+    """A lone combining mark, variation selector or blank cell cannot name a game."""
+    return any(not ch.isspace() and not unicodedata.category(ch).startswith("M")
+               and ch not in "\u115f\u1160\u2800\u3164\uffa0" for ch in title)
+
+
+def _config(template_id, options, *, reopening=False):
     if not isinstance(template_id, str) or template_id not in TITLES:
         raise ToolError("invalid_template", "请选择 lighthouse 或 racer。")
     if not isinstance(options, dict) or options.keys() - {"title", *DEFAULTS}:
@@ -61,6 +67,7 @@ def _config(template_id, options):
     config = {"title": TITLES[template_id], **DEFAULTS, **options}
     title = config["title"]
     if (not isinstance(title, str) or not title.strip() or len(title) > 32
+            or (not reopening and not has_title_ink(title))
             or any(unicodedata.category(c) in ("Cc", "Cs", "Cf") for c in title)):
         raise ToolError("invalid_config", "标题需为 1–32 个字符，不能全为空白或包含控制字符。")
     level = config["threshold"]
@@ -208,7 +215,7 @@ def _load_html(path, expected_id=None):
             project_id = _project_id(data.get("project_id"))
             if expected_id is not None and project_id != expected_id:
                 continue
-            config = _config(template_id, data.get("config"))
+            config = _config(template_id, data.get("config"), reopening=True)
             if raw == _payload(project_id, template_id, config):
                 return project_id, template_id, config
         except (ValueError, RecursionError, ToolError):

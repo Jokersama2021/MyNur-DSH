@@ -2,21 +2,23 @@
 
 第一次做脑机游戏？先用合成信号试一局，再改成自己的作品。有设备时，Python 项目可以接收 [MyNur Studio](https://mynur.tech/download/) 共享的 EEG。
 
-[下载离线作品工坊](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Lab-0.3.1.html) · [安装 DSH 插件](#让-dsh-做一个翻页器) · [接入 Codex 等 MCP 客户端](docs/mcp.md) · [English](docs/english.md)
+[下载离线作品工坊](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Lab-0.3.2.html) · [安装 DSH 插件](#让-dsh-做一个翻页器) · [接入 Codex 等 MCP 客户端](docs/mcp.md) · [English](docs/english.md)
+
+**上课先试这一局。** [下载离线课堂包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Classroom-0.3.2.zip)，完整解压后打开 `00-Start.html`。差一颗星时，门槛该往哪边调？三道题做完，直接打开工坊改游戏。老师可看 `Teacher.txt`，全程约 8–10 分钟。
 
 **零基础也能改游戏。** 下载作品工坊，用浏览器打开。选「星港灯塔」或「逐光飞车」，给游戏起名，改得星门槛，再看看信号中断时会发生什么。点下载，把生成的 HTML 发给同学就能玩。想继续修改，在工坊中重新打开下载的文件。全程不需要登录、安装 Python 或连接设备。
 
-**有 MyNur 设备？** [下载游戏连接包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Connect-0.3.1.zip)，里面包括工坊。按[连接说明](docs/connect.md)运行 `python connect.py`，选择游戏，核对 Studio 的共享来源和 EEG 通道。游戏内点开始才接收信号。
+**有 MyNur 设备？** [下载游戏连接包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)，里面包括工坊。按[连接说明](docs/connect.md)运行 `python connect.py`，选择游戏，核对 Studio 的共享来源和 EEG 通道。游戏内点开始才接收信号。
 
 ## 让 DSH 做一个翻页器
 
 安装 Python 3.10+ 和 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。运行下面的命令，再重启对应的 DSH 配置。SDK 用户将 `web` 换成 `sdk`。
 
 ```sh
-dsh plugin --profile web add -w "https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/dsh-mynur-0.3.1.tgz"
+dsh plugin --profile web add -w "https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/dsh-mynur-0.3.2.tgz"
 ```
 
-也可以先下载插件，再在下载目录运行 `dsh plugin --profile web add ./dsh-mynur-0.3.1.tgz`。升级会保留原作品。0.2.0、0.2.1 和 0.3.0 的原版项目都可核对，合成试跑使用新版插件和旧配置。需要实时接收时，请使用新版以复核重复来源 ID。要更新作品内核，请新建目录后迁移 `config.json` 和自己审阅过的 `controls.py`。
+也可以先下载插件，再在下载目录运行 `dsh plugin --profile web add ./dsh-mynur-0.3.2.tgz`。升级会保留原作品。0.2.0、0.2.1、0.3.0 和 0.3.1 的原版项目都可核对，合成试跑使用新版插件和旧配置。需要实时接收时，请使用新版以复核重复来源 ID。要更新作品内核，请新建目录后迁移 `config.json` 和自己审阅过的 `controls.py`。
 
 在新对话中试试这句话。
 
@@ -29,16 +31,16 @@ dsh plugin --profile web add -w "https://github.com/Jokersama2021/MyNur-DSH/rele
 在实验性插件设置启用「自定义插件索引」，到「发现 → 添加索引源」粘贴下面的地址，搜索 `MyNur`。这是项目维护的固定版本索引，需要 Git 和网络。和本地安装任选一种即可。
 
 ```text
-https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.1/index.json
+https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.2/index.json
 ```
 
 ## 先看一次断流
 
-下载[离线动作回放](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Replay-0.3.1.html)，用浏览器打开。选「翻页器」和「中途断流」，用「下一步」看断流前后的变化。第 5 步翻回第一页，第 7 步丢失信号，页码保持不动。恢复后重新积满两秒窗口，再连续确认两次，第 14 步才翻到第二页。页面使用 Python 示例的合成判定，没有硬件连接。
+下载[离线动作回放](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Replay-0.3.2.html)，用浏览器打开。选「翻页器」和「中途断流」，用「下一步」看断流前后的变化。第 5 步翻回第一页，第 7 步丢失信号，页码保持不动。恢复后重新积满两秒窗口，再连续确认两次，第 14 步才翻到第二页。页面使用 Python 示例的合成判定，没有硬件连接。
 
 ## 换个项目
 
-也可以直接解压[两个 Python 项目](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-SSVEP-0.3.1.zip)或[两款网页游戏](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Games-0.3.1.zip)。
+也可以直接解压[两个 Python 项目](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip)或[两款网页游戏](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Games-0.3.2.zip)。
 
 | 想做的事 | 模板 | 从哪里改 |
 | --- | --- | --- |
@@ -55,7 +57,7 @@ https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.
 
 ## 直接用 Python
 
-也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.3.1.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。
+也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.3.2.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。
 
 ```sh
 python create_ssvep.py compass --output-root ./games

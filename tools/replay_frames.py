@@ -31,17 +31,21 @@ def build_replay():
     return {"schema": 1, "version": version, "origin": "synthetic", "templates": templates}
 
 
+def render_replay(*, html=False):
+    payload = json.dumps(build_replay(), allow_nan=False, separators=(",", ":"))
+    if html:
+        template = (ROOT / "examples" / "replay.html").read_text(encoding="utf-8")
+        key = "__MYNUR_REPLAY__"
+        if template.count(key) != 1:
+            raise ValueError("expected one replay placeholder")
+        payload = template.replace(key, payload.replace("<", r"\u003c"))
+    return (payload.rstrip("\n") + "\n").encode("utf-8")
+
+
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT))
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--html", action="store_true", help="emit the interactive, self-contained offline player")
     args = cli.parse_args()
-    payload = json.dumps(build_replay(), allow_nan=False, separators=(",", ":"))
-    if args.html:
-        template = (ROOT / "examples" / "replay.html").read_text(encoding="utf-8")
-        key = "__MYNUR_REPLAY__"
-        if template.count(key) != 1:
-            cli.error("expected one replay placeholder")
-        payload = template.replace(key, payload.replace("<", r"\u003c"))
-    sys.stdout.buffer.write((payload.rstrip("\n") + "\n").encode("utf-8"))
+    sys.stdout.buffer.write(render_replay(html=args.html))

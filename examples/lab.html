@@ -311,6 +311,19 @@ noscript { display:block; text-align:center; padding:20px }
     return game.parts[0] + data + game.parts[1];
   }
 
+  function composePreview(game, config) {
+    // Change only the trusted template. The original pieces still round-trip old exports.
+    const [head, tail] = game.parts;
+    const [original, preview] = game.previewHint;
+    const parts = [
+      head.replace('<h2 id="instructions" tabindex="-1" autofocus>', '<h2 id="instructions" tabindex="-1">'),
+      tail.replace(original, () => preview)
+    ];
+    const sliderLimits = Object.fromEntries(Object.entries(game.data.scenarios)
+      .map(([key, frames]) => [key, sliderLimit(frames, config.goal)]));
+    return compose({data:game.data, parts}, {...config, sliderLimits});
+  }
+
   function validTitle(value, mode = 'edit') {
     // Old exports with an invisible title may be reopened for repair, never redownloaded as-is.
     return Boolean(value.trim()) && Array.from(value).length <= 32 && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value)
@@ -415,9 +428,7 @@ noscript { display:block; text-align:center; padding:20px }
       if (next === current) return;
       current = next;
       frame.title = '试玩 · ' + shown.title;
-      // Sandboxed documents cannot autofocus the help heading. Preserve it in the download.
-      frame.srcdoc = next.replace('<h2 id="instructions" tabindex="-1" autofocus>',
-                                  '<h2 id="instructions" tabindex="-1">');
+      frame.srcdoc = composePreview(game, shown);
     };
     if (delay) timer = setTimeout(draw, delay);
     else draw();

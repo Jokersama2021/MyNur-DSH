@@ -3,6 +3,7 @@
 
 from copy import deepcopy
 from fractions import Fraction
+from pathlib import Path
 import json
 import re
 
@@ -196,3 +197,20 @@ def load_config(text: str) -> dict:
     except RecursionError:
         raise ValueError("配置 JSON 嵌套过深，请使用单层参数对象。") from None
     return normalize(options)
+
+
+def read_project_config(root: Path) -> dict:
+    """Give all three standalone entry points the same path-free repair guidance."""
+    try:
+        text = (root / "config.json").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise ValueError("缺少 config.json。请确认已完整解压项目，配置文件与 main.py 应在同一目录。") from None
+    except UnicodeError:
+        raise ValueError("无法解码 config.json。请在文本编辑器中将文件另存为 UTF-8。") from None
+    except OSError:
+        raise ValueError("无法读取 config.json。请检查文件类型和读取权限。") from None
+    try:
+        return load_config(text)
+    except ValueError as exc:
+        # load_config names approved fields or positions, never user values.
+        raise ValueError(f"请检查 config.json。{exc}") from None

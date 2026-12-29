@@ -210,12 +210,12 @@ def _run(args, config):
 
 def main(argv=None):
     args = _parse(argv)
-    from ssvep.settings import load_config
+    from ssvep.settings import read_project_config
 
     try:
-        config = load_config((ROOT / "config.json").read_text(encoding="utf-8"))
-    except (ValueError, OSError):
-        print("请检查项目中的 config.json。", file=sys.stderr)
+        config = read_project_config(ROOT)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
         return 2
     try:
         if hasattr(args, "out"):

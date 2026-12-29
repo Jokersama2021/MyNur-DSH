@@ -11,6 +11,13 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# The downloaded game accepts fractional thresholds through the Python API.
+# In the editor, use its actual integer slider for the selected scenario.
+_GAME_HINT = "'新建时将阈值降至 ' + percent(limit)"
+_EDITOR_HINT = ("'门槛调至 ' + config.sliderLimits[document.getElementById('scenario').value]"
+                " + '% 或更低'")
+
+
 def script_hash(page):
     if page.count("<script>") != 1:
         raise ValueError("Expected one inline program")
@@ -29,10 +36,14 @@ def build_lab():
     games = {}
     for name in ("lighthouse", "racer"):
         parts = _template(name)
-        hashes.append(script_hash(b"".join(parts).decode("utf-8")))
+        tail = parts[1].decode("utf-8")
+        if tail.count(_GAME_HINT) != 1 or 'id="scenario"' not in parts[0].decode("utf-8"):
+            raise ValueError(f"Unrecognized {name} preview controls")
+        hashes.append(script_hash(tail.replace(_GAME_HINT, _EDITOR_HINT)))
         raw = _payload(_project_id("mynur-" + name), name, _config(name, {}))
         games[name] = {
             "data": json.loads(raw),
+            "previewHint": [_GAME_HINT, _EDITOR_HINT],
             # Keep the original HTML and its program outside the editor's markup.
             "parts": [b64encode(part).decode("ascii") for part in parts],
         }

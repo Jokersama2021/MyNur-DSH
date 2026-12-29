@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Test the offline class against the same synthetic input used by the games."""
+
+from base64 import b64encode
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from signals import simulate, timeline
+from tools.build_classroom import build, lesson
+from tools.build_lab import build_lab
+from tools.replay_frames import render_replay
+
+
+class ClassroomTests(unittest.TestCase):
+    def test_reproducible_portable_kit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve() / "离线课堂"
+            subprocess.run([sys.executable, "-IBS", ROOT / "tools/build_classroom.py", folder],
+                           check=True, capture_output=True, timeout=30)
+            archive, = folder.glob("MyNur-Classroom-*.zip")
+            second = build(folder / "再试")
+            self.assertEqual(archive.read_bytes(), second.read_bytes())
+            with self.assertRaises(FileExistsError):
+                build(folder)
+            with ZipFile(archive) as z:
+                self.assertEqual(sorted(z.namelist()),
+                                 ["00-Start.html", "LICENSE", "Lab.html", "NOTICE", "Replay.html", "Teacher.txt"])
+                self.assertEqual(z.read("Lab.html"), build_lab().encode("utf-8"))
+                self.assertEqual(z.read("Replay.html"), render_replay(html=True))
+                self.assertEqual(z.read("00-Start.html"), lesson())
+                self.assertIn("00-Start.html", z.read("Teacher.txt").decode("utf-8"))
+                for name in ("00-Start.html", "Lab.html", "Replay.html"):
+                    html = z.read(name).decode("utf-8")
+                    self.assertIn("default-src 'none'", html)
+                    self.assertNotRegex(html, r'(?:src|href)="https?://')
+
+    def test_lesson_resources_and_script_hash(self):
+        html = lesson().decode("utf-8")
+        self.assertEqual(set(re.findall(r'href="([^"]+)"', html)), {"Lab.html", "Replay.html"})
+        script, = re.findall(r"<script>(.*?)</script>", html, re.S)
+        digest = b64encode(sha256(script.encode("utf-8")).digest()).decode("ascii")
+        self.assertIn(f"script-src 'sha256-{digest}'", html)
+        self.assertNotIn("<!-- POLICY -->", html)
+        self.assertNotIn("__MIXED__", html)
+
+    def test_lesson_matches_all_integer_thresholds_and_teacher_answers(self):
+        html = lesson().decode("utf-8")
+        raw, = re.findall(r'<script type="application/json" id="values">([^<]+)</script>', html)
+        frames = json.loads(raw)
+        self.assertEqual(frames, timeline("mixed"))
+        self.assertEqual(frames[13]["score"], 0.486)
+        self.assertIsNone(frames[14]["score"])
+        self.assertEqual(frames[14]["state"], "dropout")
+        for cutoff in range(101):
+            with self.subTest(cutoff=cutoff):
+                ticks = [f["tick"] for f in frames if f["score"] is not None and f["score"] >= cutoff / 100]
+                ref = simulate("mixed", cutoff / 100, 5)
+                self.assertEqual(ref["stars"], min(len(ticks), 5))
+                self.assertEqual(ref["completed_at"], ticks[4] if len(ticks) >= 5 else None)
+                if cutoff == 85:
+                    self.assertEqual(ticks, [6, 7, 24, 25])
+                if cutoff == 84:
+                    self.assertEqual(ticks[4], 26)
+                if cutoff == 81:
+                    self.assertEqual(ticks[4], 22)
+                if cutoff > 81:
+                    self.assertLess(len([t for t in ticks if t <= 22]), 5)
+                if cutoff > 85:
+                    self.assertEqual(ticks, [])

@@ -44,22 +44,24 @@ def _read(relative):
         return stream.read().encode("utf-8")
 
 
-def build(output):
+def _version():
     package = json.loads(_read("package.json"))
     version = package.get("version") if isinstance(package, dict) else None
     if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?", version):
         raise ValueError("Invalid version in package.json")
-    members = {path: path for path in FILES}
-    members["README.md"] = "docs/mcp.md"
+    return version
+
+
+def _write_bundle(output, filename, members):
     # Finish the small archive before reserving the destination. Storing the
     # original bytes makes builds independent of the installed zlib version.
     archive = io.BytesIO()
     with ZipFile(archive, "w") as bundle:
-        for name, source in sorted(members.items()):
+        for name, contents in sorted(members.items()):
             info = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            bundle.writestr(info, _read(source), compress_type=ZIP_STORED)
+            bundle.writestr(info, contents, compress_type=ZIP_STORED)
 
     directory = Path(output).absolute()
     for folder in (*reversed(directory.parents), directory):
@@ -67,10 +69,17 @@ def build(output):
             _plain(folder, stat.S_ISDIR)
         except FileNotFoundError:
             folder.mkdir(mode=0o700)
-    destination = directory / f"MyNur-MCP-{version}.zip"
+    destination = directory / filename
     with destination.open("xb") as stream:
         stream.write(archive.getbuffer())
     return destination
+
+
+def build(output):
+    version = _version()
+    members = {name: _read(name) for name in FILES}
+    members["README.md"] = _read("docs/mcp.md")
+    return _write_bundle(output, f"MyNur-MCP-{version}.zip", members)
 
 
 if __name__ == "__main__":

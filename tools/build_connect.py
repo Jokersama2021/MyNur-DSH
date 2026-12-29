@@ -2,20 +2,16 @@
 """Build the standalone MyNur Connect ZIP from the public game runtime and Lab."""
 
 import argparse
-import io
-import json
 from pathlib import Path
-import re
 import stat
 import sys
-from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).absolute().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from tools.build_mcp import _plain, _read
+from tools.build_mcp import _plain, _read, _version, _write_bundle
 
 
 FILES = (
@@ -40,33 +36,12 @@ def _lab():
 
 
 def build(output):
-    package = json.loads(_read("package.json"))
-    version = package.get("version") if isinstance(package, dict) else None
-    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?", version):
-        raise ValueError("Invalid version in package.json")
+    version = _version()
     members = {name: _read(name) for name in FILES}
     members["README.md"] = _read("docs/connect.md")
     members[f"MyNur-Lab-{version}.html"] = _lab()
 
-    # Build completely before reserving the output. Stored bytes have no zlib dependency.
-    archive = io.BytesIO()
-    with ZipFile(archive, "w") as bundle:
-        for name, data in sorted(members.items()):
-            info = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            bundle.writestr(info, data, compress_type=ZIP_STORED)
-
-    directory = Path(output).absolute()
-    for folder in (*reversed(directory.parents), directory):
-        try:
-            _plain(folder, stat.S_ISDIR)
-        except FileNotFoundError:
-            folder.mkdir(mode=0o700)
-    destination = directory / f"MyNur-Connect-{version}.zip"
-    with destination.open("xb") as stream:
-        stream.write(archive.getbuffer())
-    return destination
+    return _write_bundle(output, f"MyNur-Connect-{version}.zip", members)
 
 
 if __name__ == "__main__":

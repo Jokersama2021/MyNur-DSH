@@ -12,6 +12,8 @@ python main.py --scenario dropout
 
 四向示例里，`@` 会向左、右、上、下各走一步。翻页示例从第 2 页翻到第 1 页再返回。`dropout` 演示中断后清空历史窗口，`idle` 演示无目标，`ambiguous` 演示两个目标竞争。改过 `config.json` 后再跑 `python selftest.py`。四项都按当前配置判定。未通过时会展示预期动作、实际动作和排查建议，退出码为 1。`python selftest.py --json` 可读取结构化报告。自检不运行 `controls.py`，也不能证明真实设备能识别。
 
+如果修改后不能启动，先运行 `python selftest.py`。JSON 语法错误会提示行号和列号，请检查该位置及其上一行的引号、逗号和括号。参数不合要求时，按提示修改对应字段，再次自检。
+
 - 想换频率或通道，编辑 `config.json`，频率与命令按位置配对。网格只接受 `left`、`right`、`up`、`down`，翻页用 `console`、`previous` 和 `next`。
 - 如果要交换翻页频率，改 `frequencies_hz` 为 `[12, 10]`，保留 `previous`、`next` 的顺序。
 - 想换游戏或软件，编辑 `controls.py` 中的 `Control`。`on_command(command)` 只在确认时触发一次，`on_neutral()` 负责释放持续动作，可重复调用，`close()` 负责退出清理。自定义控制端会在运行时执行，只运行自己信任的文件。
@@ -56,4 +58,4 @@ python experiment.py collect --source-id "SOURCE_ID" --plan plan.json --out loca
 
 采集需自行准备外部实验范式。这里的标签记录计划目标，不测量刺激起点，不生成视觉闪烁，也不向设备写触发码。需要精确对齐时，请使用独立校时和事件记录，并用 `ssvep.collection.scores_from_epochs` 输入已对齐的完整窗口。请勿把合成演练分数当作真实准确率或医学依据。
 
-[开发指南](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.1/docs/ssvep.md) · [Apache-2.0 许可](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.1/LICENSE)
+[开发指南](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/ssvep.md) · [Apache-2.0 许可](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/LICENSE)

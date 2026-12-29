@@ -89,7 +89,11 @@ def inspect_game(path):
         run = simulate(key, level, goal)
         outcome = f"第 {run['completed_at']} 秒达标" if run["completed"] else f"仅得 {run['stars']} 星"
         report.append((label, outcome))
-    return Game(path, page, config["title"], summary, tuple(report))
+    title = config["title"]
+    if not projects.has_title_ink(title):
+        title = f"未命名的{projects.TITLES[template]}"
+        summary += "。建议先在作品工坊重新编辑标题。"
+    return Game(path, page, title, summary, tuple(report))
 
 
 def discover():

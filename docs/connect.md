@@ -2,7 +2,7 @@
 
 **先离线玩。** 解压到新目录，双击 `MyNur-Lab-*.html`。选「星港灯塔」或「逐光飞车」，改名字、得星门槛或通关目标，再下载游戏。可以把游戏发给同学，也可以回工坊继续编辑。单独打开游戏文件只使用合成分数。没有设备的同学到这一步就能玩。
 
-**有设备再连接。** [下载独立连接包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Connect-0.3.1.zip)。 连接器在你的电脑上运行。无需安装 DeepSeek Harness、配置 MCP 或登录模型。公开包不含 [MyNur Studio](https://mynur.tech/download/)。
+**有设备再连接。** [下载独立连接包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)。 连接器在你的电脑上运行。无需安装 DeepSeek Harness、配置 MCP 或登录模型。公开包不含 [MyNur Studio](https://mynur.tech/download/)。
 
 ## 先核对作品
 

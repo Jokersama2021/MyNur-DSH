@@ -28,18 +28,22 @@ def _show(result):
 
 
 def main(argv=None):
-    from ssvep.settings import load_config
+    from ssvep.settings import read_project_config
     from ssvep.synthetic import assess_controls
 
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--json", action="store_true", help="只输出一份 JSON 自检结果")
     args = parser.parse_args(argv)
     try:
-        config = load_config((ROOT / "config.json").read_text(encoding="utf-8"))
-        result = assess_controls(config)
-    except (OSError, UnicodeError, ValueError):
-        result = dict(passed=False, synthetic=True, scenarios={},
-                      error="请检查 config.json 是否存在、使用 UTF-8 编码且参数有效。")
+        config = read_project_config(ROOT)
+    except ValueError as exc:
+        result = dict(passed=False, synthetic=True, scenarios={}, error=str(exc))
+    else:
+        try:
+            result = assess_controls(config)
+        except (OSError, ValueError):
+            result = dict(passed=False, synthetic=True, scenarios={},
+                          error="合成自检未完成。请核对 config.json 中的采样率、频率和窗口。")
 
     if args.json:
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))

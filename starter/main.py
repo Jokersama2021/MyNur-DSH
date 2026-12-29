@@ -100,7 +100,7 @@ def _run(config, stream, *, scenario, jsonl):
 
 
 def main(argv=None):
-    from ssvep.settings import load_config
+    from ssvep.settings import read_project_config
     from ssvep.synthetic import SCENARIOS, steps
 
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
@@ -117,9 +117,9 @@ def main(argv=None):
 
     if not args.list_sources:
         try:
-            config = load_config((ROOT / "config.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            parser.error(f"请检查项目里的 config.json。{exc}")
+            config = read_project_config(ROOT)
+        except ValueError as exc:
+            parser.error(str(exc))
     try:
         if args.list_sources:
             from mynur_signal import list_sources

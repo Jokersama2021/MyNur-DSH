@@ -59,6 +59,22 @@ class ConnectTest(unittest.TestCase):
             probe.assert_not_called()
             host.assert_not_called()
 
+    def test_legacy_blank_titles_are_repairable_and_new_games_require_visible_text(self):
+        name, template, config = projects.load_game(self.file)
+        for blank in ("\u2800", "\u3164", "\ufe0f", " \u0301 ", "\u115f\u1160", "\uffa0"):
+            with self.subTest(title=ascii(blank)):
+                with self.assertRaises(projects.ToolError):
+                    projects._config(template, dict(config, title=blank))
+                original = projects._render(name, template, dict(config, title=blank))
+                self.file.write_bytes(original)
+                game = connect.inspect_game(self.file)
+                self.assertIn("未命名", game.title)
+                self.assertIn("编辑标题", game.summary)
+                self.assertEqual(original, game.page)
+                self.assertEqual(self.file.read_bytes(), original)
+        for title in ("星光", "🏁", "e\u0301", "平原\u2800"):
+            self.assertEqual(projects._config(template, {"title": title})["title"], title)
+
     def test_every_decision_requires_explicit_input(self):
         with patch.object(connect, "list_sources", return_value=[demo_source()]) as probe, \
                 patch.object(connect, "GameServer") as host, patch.object(connect.webbrowser, "open") as browser:

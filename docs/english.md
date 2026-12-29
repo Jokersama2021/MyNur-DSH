@@ -2,11 +2,13 @@
 
 Build standalone SSVEP control apps or two offline signal games. This community plugin uses synthetic input by default.
 
-[Offline game editor](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Lab-0.3.1.html) · [MCP for Codex and other clients](mcp.md#quick-start) · [Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/dsh-mynur-0.3.1.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Games-0.3.1.zip) · [中文](../README.md)
+[Offline game editor](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Lab-0.3.2.html) · [MCP for Codex and other clients](mcp.md#quick-start) · [Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/dsh-mynur-0.3.2.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Games-0.3.2.zip) · [中文](../README.md)
+
+For a guided lesson in Chinese, [download the offline classroom kit](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Classroom-0.3.2.zip). Extract the entire folder and open `00-Start.html`. The three short challenges include a teacher guide, an editor and a signal replay.
 
 Open the downloaded editor in your browser. Choose a game, change the title and threshold, then download a playable HTML file. The editor is in Chinese and uses simulated input. You can reopen your exported game to keep editing it. The editor does not require Python or hardware.
 
-For an optional local LSL connection, [download MyNur Connect](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Connect-0.3.1.zip), unzip it, and follow the [setup instructions](connect.md#english). You can choose an exported game, verify offline predictions and select the exact source and EEG channel without typing an ID. Signal reception starts when you press Start in the game.
+For an optional local LSL connection, [download MyNur Connect](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip), unzip it, and follow the [setup instructions](connect.md#english). You can choose an exported game, verify offline predictions and select the exact source and EEG channel without typing an ID. Signal reception starts when you press Start in the game.
 
 ## Play or generate
 
@@ -14,16 +16,16 @@ Extract the games ZIP and open either `index.html`. In the lighthouse game, move
 
 To use the plugin, install Python 3.10+ and [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Tested with DSH 0.4.0-rc.1.
 
-Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.3.1.
+Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.3.2.
 
 ```text
-https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.1/index.json
+https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.2/index.json
 ```
 
 For a local install, run this command from the download directory and restart the same profile. Substitute `sdk` for `web` if needed.
 
 ```sh
-dsh plugin --profile web add ./dsh-mynur-0.3.1.tgz
+dsh plugin --profile web add ./dsh-mynur-0.3.2.tgz
 ```
 
 Try asking DSH to do the following.
@@ -40,7 +42,7 @@ Try this in DSH.
 
 > Make a MyNur two-target reader in a folder named book. Use 10 Hz for previous and 12 Hz for next. Check the project, try normal input and a dropout, then rehearse a marked experiment.
 
-Alternatively, [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-SSVEP-0.3.1.zip) and open the `book` directory, or run the first two lines from a source checkout. All scripts use UTF-8. The terminal interface is in Chinese.
+Alternatively, [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip) and open the `book` directory, or run the first two lines from a source checkout. All scripts use UTF-8. The terminal interface is in Chinese.
 
 ```sh
 python create_ssvep.py book --preset reader --output-root ./games
@@ -91,9 +93,9 @@ A [guided example](stage.md) in Chinese turns the grid into a classroom prompt d
 
 The offline classifier can learn reversed labels. Compare the single-window CCA mapping with the planned targets separately, including abstentions. For the reader, swap `frequencies_hz` to `[12, 10]` to reverse the mapping. Keep `commands` in the order `previous`, `next`.
 
-The [offline replay](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Replay-0.3.1.html) shows the synthetic decisions step by step. Download and open it locally. It does not read EEG or send commands.
+The [offline replay](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Replay-0.3.2.html) shows the synthetic decisions step by step. Download and open it locally. It does not read EEG or send commands.
 
-The plugin can check intact 0.2.0, 0.2.1 and 0.3.0 projects. Rehearsals use the current plugin with your saved configuration. To update the standalone code, create a separate project and transfer your configuration and reviewed controller.
+The plugin can check intact 0.2.0, 0.2.1, 0.3.0 and 0.3.1 projects. Rehearsals use the current plugin with your saved configuration. To update the standalone code, create a separate project and transfer your configuration and reviewed controller.
 
 ## Optional live input
 
