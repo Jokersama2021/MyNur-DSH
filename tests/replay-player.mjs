@@ -157,6 +157,15 @@ for (const mode of ["reader","grid"]) {
       assert.equal(get("original-line").textContent,config.min_score.toFixed(2));
       assert.equal(get("original-total").textContent,String(pos.sent));
       assert.equal(get("trial-total").textContent,"0");
+      const diff = get("first-diff");
+      assert(diff,"Missing jump to the first command difference");
+      assert.equal(diff.hidden,!pos.sent);
+      assert.equal(get("no-diff").hidden,Boolean(pos.sent));
+      if (pos.sent) {
+        assert.match(diff.textContent,/第 5 步/);
+        assert.equal(diff["aria-disabled"],String(i===4));
+        if (i===4) assert.equal(diff.onclick,null);
+      } else assert.match(get("no-diff").textContent,i===frames.length-1 ? /全程/ : /尚无/);
       assert(get("trial-reason").textContent.includes(reasonKey));
       const now = get("trial-now")?.textContent;
       assert(now,"Show the original decision alongside the comparison on short screens");
@@ -197,6 +206,8 @@ for (const step of [5,6,dropout.length]) {
   assert.match(text,/暂不显示对照/);
   assert.doesNotMatch(text,/试算已发 0/);
   assert.equal(get("trial-summary").hidden,true);
+  assert.equal(get("first-diff").hidden,true);
+  assert.equal(get("no-diff").hidden,true);
   assert.equal(get("trial-reason").textContent,text);
   assert.equal(get("trial-now").textContent,"");
   for (const id of ["original-total","trial-total"]) assert.equal(get(id).textContent,"");
@@ -272,6 +283,17 @@ async function checkBrowser(executablePath) {
       await page.locator('#landmarks button[data-step="14"]').press("Enter");
       assert.deepEqual(await page.locator("#trial-totals strong").allInnerTexts(),["2","0"]);
       assert.match(await page.textContent("#readout"),/原设置已发 2 条指令，试算已发 0 条/);
+      await page.locator("#play").press("Space");
+      await compare.focus();
+      await key("Tab");
+      assert.equal(await page.evaluate(()=>document.activeElement.id),"first-diff");
+      await key("Enter");
+      await second();
+      await step(5);
+      assert.equal(await page.evaluate(()=>document.activeElement.id),"first-diff");
+      assert(await page.locator("#first-diff").isDisabled());
+      assert.deepEqual(await page.locator("#trial-totals strong").allInnerTexts(),["1","0"]);
+      assert.match(await page.textContent("#readout"),/第 5 步，已执行 · 上一页/);
     }
     // A disabled button must not drop focus to the page and start playback on Space.
     for (const [button,end,arrow,to] of [["prev","Home","ArrowRight",1],["next","End","ArrowLeft",15]]) {

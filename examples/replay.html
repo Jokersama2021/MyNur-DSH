@@ -84,7 +84,11 @@ main:has(.transport:focus-within) .inspect { overflow-anchor:none }
 #trial-totals span+span { white-space:nowrap }
 #trial-note>p { text-wrap:pretty }
 #trial-now { display:none; color:var(--leaf); font-weight:600 }
-#trial-step { color:var(--ink); font-weight:600 }
+.trial-heading { gap:0 6px; min-height:32px }
+#first-diff { color:var(--leaf); padding:0; min-height:32px; border:0; font-size:inherit; line-height:inherit;
+  text-decoration:underline; text-underline-offset:3px; background:none }
+#first-diff[aria-disabled=true] { cursor:default; text-decoration:none; color:var(--sub) }
+#trial-step { color:var(--ink); font-weight:600; text-wrap:balance }
 .chart { display:flex; flex-direction:column; flex:1; justify-content:space-between; padding-top:15px; border-top:1px solid var(--line) }
 .label { font-size:15px; font-weight:600 }
 #cutoff { display:flex; align-items:center; gap:7px; color:var(--rust) }
@@ -409,7 +413,11 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
     <p id="reason"></p>
     <div id="trial-note" hidden>
       <div id="trial-summary">
-        <p id="trial-step"></p>
+        <div class="line trial-heading">
+          <span id="trial-step"></span>
+          <button id="first-diff" type="button" hidden></button>
+          <span id="no-diff"></span>
+        </div>
         <div id="trial-totals">
           <p><span><b>原设置</b>得分线 <span id="original-line"></span></span><span><strong id="original-total"></strong> 条</span></p>
           <p><span><b>试算</b>得分线 1.00</span><span><strong id="trial-total"></strong> 条</span></p>
@@ -540,7 +548,8 @@ function show(step,save=true,announce=true) {
   const [state, reason] = explain(frame,config,pos.run,scene,index+1);
   // A score of 1 could pass the stricter gate. Never infer later decisions
   // from the original streak, or use future frames to explain this step.
-  const peak = Math.max(...frames.slice(0,index+1).map(f => f.score ?? 0));
+  const prefix = frames.slice(0,index+1);
+  const peak = Math.max(...prefix.map(f => f.score ?? 0));
   const trial = frame.score === null ? "两种设置都是「" + state + "」，这一步没有得分。"
     : "原设置「" + state + "」。" + (frame.candidate ? "领先分差已达标，但" : "")
       + "最高分低于 1，试算时不发指令。";
@@ -551,7 +560,23 @@ function show(step,save=true,announce=true) {
     ? "画面和确认次数显示原设置。用同一段合成输入试算，只把得分线调到 1。" + trial + "截至这一步，" + comparison
     : comparison);
   byId("trial-summary").hidden = peak >= 1;
-  write("trial-step","同一输入 · 截至第 " + (index+1) + " 步的累计指令");
+  write("trial-step","同一输入·第 " + (index+1) + " 步累计指令");
+  // Until the stricter gate can pass, the first original command is the first difference.
+  const first = peak < 1 ? prefix.findIndex(f=>f.state==="active" && f.command) : -1;
+  const difference = byId("first-diff");
+  difference.hidden = first<0;
+  byId("no-diff").hidden = first>=0 || peak>=1;
+  write("no-diff",index===frames.length-1 ? "全程均无指令" : "尚无指令差异");
+  const canJump = first>=0 && first!==index;
+  // Keep focus after a jump, but do not offer a second jump to the same step.
+  difference.tabIndex = canJump ? 0 : -1;
+  put("first-diff","aria-disabled",!canJump);
+  if (first>=0) {
+    const label = "第 " + (first+1) + " 步首次不同";
+    write("first-diff",label);
+    put("first-diff","aria-label",(canJump ? "跳到" : "当前") + label + "，原设置发出「" + names[frames[first].command] + "」");
+  }
+  difference.onclick = canJump ? ()=>jump(first) : null;
   write("original-line",config.min_score.toFixed(2));
   write("original-total",peak < 1 ? String(pos.sent) : "");
   write("trial-total",peak < 1 ? "0" : "");
