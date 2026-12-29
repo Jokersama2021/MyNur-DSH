@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Public generator integration, including the Windows redirected-output case."""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+PLUGIN = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PLUGIN))
+import server
+import ssvep_projects
+
+
+class ProjectTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.root = self.base / "我的 作品"
+        self.folder = self.root / "book"
+
+    def call(self, name, *, error=None, **kwargs):
+        result = server.call_tool(self.root, name, {"project_id": "book", **kwargs})
+        content = result["structuredContent"]
+        self.assertEqual(result["isError"], error is not None, content)
+        self.assertEqual(json.loads(result["content"][0]["text"]), content)
+        if error:
+            self.assertEqual(content["error"]["code"], error, content)
+        return content
+
+    def test_presets_emit_standalone_sources_only(self):
+        found = server.call_tool(self.root, "list_templates", {})["structuredContent"]
+        self.assertEqual(found["ssvep"]["presets"], ["grid", "reader"])
+        self.assertFalse(self.root.exists())
+        result = self.call("create_ssvep_project", config={"sample_rate_hz": 500})
+        self.assertEqual(result["entry"], "book/main.py")
+        self.assertEqual(result["parameters"]["sample_rate_hz"], 500)
+        self.assertEqual({p.name for p in self.folder.iterdir()}, {
+            "README.md", "LICENSE", "NOTICE", "requirements-live.txt", "config.json",
+            "controls.py", "main.py", "experiment.py", "selftest.py", "mynur_signal.py", "ssvep",
+        })
+        old = {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
+        self.call("create_ssvep_project", error="already_exists", preset="reader")
+        self.assertEqual(old, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})
+        self.assertTrue(self.call("validate_ssvep_project")["valid"])
+        self.assertEqual([v["command"] for v in self.call("simulate_ssvep_project")["actions"]],
+                         ["left", "right", "up", "down"])
+
+    def test_workflow_with_and_without_labels_is_read_only(self):
+        self.call("create_ssvep_project", preset="reader")
+        old = {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
+        for scenario, commands in (("sequence", ["previous", "next"]), ("idle", []),
+                                   ("dropout", ["previous", "next"]), ("ambiguous", [])):
+            demo = self.call("simulate_ssvep_project", scenario=scenario)
+            self.assertFalse(demo["device_checked"])
+            self.assertEqual(demo["origin"], "synthetic")
+            self.assertEqual([step["command"] for step in demo["actions"]], commands)
+            self.assertEqual(demo["steps"], sum(demo["states"].values()))
+        result = self.call("rehearse_experiment")
+        self.assertEqual((result["runs"], result["trials"]), (3, 6))
+        self.assertTrue(result["validation"]["passed"] and result["fit"])
+        self.assertFalse(result["model_saved"] or result["device_checked"])
+        plain = self.call("rehearse_experiment", markers=False)
+        self.assertFalse(plain["fit"])
+        self.assertIsNone(plain["validation"])
+        self.assertEqual(old, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})
+
+    def test_failed_validation_never_fits(self):
+        self.call("create_ssvep_project", config={"min_score": 1})
+        with patch("ssvep.training.fit_validated", side_effect=AssertionError("must not fit")):
+            result = self.call("rehearse_experiment")
+        self.assertFalse(result["validation"]["passed"] or result["fit"])
+        self.assertEqual(result["validation"]["abstentions"], result["trials"])
+
+    def test_validation_does_not_load_controller_or_include_private_identifiers(self):
+        self.call("create_ssvep_project")
+        (self.folder / "controls.py").write_text('raise RuntimeError("custom-private")\n', encoding="utf-8")
+        (self.folder / "config.json").write_text(
+            '\ufeff{"channels":["local-private"],"sample_rate_hz":500}', encoding="utf-8")
+        (self.folder / "personal-data.txt").write_text("private-data", encoding="utf-8")
+        engine = self.folder / "ssvep" / "engine.py"
+        engine.write_bytes(engine.read_bytes().replace(b"\n", b"\r\n"))
+        for name in ("validate_ssvep_project", "simulate_ssvep_project", "rehearse_experiment"):
+            data = self.call(name)
+            self.assertEqual(data["controller"], "custom")
+            self.assertFalse(data["controller_executed"])
+            self.assertEqual(data["channel_count"], 1)
+            self.assertNotIn("private", str(data))
+            self.assertNotIn(str(self.root), str(data))
+            self.assertIn("controls.py", data["notice"])
+        engine.write_bytes(engine.read_bytes() + b"\n# custom core\n")
+        for name in ("validate_ssvep_project", "simulate_ssvep_project", "rehearse_experiment"):
+            self.call(name, error="core_changed")
+
+    def test_bad_input_fails_before_writing(self):
+        for kw in ({"config": {"channels": []}}, {"config": {"source_id": "private-value"}},
+                   {"config": {"sample_rate_hz": False}}, {"config": {"frequencies_hz": [10, 20]}},
+                   {"preset": "reader", "config": {"commands": ["a", "b"]}}):
+            error = self.call("create_ssvep_project", error="invalid_config", **kw)
+            self.assertNotIn("private-value", str(error))
+        self.call("create_ssvep_project", error="invalid_id", project_id="../other")
+        self.call("create_ssvep_project", error="invalid_preset", preset="other")
+        self.call("create_ssvep_project", error="invalid_arguments", path="data")
+        with patch.object(ssvep_projects, "_ROOT", self.base):
+            self.call("create_ssvep_project", error="template_unavailable")
+        self.assertFalse(self.root.exists())
+
+    def test_invalid_stored_configuration_and_missing_core(self):
+        self.call("create_ssvep_project")
+        self.call("simulate_ssvep_project", scenario="live", error="invalid_scenario")
+        self.call("rehearse_experiment", markers=1, error="invalid_markers")
+        cfg = self.folder / "config.json"
+        for raw in (b'{"step_s":1,"step_s":1}', b'{"min_margin":NaN}', b'\xff',
+                    b'\xef\xbb\xbf\xef\xbb\xbf{}'):
+            cfg.write_bytes(raw)
+            self.call("validate_ssvep_project", error="invalid_config")
+        cfg.write_bytes(b"{}")
+        (self.folder / "main.py").unlink()
+        self.call("validate_ssvep_project", error="incomplete_project")
+
+    def test_standalone_copy_and_redirected_utf8(self):
+        env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0")
+        for script, name, entry in (("create.py", "game", "index.html"),
+                                    ("create_ssvep.py", "book", "main.py")):
+            cmd = [sys.executable, "-B", str(PLUGIN / script), name, "--output-root", str(self.root)]
+            proc = subprocess.run(cmd, cwd=self.base, env=env, capture_output=True, timeout=10)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.decode("utf-8").strip(), str(self.root / name / entry))
+            again = subprocess.run(cmd, cwd=self.base, env=env, capture_output=True, timeout=10)
+            self.assertEqual(again.returncode, 2)
+            self.assertIn("已存在", again.stderr.decode("utf-8"))
+        moved = self.base / "移动 之后"
+        shutil.move(str(self.folder), moved)
+        cmd = [sys.executable, "-I", "-S", "-B", str(moved / "main.py"), "--jsonl"]
+        proc = subprocess.run(cmd, cwd=self.base, capture_output=True, timeout=15)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        frames = [json.loads(line) for line in proc.stdout.splitlines()]
+        self.assertEqual([f["command"] for f in frames if f["state"] == "active"],
+                         ["left", "right", "up", "down"])
+
+    def test_linked_controller_rejected(self):
+        self.call("create_ssvep_project")
+        target = self.folder / "controls.py"
+        target.rename(self.base / "keep.py")
+        try:
+            os.link(self.base / "keep.py", target)
+        except OSError as exc:
+            self.skipTest(str(exc))
+        self.call("validate_ssvep_project", error="unsafe_file")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,19 +1,40 @@
-# 用 MyNur 开发信号互动
+# 用 MyNur 做脑机游戏和应用
 
-当用户想生成信号游戏、用模拟输入调参数，或给自己的应用接入 MyNur 时使用。用用户的语言回答。作品目录名只能是以小写字母开头的 1–40 位小写英文、数字、下划线或连字符。标题可以用中文。
+当用户想开发、改造或试跑 MyNur 项目时，优先复用以下模板。按用户的语言回答，用实际工具结果说明已完成和待完成的步骤。询问原理时只解释，不创建文件。
 
-## 先做一个能打开的作品
+## 先选项目
 
-1. 用 `mcp__mynur__list_templates` 查本机模板与场景。灯塔选 `lighthouse`，赛车选 `racer`。用户只想了解能力时，到此即可。
-2. 用户明确要创建作品时，调用 `mcp__mynur__create_project`。示例参数为 `{"project_id":"harbor","template_id":"lighthouse","config":{"title":"星港灯塔","goal":5,"threshold":0.6,"palette":"aurora"}}`。另一种配色是 `sunset`。只传受支持的配置字段。重名会得到 `already_exists`，为新作另取短名，保留原作。
-3. 调用 `mcp__mynur__validate_project`，参数只需 `{"project_id":"harbor"}`。校验失败时解释原因。修改过的作品适合离线使用，需要校验时另建一份原版。不要删除用户的作品。
-4. 调用 `mcp__mynur__simulate_project`，例如 `{"project_id":"harbor","scenario":"mixed"}`。按需对照 `steady`、`poor_quality` 和 `dropout`。读实际返回的 `completed`、`stars`、`completed_at`。把结果说成合成试跑，不能声称已用设备或浏览器玩过。
-5. 返回 `entry` 和打开方法。默认输出在用户主目录的 `MyNur/Projects`，可由宿主覆盖。双击作品的 `index.html` 即可离线玩。若未完成，统计非空有效分数，建议降低目标或阈值。重新创建时使用新目录名。
+调用 `mcp__mynur__list_templates`。笼统的「做一个脑机控制项目」默认选 `grid`，明确是合成数据。想要打开浏览器就能玩，选 `lighthouse`。不要猜设备型号、通道、来源 ID 或训练效果。
 
-有效输入连续满 5 秒后每秒更新一次。只在 `state=ready` 且 `score >= threshold` 时得一颗星。质量差、断流时停止计分并重新积累。`goal` 为 1–20 的整数，`threshold` 在 0–1 之间。模拟带共 36 秒，获胜后返回的剩余帧不再计分。
+| 用户想要 | 入口 | 最少改什么 |
+| --- | --- | --- |
+| 多目标识别、SSVEP、方向控制 | `create_ssvep_project`，`preset=grid` | `config.json` 中的频率、命令和窗口 |
+| 上一页、下一页、软件控制 | `create_ssvep_project`，`preset=reader` | `controls.py` 的文字和动作 |
+| 非方向自定义命令 | `create_ssvep_project`，`preset=grid`，`config.adapter=console` | 配对等长的 `frequencies_hz` 和 `commands`，再接应用回调 |
+| 星港灯塔、逐光飞车 | `create_project`，`template_id=lighthouse` 或 `racer` | 标题、配色、星数、阈值 |
 
-## 写自己的应用
+作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。不要使用路径、设备名、身份信息。遇 `already_exists` 保留原作，另取短名。输出根目录默认为用户主目录下的 `MyNur/Projects`，宿主可以覆盖。返回工具给出的相对入口，不猜绝对路径。
 
-先看插件仓库中的 `examples/level_meter.py` 和 `examples/signal_control.py`。默认运行两者都是合成输入。给自定义程序传入单帧 `tick, state, valid, score`，用 `ready` 且 `valid=5` 的帧驱动显示。持续状态的控件应在中断、异常或退出时复位。
+## SSVEP 固定流程
 
-四个工具只处理模板和模拟输入。用户明确想用实时信号时，说明如何在本机运行 `python mynur_signal.py --list`，从 Studio 中亲自选择共享来源和 EEG 通道，再按仓库指南启动 `play_live.py` 或接入 `mynur_signal.frames`。不要自动发现设备、替用户开放共享或索取原始信号、设备标识和录制文件。不要把分数解释成注意力、精神状态或诊断。没有实时输入时清楚标识模拟状态。
+1. 用户要求创建时，用 `mcp__mynur__create_ssvep_project`。翻页示例给 `{"project_id":"book","preset":"reader"}`。四向示例给 `{"project_id":"maze","preset":"grid","config":{"frequencies_hz":[8,10,12,15]}}`。默认窗口 2 秒，步长 0.5 秒，连续确认两次。优先调整参数或替换控制端，保留采集、识别、断流复位和验证流程。需要辨认新范式时先明确目标和标签，不虚构算法。
+2. 用 `mcp__mynur__validate_ssvep_project` 和 `{"project_id":"book"}` 核对参数与内核。若失败，解释错误并停止。`controller=custom` 表示控制端由用户修改，不能声称已验证其行为。不得执行未知的控制端。不要把插件系统的命令或文件操作绑定给脑电动作。
+3. 用 `mcp__mynur__simulate_ssvep_project` 试 `sequence` 和 `dropout`，必要时对照 `idle`、`ambiguous`。示例 `{"project_id":"book","scenario":"sequence"}`。只报告 `actions` 中真实出现的动作。持续选中只触发一次。断流必须重新积累完整窗口。没有动作时查看 `states`，核对目标间隔、得分门槛和领先分差。不要擅自降低阈值。
+4. 做实验时，用 `mcp__mynur__rehearse_experiment` 和 `{"project_id":"book","markers":true}` 演练带标签路径。默认各目标每轮一次，共三轮。每次整轮留出验证，拒判计为错误。仅当 `validation.passed` 为真才在内存全量拟合。`markers=false` 时只提取特征，`validation=null`，不会训练。常规 CCA 直接比较参考信号，无需训练。绝不把合成结果说成真实准确率、已采集、已保存模型或已验证硬件。
+5. 告诉用户在生成目录运行 `python selftest.py`，再运行 `python main.py`。要看判定而跳过控制端，用 `python main.py --jsonl`。本机持久化实验流程见项目中的 `README.md` 和 `python experiment.py --help`。
+
+## 用户明确需要设备时
+
+本插件的 8 个工具只能操作固定模板和合成数据。以下步骤由用户在本机完成，不能代为确认。未完成前每步都应标为待检查。
+
+1. 在 Studio 连接设备，核对采集模式、采样率、通道与实际信号质量。先排除掉线、平线和过载。
+2. 获得许可后在可信网络开启 LSL。用户在本机运行 `python main.py --list-sources`，然后 `python experiment.py check --source-id "SOURCE_ID"`。来源 ID 只在本机替换。它只检验传输和样本，不证明接触或行为质量。失败立即停止，不能自动换源或回退模拟。
+3. 用 `experiment.py plan` 建立带标签或无标签试次计划。用 `collect` 按外部范式逐试次人工确认。计划标签不代表设备触发码或精确刺激起点。插件不发出视觉刺激。不要要求用户上传来源 ID、记录、原始数据、试次文件或模型。
+4. 带标签的独立轮次才能依次运行 `validate` 和 `fit`。参数、数据或报告改变要重新验证，不能跳过门槛。模型只支持本机离线 `predict`。实时免训练控制是 `python main.py --live "SOURCE_ID"`。结束后停止接收并在 Studio 关闭共享。
+
+## HTML 游戏流程
+
+1. 运行 `mcp__mynur__create_project`，例如 `{"project_id":"harbor","template_id":"lighthouse","config":{"title":"晚潮","goal":5,"threshold":0.6,"palette":"sunset"}}`。
+2. 运行 `mcp__mynur__validate_project`，参数只需 `{"project_id":"harbor"}`。只对原版比对，不运行 HTML。
+3. 运行 `mcp__mynur__simulate_project`，例如 `{"project_id":"harbor","scenario":"mixed"}`。可对照 `steady`、`poor_quality` 和 `dropout`。只读 `completed`、`stars` 和 `completed_at`。连续 5 秒有效输入后每秒更新一次，达到阈值加星。模拟带共 36 秒。未完成就说未完成。
+4. 给出 `entry` 并说明可双击 `index.html` 离线打开。真实输入需用户独立启动 `play_live.py`。振幅、CCA 得分和动作结果都不能用于判断注意力、心理状态或疾病。

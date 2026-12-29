@@ -1,8 +1,8 @@
 # MyNur for DeepSeek Harness
 
-Build two offline signal games and use the same frame format in your own Python apps. This community plugin uses synthetic input by default.
+Build standalone SSVEP control apps or two offline signal games. This community plugin uses synthetic input by default.
 
-[Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.1.0/dsh-mynur-0.1.0.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.1.0/MyNur-Games-0.1.0.zip) · [中文](../README.md)
+[Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/dsh-mynur-0.2.0.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/MyNur-Games-0.2.0.zip) · [中文](../README.md)
 
 ## Play or generate
 
@@ -10,27 +10,54 @@ Extract the games ZIP and open either `index.html`. In the lighthouse game, move
 
 To use the plugin, install Python 3.10+ and [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Tested with DSH 0.4.0-rc.1.
 
-Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.1.0.
+Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.2.0.
 
 ```text
-https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.1.0/index.json
+https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.0/index.json
 ```
 
 For a local install, run this command from the download directory and restart the same profile. Substitute `sdk` for `web` if needed.
 
 ```sh
-dsh plugin --profile web add ./dsh-mynur-0.1.0.tgz
+dsh plugin --profile web add ./dsh-mynur-0.2.0.tgz
 ```
 
 Try asking DSH to do the following.
 
 > Use MyNur to create a lighthouse game named nightport. Use the sunset palette, five stars and a threshold of 0.6. Validate it and compare the steady and dropout simulations.
 
-Open `~/MyNur/Projects/nightport/index.html`. The default configuration reaches the goal after nine seconds of steady input and seventeen seconds with a simulated dropout. Existing projects are never overwritten. The optional `mynur-develop` skill guides the host through four tools under `mcp__mynur__`. They list templates, create an offline project, validate saved content against installed templates and simulate synthetic input. No hardware or account is required to run the standalone games.
+Open `~/MyNur/Projects/nightport/index.html`. The default configuration reaches the goal after nine seconds of steady input and seventeen seconds with a simulated dropout. Existing projects are never overwritten. The optional `mynur-develop` skill guides the host through eight tools under `mcp__mynur__`. They list templates, create an offline project, validate saved content against installed templates and simulate synthetic input. No hardware or account is required to run the standalone games.
 
 Set `MYNUR_HARNESS_PYTHON` to an absolute interpreter path or `MYNUR_HARNESS_OUTPUT` to an absolute output directory before starting DSH if needed. Uninstall with `dsh plugin --profile web remove dsh-mynur`. The projects remain on disk.
 
-## Build an app
+## Build a standalone SSVEP project
+
+Try this in DSH.
+
+> Make a MyNur two-target reader in a folder named book. Use 10 Hz for previous and 12 Hz for next. Check the project, try normal input and a dropout, then rehearse a marked experiment.
+
+Alternatively, [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.0/MyNur-SSVEP-0.2.0.zip) and open the reader directory, or run the first two lines from a source checkout. All scripts use UTF-8. The terminal interface is in Chinese.
+
+```sh
+python create_ssvep.py book --preset reader --output-root ./games
+cd games/book
+python selftest.py
+python main.py
+python main.py --scenario dropout --jsonl
+python experiment.py plan --out plan.json
+python experiment.py simulate --plan plan.json --out synthetic.json
+python experiment.py validate --data synthetic.json --out report.json
+python experiment.py fit --data synthetic.json --report report.json --out model.json
+python experiment.py predict --model model.json --scores 0.1 0.8
+```
+
+Change target frequencies and channel labels in `config.json`. Replace the callbacks in `controls.py` to implement different actions. Use `--preset grid` for four directions. The four new MCP tools are `create_ssvep_project`, `validate_ssvep_project`, `simulate_ssvep_project` and `rehearse_experiment`. They use installed code only. They never execute edited controls or read recordings.
+
+The baseline uses training-free canonical correlation analysis. A separate nearest-centroid example requires marked trials from at least three runs. Each fold holds out an entire run. Abstentions count as errors. The demo requires 70% overall accuracy and at least 50% recall per class. A matching passing report is required to fit on all trials. The model is for offline predictions only. Synthetic scores do not establish real performance. A plan made with `--unmarked` cannot be used for supervised learning.
+
+For optional live input, verify the connection and signal quality in Studio before sharing. With permission on a trusted network, enable LSL and select the exact source on your own machine. Use `python main.py --list-sources` followed by `python experiment.py check --source-id "SOURCE_ID"`. This checks one received window, not electrode contact. Use `python main.py --live "SOURCE_ID"` to run the training-free controller, or `python experiment.py collect --plan plan.json --source-id "SOURCE_ID" --out local.json` to collect scores. Trial prompts request operator confirmation and reopen the subscription. Labels represent planned targets. No stimulus is displayed and no onset is measured. For previously synchronized windows see `ssvep.collection.scores_from_epochs`. Turn off sharing afterwards. Keep IDs, trial features and models local.
+
+## Build an amplitude-based app
 
 From a source checkout, try these examples. Python's standard library is enough.
 
@@ -62,7 +89,7 @@ python mynur_signal.py --list
 python play_live.py ./games/harbor --source-id "SOURCE_ID" --channel "CH1"
 ```
 
-For Python integration use `mynur_signal.frames(source_id, channel)` with `contextlib.closing`. Keep callbacks short. The local game launcher serves only the verified game on loopback. LSL itself can be visible on the local network. Press Ctrl+C to quit and turn off sharing in Studio. The four DSH tools never read live EEG. Your host may send prompts, titles and tool outputs to its configured model.
+For Python integration use `mynur_signal.frames(source_id, channel)` with `contextlib.closing`. Keep callbacks short. The local game launcher serves only the verified game on loopback. LSL itself can be visible on the local network. Press Ctrl+C to quit and turn off sharing in Studio. The eight DSH tools never read live EEG. Your host may send prompts, titles and tool outputs to its configured model.
 
 Live levels average five consecutive one-second, mean-centered RMS values, scaled by 50 µV and capped at 1. Movement and noise affect the result. Use this for interaction only. It cannot establish attention, emotions or a medical diagnosis.
 

@@ -15,6 +15,9 @@ if __name__ == "__main__":
 
 from projects import DEFAULTS, ID_PATTERN, PALETTES, TITLES, ToolError, parse_json, run_tool
 from signals import SCENARIOS
+from ssvep.settings import SETTINGS_SCHEMA
+from ssvep.synthetic import SCENARIOS as SSVEP_SCENARIOS
+from ssvep_projects import PRESETS, catalogue, run_ssvep_tool
 
 PROTOCOL = "2025-11-25"
 MAX_LINE = 64 * 1024
@@ -58,6 +61,28 @@ TOOLS = [
         "scenario": {"type": "string", "enum": list(SCENARIOS), "default": "mixed"},
     }),
 ]
+SSVEP_TOOLS = [
+    tool("create_ssvep_project", "创建可独立运行的 Python SSVEP 项目。默认合成输入，不启用设备。", {
+        "project_id": PROJECT_ID,
+        "preset": {"type": "string", "enum": list(PRESETS), "default": "grid",
+                   "description": "grid 四向移动，reader 双目标翻页。"},
+        "config": SETTINGS_SCHEMA,
+    }, read_only=False),
+    tool("validate_ssvep_project", "比对核心文件和参数。控制端允许自定义，不执行或验证用户代码。", {
+        "project_id": PROJECT_ID,
+    }),
+    tool("simulate_ssvep_project", "用内置 CCA 试跑合成输入，返回触发的动作及各状态次数。不执行控制端。", {
+        "project_id": PROJECT_ID,
+        "scenario": {"type": "string", "enum": list(SSVEP_SCENARIOS), "default": "sequence"},
+    }),
+    tool("rehearse_experiment", "只用合成信号演练三轮采集。带标记时按轮验证，通过后仅在内存拟合。", {
+        "project_id": PROJECT_ID,
+        "markers": {"type": "boolean", "default": True,
+                    "description": "无标记演练不训练模型。"},
+    }),
+]
+SSVEP_NAMES = {item["name"] for item in SSVEP_TOOLS}
+TOOLS.extend(SSVEP_TOOLS)
 SCHEMAS = {item["name"]: item["inputSchema"] for item in TOOLS}
 
 
@@ -71,7 +96,10 @@ def call_tool(root, name, args):
         if (not isinstance(args, dict) or args.keys() - schema["properties"].keys()
                 or not args.keys() >= set(schema["required"])):
             raise ToolError("invalid_arguments", "请按工具定义填写必需参数，不接受额外字段。")
-        data = run_tool(root, name, args)
+        runner = run_ssvep_tool if name in SSVEP_NAMES else run_tool
+        data = runner(root, name, args)
+        if name == "list_templates":
+            data["ssvep"] = catalogue()
     except ToolError as exc:
         data = {"ok": False, "error": {"code": exc.code, "message": str(exc)}}
     except FileNotFoundError:
@@ -133,7 +161,7 @@ class Session:
             result = {
                 "protocolVersion": PROTOCOL,
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "mynur", "version": "0.1.0"},
+                "serverInfo": {"name": "mynur", "version": "0.2.0"},
             }
         elif method == "ping":
             result = {}

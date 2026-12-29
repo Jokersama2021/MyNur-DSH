@@ -27,6 +27,20 @@ def _finite(value):
         return False
 
 
+def _within_interval(end, start, low, high):
+    """Compare a time difference with inclusive limits at the clocks' precision."""
+    if not _finite(end) or not _finite(start):
+        return False
+    # At Unix epochs, subtracting two rounded readings can put an exact
+    # 200 ms interval just above .2. Allow one clock step, at most 1 µs.
+    tolerance = min(1e-6, max(math.ulp(end), math.ulp(start), math.ulp(1.0)))
+    return low - tolerance <= end - start <= high + tolerance
+
+
+def _fresh(now, stamp):
+    return _within_interval(now, stamp, -0.02, 0.2)
+
+
 class SignalConverter:
     """Convert one channel in microvolts to one frame per one-second update.
 
@@ -52,31 +66,31 @@ class SignalConverter:
 
     def _continuous(self, times, now):
         rate = self.rate_hz
-        if not 0.85 * rate <= len(times) <= 1.15 * rate:
+        if not 85 * rate <= 100 * len(times) <= 115 * rate:
             return False
-        if not _finite(now) or not all(map(_finite, times)):
+        if not _fresh(now, times[-1]):
             return False
-        if not -0.02 <= now - times[-1] <= 0.2:
+        if not _within_interval(times[-1], times[0], 0.85 - 1 / rate, 1.15 - 1 / rate):
             return False
-        if not 0.85 <= times[-1] - times[0] + 1 / rate <= 1.15:
-            return False
-        if self._previous_now is not None and not 0.98 <= now - self._previous_now <= 1.2:
+        if self._previous_now is not None and not _within_interval(now, self._previous_now, 0.98, 1.2):
             return False
         previous = self._last
         max_gap = max(0.05, 2.5 / rate)
         for stamp in times:
-            if previous is not None and not 0 < stamp - previous <= max_gap:
+            if previous is not None and (not _within_interval(stamp, previous, 0, max_gap)
+                                         or stamp <= previous):
                 return False
             previous = stamp
         return True
 
     def update(
-        self, samples_uv: Sequence[float] | None, timestamps: Sequence[float] | None, *, now: float,
+        self, samples_uv: Sequence[float] | None, timestamps: Sequence[float] | None, *, now: float | None,
     ) -> dict:
         """Supply one chronological second, including empty batches during gaps.
 
-        Timestamps and now are seconds on the same monotonic clock. Missing,
-        stale or discontinuous samples reset the full five-window history.
+        Timestamps and now use the same clock in seconds. Pass now=None if
+        its value is unavailable. Missing, stale or discontinuous samples
+        reset the full five-window history.
         """
         self._tick += 1
         if samples_uv is None or timestamps is None:
@@ -120,6 +134,58 @@ def _supported(info):
         and 1 <= info.channel_count() <= 64
         and 2 <= info.nominal_srate() <= 4096
     )
+
+
+def _resolve_source(lsl, source_id, stop):
+    """Resolve one exact source, allowing time for duplicate IDs to arrive."""
+    if stop.is_set():
+        return None
+    matches = lsl.resolve_byprop("source_id", source_id, minimum=2, timeout=0.5)
+    if stop.is_set():
+        return None
+    if len(matches) != 1 or matches[0].source_id() != source_id or not _supported(matches[0]):
+        raise ValueError("Expected exactly one matching MyNur EEG source.")
+    return matches[0]
+
+
+def _synchronize(inlet, stop):
+    """Obtain an initial offset before subscribing, or return False on cancellation."""
+    for _ in range(8):
+        if stop.is_set():
+            return False
+        try:
+            if _finite(inlet.time_correction(timeout=0.2)):
+                return not stop.is_set()
+        except RuntimeError:
+            continue
+    if stop.is_set():
+        return False
+    raise RuntimeError("Could not synchronize with the selected LSL source.")
+
+
+def _clock_now(lsl, inlet, stamps, wall_clock=None, *, timeout=0.2):
+    """Return (now, use_unix_clock) for a fresh tail, otherwise (None, None).
+
+    Keep the proposed clock only after validating the entire batch. Once a
+    clock is chosen for an inlet, keep passing it even after a dropout.
+    """
+    # Offset estimation can block. Both readings must include that elapsed time.
+    correction = inlet.time_correction(timeout=timeout)
+    local_now = lsl.local_clock()
+    wall_now = time()
+    if (stamps is None or not len(stamps) or not _finite(stamps[-1])
+            or not _finite(correction) or not _finite(local_now) or not _finite(wall_now)):
+        return None, None
+    local_now -= correction
+    last = stamps[-1]
+    if wall_clock is None:
+        # Studio may send Unix seconds. Never compute an offset from a sample
+        # itself, which would make stale data look current.
+        wall_clock = abs(wall_now - last) < abs(local_now - last)
+    now = wall_now if wall_clock else local_now
+    if not _fresh(now, last):
+        return None, None
+    return now, wall_clock
 
 
 def _channels(info):
@@ -205,13 +271,10 @@ def frames(source_id: str, channel: str, *, stop: Event | None = None) -> Iterat
     if stop.is_set():
         return
     lsl = _pylsl()
-    # Wait for a possible second match instead of accepting whichever replies first.
-    matches = lsl.resolve_byprop("source_id", source_id, minimum=2, timeout=0.5)
-    if stop.is_set():
+    source = _resolve_source(lsl, source_id, stop)
+    if source is None:
         return
-    if len(matches) != 1 or matches[0].source_id() != source_id or not _supported(matches[0]):
-        raise ValueError("Expected exactly one matching MyNur EEG source.")
-    with _connect(lsl, matches[0], 0.5) as (inlet, info, columns):
+    with _connect(lsl, source, 0.5) as (inlet, info, columns):
         if stop.is_set():
             return
         if channel not in columns:
@@ -219,19 +282,7 @@ def frames(source_id: str, channel: str, *, stop: Event | None = None) -> Iterat
         index = columns[channel]
         width = info.channel_count()
         converter = SignalConverter(info.nominal_srate())
-        # The first offset estimate needs several round trips. Do this before
-        # subscription so the first window contains a full second of new data.
-        for _ in range(8):
-            if stop.is_set():
-                return
-            try:
-                inlet.time_correction(timeout=0.2)
-                break
-            except RuntimeError:
-                continue
-        else:
-            raise RuntimeError("Could not synchronize with the selected LSL source.")
-        if stop.is_set():
+        if not _synchronize(inlet, stop):
             return
         inlet.open_stream(timeout=0.5)
         wall_clock = None
@@ -241,23 +292,17 @@ def frames(source_id: str, channel: str, *, stop: Event | None = None) -> Iterat
                 rows, stamps = inlet.pull_chunk(
                     timeout=0.0, max_samples=math.ceil(2 * converter.rate_hz),
                 )
-                # Studio can publish Unix seconds. Other LSL senders use their
-                # local_clock, whose origin is unrelated to the Unix epoch.
-                # Pick one timebase for the inlet. Never derive an offset from
-                # the sample itself: doing so would make stale data look fresh.
-                local_now = lsl.local_clock() - inlet.time_correction(timeout=0.2)
-                wall_now = time()
-                if wall_clock is None and stamps and _finite(stamps[-1]):
-                    wall_clock = abs(wall_now - stamps[-1]) < abs(local_now - stamps[-1])
-                now = wall_now if wall_clock else local_now
+                now, candidate = _clock_now(lsl, inlet, stamps, wall_clock)
             except RuntimeError:
                 if not stop.is_set():
-                    yield converter.update([], [], now=lsl.local_clock())
+                    yield converter.update(None, None, now=None)
                 return
             if stop.is_set():
                 return
             values = [row[index] if row and len(row) == width else None for row in rows]
             frame = converter.update(values, stamps, now=now)
+            if wall_clock is None and frame["valid"]:
+                wall_clock = candidate
             # Include the caller's processing in this second. Start a new
             # interval after each emission so a slow caller never gets a burst.
             sent = monotonic()

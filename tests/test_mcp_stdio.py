@@ -93,6 +93,7 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
         tools = (await self.request("tools/list", {}))["tools"]
         self.assertCountEqual([tool["name"] for tool in tools], [
             "list_templates", "create_project", "validate_project", "simulate_project",
+            "create_ssvep_project", "validate_ssvep_project", "simulate_ssvep_project", "rehearse_experiment",
         ])
         for tool in tools:
             schema = tool["inputSchema"]

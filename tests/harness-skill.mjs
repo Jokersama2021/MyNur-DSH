@@ -13,7 +13,10 @@ const target = resolve(process.argv[3] ?? resolve(import.meta.dirname, '..'))
 const plugin = await import(pathToFileURL(resolve(target, 'index.js')))
 const guide = await readFile(resolve(target, 'docs/mynur-develop.md'), 'utf8')
 const name = 'mynur-develop'
-const expected = ['create_project', 'list_templates', 'simulate_project', 'validate_project']
+const expected = [
+  'create_project', 'create_ssvep_project', 'list_templates', 'rehearse_experiment',
+  'simulate_project', 'simulate_ssvep_project', 'validate_project', 'validate_ssvep_project',
+]
   .map(key => 'mcp__mynur__' + key)
 const version = id => host('@deepseek-ai/' + id + '/package.json').version
 console.log({ node: process.version, cordis: version('cordis'), skills: version('dsh-skill'), manager: version('dsh-mcp-manager') })

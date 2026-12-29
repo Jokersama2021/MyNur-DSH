@@ -1,0 +1,98 @@
+# 从模拟控制到自己的实验
+
+进入[生成项目](../starter/README.md)后，先运行 `python selftest.py` 和 `python main.py`。无硬件的开发者可以走完整个合成流程。设备连接、信号质量和外部实验时序需要另行确认。
+
+## 先决定要改什么
+
+- 改参数只动 `config.json`。例如把两个频率映射为上一页和下一页，使用下面的配置，配合[阅读器控制端](../examples/reader/controls.py)。缺省字段会使用默认值。
+- 改软件只动 `controls.py`。新建一个 `Control(config)` 对象，在 `on_command(command)` 更新界面，在 `on_neutral()` 解除持续动作，在 `close()` 清理资源。退出、失联和释放时可能多次调用复位方法。
+- 改范式先用 `experiment.py plan` 输出顺序，查看实际目标后，再写独立的实验呈现程序。现有模板不包含视觉刺激、硬件触发或系统级按键操作。
+
+```json
+{
+  "adapter": "console",
+  "channels": ["CH1", "CH2"],
+  "frequencies_hz": [10, 12],
+  "commands": ["previous", "next"]
+}
+```
+
+| 参数 | 初始值 | 规则 |
+| --- | --- | --- |
+| `sample_rate_hz` | 250 | 100–2048 的整数，与真实流的标称采样率一致 |
+| `channels` | CH1、CH2 | 1–8 个唯一的 EEG 标签，按列表顺序选通道，单位为 µV |
+| `frequencies_hz` | 8、10、12、15 | 2–6 个目标，各 5–45 Hz。设置范围是示例程序的数学约束，不是视觉刺激建议 |
+| `commands` | left、right、up、down | 与目标逐个对应。`grid` 只接受这四个方向，其他命令选 `console` |
+| `window_s`、`step_s` | 2、0.5 | 窗长 1–4 秒，步长 0.1–1 秒。都必须对应整数个采样点 |
+| `harmonics` | 2 | 1–3。参考频率及各次谐波须低于采样率的一半，彼此至少相隔 `1 / window_s` Hz |
+| `min_score`、`min_margin` | 0.55、0.10 | 最高分和领先第二名的分差都必须过线，取值大于 0 且不超过 1 |
+| `confirm_windows` | 2 | 1–5 次连续达标才发出一次命令。持续选中不会连发 |
+
+这些默认值用于合成演练。换设备或任务后要独立验证。默认的第 1 窗需要 500 个连续采样点，第 2 窗再增加 125 点，首次动作最早在第 5 步。信号失效会清空旧窗口。用 `python main.py --scenario dropout --jsonl` 查看判定，检查中断前后是否重新预热。没有动作时看 `uncertain` 和 `confirming`，先检查信号、频率和分差。
+
+### 应用怎样接收命令
+
+在项目目录中运行这个最短示例。`steps` 只产生合成样本。输入为时间在前的二维微伏数组，每次推入一步。若采样中断，要显式传入 `None`。
+
+```python
+from ssvep.decision import Controller
+from ssvep.settings import normalize
+from ssvep.synthetic import steps
+
+config = normalize({})
+controller = Controller(config)
+for rows in steps(config, "sequence"):
+    frame = controller.push(rows)
+    if frame["command"] is not None:
+        print(frame["command"])
+```
+
+完整的释放逻辑见 [main.py](../starter/main.py)。用不同的控制端可以得到游戏、阅读器或自己的界面。自定义代码应由开发者本地审阅并运行。DSH 的核对工具只比较已安装的内核及参数，试跑不会执行项目里的 Python 文件。
+
+## 做一次可重复的实验
+
+1. **先定标签。** 有已知目标时生成带标记计划。只观察波形特征时加 `--unmarked`，不会给样本猜标签。改变计划或配置后重新生成试次。每条命令使用新的输出文件名，避免混用。
+2. **再试合成输入。** 每个试次由独立生成的合成信号经 CCA 计算出分数，程序只保存计划、来源和分数。它没有验证用户的设备或真实响应。
+3. **按轮验证。** 至少 3 个完整轮次。每次只在其余轮次上计算每类中心，用留出的整轮测试。拒判计为错误。报告列出每折的计数、混淆矩阵、拒判数和各类别召回率。矩阵行为真实标签，列为预测标签。
+4. **再全量拟合。** 模板要求总正确率至少 70%，且每类召回率至少 50%。这是示例门槛，不是科学结论。验证不通过、缺标签、跨轮重复向量、报告与当前配置或数据不一致时停止。模型仅用于离线预测，未自动接管实时控制。
+
+```sh
+python experiment.py plan --runs 3 --repeats 2 --seed 42 --out plan.json
+python experiment.py simulate --plan plan.json --out synthetic.json
+python experiment.py validate --data synthetic.json --out validation.json
+python experiment.py fit --data synthetic.json --report validation.json --out model.json
+```
+
+在四目标项目中运行 `python experiment.py predict --model model.json --scores 0.1 0.2 0.8 0.03`。这些是各目标的分数，不是原始电压。预测只输出文字。模型摘要用于发现意外变化，不能证明试次来源或真实独立性。实际实验须自行保证各轮没有重复记录、重叠窗口或同一数据的变体，调参后另留独立数据评估。
+
+## 接入已经准备好的实验
+
+| 顺序 | 谁来做 | 通过条件 |
+| --- | --- | --- |
+| 1. 连接 | 操作者在 Studio | 设备已连接，采集模式、采样率和通道与计划相符 |
+| 2. 检查信号 | 操作者在 Studio | 排查接触、掉线、饱和、工频和明显伪迹，确认允许采集和共享 |
+| 3. 开启共享 | 操作者在可信网络 | 只分享必要的通道，在本机运行 `python main.py --list-sources` 核对来源 |
+| 4. 接收预检 | 项目终端 | `python experiment.py check --source-id "SOURCE_ID"` 能收到一整窗连续、及时、数值合格的样本 |
+| 5. 逐试次采集 | 操作者和外部范式 | 核对每一项外部目标后再确认。程序重新订阅并计算一窗分数，缺步、中断或取消不交付部分试次 |
+| 6. 验证和拟合 | 项目终端 | 仅使用本批带标记试次。换参数、数据或通道后重做验证 |
+| 7. 结束 | 操作者 | 停止订阅，关闭 Studio 的 LSL 共享，妥善保存或按需删除实验文件 |
+
+在虚拟环境安装 `python -m pip install -r requirements-live.txt`，并确保能加载 liblsl。`SOURCE_ID` 只在本机替换。接收器拒绝找不到或重复的来源 ID，并按通道名和采样率核对。不要把来源、参与者信息、试次、分数或模型传入对话。LSL 可能被同一网络中的其他接收器发现。
+
+```sh
+python experiment.py collect --plan plan.json --source-id "SOURCE_ID" --out local.json
+python experiment.py validate --data local.json --out local-validation.json
+python experiment.py fit --data local.json --report local-validation.json --out local-model.json
+```
+
+本地输入标为 `local`，它也可能来自模拟发布器。程序不能从传输状态证明设备真实性。`collect` 是操作者逐次确认后取窗，重新发现和订阅会引入延迟。标签只表达计划目标，不能当作测得的刺激时间。
+
+对于已有事件时标的记录，先在本地按正确时钟对齐，由调用方检查事件顺序和采样连续性，然后使用 `ssvep.collection.scores_from_epochs(plan, config, epochs)`。每一项须是一个完整采样窗，顺序与 `plan["trials"]` 一致。请查看 [LSL 的时间同步说明](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)。
+
+如果只想实时运行免训练控制器，预检后用 `python main.py --live "SOURCE_ID"`。断流时停止动作，绝不替换为合成输入。按 Ctrl+C 退出。高采样率、长窗口、多通道和短步长组合需在目标机器实测处理延迟。
+
+## 算法和边界
+
+识别器去均值和线性趋势，按各个目标构造正弦、余弦及谐波参照，求多通道与参照空间的最大典型相关系数。方法背景见 [Lin 等人的论文](https://pubmed.ncbi.nlm.nih.gov/17152442/)。可选监督示例在这些特征上使用最近类中心，分组方式参见 [留一组验证](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.LeaveOneGroupOut.html)。实现仅使用 Python 标准库。
+
+实时接收预检覆盖采样连续性、单位、平线及极端振幅等基本条件，不能替代设备检查。软件不输出视觉刺激，不控制外部硬件，也不能用来判断健康状况。

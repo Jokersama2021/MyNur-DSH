@@ -1,0 +1,198 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Create standalone projects. No imports from the destination, even for simulation."""
+
+from collections import Counter
+import json
+from pathlib import Path
+
+from projects import ToolError, _check_directory, _check_root, _project_id, _read_regular
+from ssvep.settings import DEFAULTS, load_config, normalize
+from ssvep.synthetic import SCENARIOS, run_demo
+
+
+PRESETS = ("grid", "reader")
+_ROOT = Path(__file__).resolve().parent
+_LIMIT = 96 * 1024
+_CONFIG_LIMIT = 16 * 1024
+# Ship the runtime, not the MCP host, test fixtures or local development files.
+_CORE = {
+    **{f"ssvep/{name}.py": f"ssvep/{name}.py" for name in (
+        "__init__", "settings", "engine", "decision", "live", "synthetic",
+        "paradigm", "training", "preflight", "collection",
+    )},
+    **{name: "starter/" + name for name in ("main.py", "selftest.py", "experiment.py")},
+    **{name: name for name in ("mynur_signal.py", "requirements-live.txt")},
+}
+_GUIDES = {"README.md": "starter/README.md", "LICENSE": "LICENSE", "NOTICE": "NOTICE"}
+_CONTROLS = {"grid": "starter/controls.py", "reader": "examples/reader/controls.py"}
+
+
+def catalogue():
+    return {
+        "presets": list(PRESETS),
+        "defaults": normalize({}),
+        "scenarios": list(SCENARIOS),
+        "editable": ["config.json", "controls.py"],
+        "experiments": ["unmarked", "marked"],
+        "device_access": False,
+    }
+
+
+def _installed(relative):
+    try:
+        path = _ROOT / relative
+        for folder in Path(relative).parents:
+            _check_directory(_ROOT / folder)
+        data = _read_regular(path, _LIMIT, installed=True)
+        data.decode("utf-8")
+        if data.strip():
+            return data.replace(b"\r\n", b"\n")
+    except (OSError, UnicodeError, ToolError):
+        pass
+    raise ToolError("template_unavailable", "项目模板缺失或损坏，请检查插件安装目录。")
+
+
+def _parameters(options, preset):
+    if preset not in PRESETS:
+        raise ToolError("invalid_preset", "请选择 grid 或 reader。")
+    if not isinstance(options, dict):
+        raise ToolError("invalid_config", "config 必须是 JSON 对象。")
+    if preset == "reader":
+        try:
+            defaults = load_config(_installed("examples/reader/config.json").decode("utf-8"))
+        except ValueError:
+            raise ToolError("template_unavailable", "阅读器模板缺失或损坏，请检查插件安装目录。") from None
+        options = {**defaults, **options}
+    try:
+        config = normalize(options)
+    except ValueError as exc:
+        raise ToolError("invalid_config", str(exc)) from None
+    _check_adapter(preset, config)
+    return config
+
+
+def _check_adapter(preset, config):
+    if preset == "reader" and (config["commands"] != ["previous", "next"]
+                               or config["adapter"] != "console"):
+        raise ToolError("invalid_config", "阅读器需使用 console 和按顺序排列的 previous、next 两个命令。")
+
+
+def _create(root, project_id, config, preset):
+    # Read the whole allowlist before reserving the destination.
+    sources = {**_CORE, **_GUIDES, "controls.py": _CONTROLS[preset]}
+    payloads = {target: _installed(source) for target, source in sources.items()}
+    payloads["config.json"] = (json.dumps(config, ensure_ascii=False, indent=2,
+                                         allow_nan=False) + "\n").encode("utf-8")
+    _check_root(root, create=True)
+    folder = root / project_id
+    try:
+        folder.mkdir(mode=0o700)
+    except FileExistsError:
+        raise ToolError("already_exists", "作品目录已存在，请换一个 project_id。") from None
+    _check_directory(folder)
+    (folder / "ssvep").mkdir(mode=0o700)
+    for name, payload in payloads.items():
+        path = folder / name
+        _check_directory(path.parent)
+        with path.open("xb") as output:
+            output.write(payload)
+
+
+def _inspect(root, project_id):
+    _check_root(root, create=False)
+    folder = root / project_id
+    _check_directory(folder)
+    try:
+        _check_directory(folder / "ssvep")
+        data = _read_regular(folder / "config.json", _CONFIG_LIMIT)
+        try:
+            config = load_config(data.decode("utf-8"))
+        except UnicodeError:
+            raise ToolError("invalid_config", "请把 config.json 保存为 UTF-8。") from None
+        except ValueError as exc:
+            raise ToolError("invalid_config", str(exc)) from None
+        for target, source in _CORE.items():
+            if _read_regular(folder / target, _LIMIT).replace(b"\r\n", b"\n") != _installed(source):
+                raise ToolError("core_changed", f"{target} 与当前模板不一致。请保留原件，另建项目对照。")
+        code = _read_regular(folder / "controls.py", _LIMIT).replace(b"\r\n", b"\n")
+        adapter = next((key for key, name in _CONTROLS.items() if code == _installed(name)), "custom")
+        _check_adapter(adapter, config)
+    except FileNotFoundError:
+        raise ToolError("incomplete_project", "缺少配置、控制端或识别文件，请核对作品目录。") from None
+    return config, adapter
+
+
+def _simulate(config, scenario):
+    if scenario not in SCENARIOS:
+        raise ToolError("invalid_scenario", "请选择 sequence、idle、dropout 或 ambiguous。")
+    frames = run_demo(config, scenario)
+    return {
+        "origin": "synthetic", "scenario": scenario, "steps": len(frames),
+        "states": dict(Counter(frame["state"] for frame in frames)),
+        "actions": [{"step": i, "command": frame["command"]}
+                    for i, frame in enumerate(frames, start=1) if frame["state"] == "active"],
+        "device_checked": False,
+    }
+
+
+def _rehearse(config, markers):
+    from ssvep.paradigm import make_plan, synthetic_dataset
+    from ssvep.training import fit_validated, validate_runs
+
+    if type(markers) is not bool:
+        raise ToolError("invalid_markers", "markers 只能是布尔值 true 或 false。")
+    plan = make_plan(config, markers=markers)
+    data = synthetic_dataset(plan, config)
+    result = {
+        "origin": "synthetic", "markers": markers, "runs": plan["runs"],
+        "trials": len(data["trials"]), "device_checked": False,
+        "local_prerequisites": ["connect_device", "check_signal_in_studio",
+                                "enable_lsl_with_permission", "check_selected_source"],
+        "validation": None, "fit": False, "model_saved": False,
+    }
+    if not markers:
+        result["next"] = "无标签演练完成。可以用免训练 CCA，监督训练另需带标记的独立轮次。"
+        return result
+    report = validate_runs(data, config)
+    result["validation"] = {key: report[key] for key in (
+        "method", "accuracy", "passed", "recall", "confusion", "abstentions",
+    )}
+    if report["passed"]:
+        fit_validated(data, config, report)
+        result["fit"] = True
+        result["next"] = "合成数据已按轮验证并在内存拟合。真实采集前仍需在本机逐项检查。"
+    else:
+        result["next"] = "合成验证未通过，请核对目标频率、得分门槛与分差后再试。"
+    return result
+
+
+def run_ssvep_tool(root, name, args):
+    """Run installed code only. Never load a user's recording, report or model."""
+    project_id = _project_id(args.get("project_id"))
+    if name == "create_ssvep_project":
+        adapter = args.get("preset", "grid")
+        config = _parameters(args.get("config", {}), adapter)
+        _create(root, project_id, config, adapter)
+    else:
+        config, adapter = _inspect(root, project_id)
+    # Deliberately omit local channel names, custom code, paths and samples.
+    result = {
+        "ok": True, "project_id": project_id, "entry": project_id + "/main.py",
+        "controller": adapter, "controller_executed": False,
+        "channel_count": len(config["channels"]),
+        "parameters": {key: config[key] for key in DEFAULTS if key != "channels"},
+    }
+    if adapter == "custom":
+        result["notice"] = "控制端已修改。仅核对内核和参数，未执行或验证 controls.py。"
+    try:
+        if name == "validate_ssvep_project":
+            result.update(valid=True, scope="core_and_config")
+        elif name == "simulate_ssvep_project":
+            result.update(_simulate(config, args.get("scenario", "sequence")))
+        elif name == "rehearse_experiment":
+            result.update(_rehearse(config, args.get("markers", True)))
+        elif name != "create_ssvep_project":
+            raise ToolError("invalid_tool", "未知的项目工具。")
+    except ValueError:
+        raise ToolError("simulation_failed", "合成试跑未完成，请核对频率、通道和窗口设置。") from None
+    return result

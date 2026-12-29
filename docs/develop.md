@@ -8,7 +8,7 @@
 python create.py dawn --template lighthouse --title 破晓 --palette sunset --threshold 0.6 --goal 5 --output-root ./games
 ```
 
-打开 `games/dawn/index.html`。切换场景会从头开始。先比较「稳定信号」与「中途断流」。默认规则下，前四秒不显示分数，第五秒首次计分。在第 8、9 秒断流的场景中，下一次可计分的窗口最早在第 14 秒形成。
+打开 `games/dawn/index.html`。切换场景会从头开始。灯塔先比较「稳定信号」与「中途断流」。赛车对应「模拟 · 稳定信号」与「模拟 · 信号中断」。默认规则下，前四秒不显示分数，第五秒首次计分。在第 8、9 秒断流的场景中，下一次可计分的窗口最早在第 14 秒形成。
 
 | 参数 | 支持的值 |
 | --- | --- |
@@ -73,7 +73,18 @@ run_control(timeline("mixed"), draw, clear, turn_on=0.80, turn_off=0.65)
 - `tick` 从 1 开始。`valid` 是有效秒数，最多 5。
 - `warming`、`poor_quality`、`dropout` 的 `score` 为 `null`。只有 `ready` 时拿分数驱动控件。不要沿用中断前的值或把空值当成零。
 - 这是 `mixed` 的一帧合成示例，真实接入不保证相同数值。模拟的 36 秒会快速迭代；做动画时由渲染循环按每秒一帧播放。
-- 自己已有采样数组时，可用 `SignalConverter(rate_hz).update(samples_uv, timestamps, now=now)`。每批约一秒，单通道，单位 µV，样点时间与 `now` 同一秒制时钟。发生间隙时继续报告空批次。
+- 自己已有采样数组时，为每个输入流建一个转换器并跨批次复用。每批约一秒，单通道，单位 µV，样点时间与 `now` 用同一秒制时钟。出现间隙时继续报告空批次。每批重建会让五秒窗口一直处于预热。
+
+```python
+from mynur_signal import SignalConverter
+
+def levels(rate_hz, batches):
+    converter = SignalConverter(rate_hz)
+    for samples_uv, timestamps, now in batches:
+        yield converter.update(samples_uv, timestamps, now=now)
+```
+
+要区分多个目标和命令，请改用 [SSVEP 模板](ssvep.md)。这一节的单通道电平示例只测振幅。
 
 ## 接入 Studio
 
@@ -115,6 +126,7 @@ with closing(frames("SOURCE_ID", "CH1")) as stream:
 ## 宿主安装与排错
 
 - 已有 DSH 时，在插件所在的配置中安装。`dsh --profile web --dump-config` 的本地输出应包含 `mynur-games`。重启同一配置再查看工具。不要公开完整配置。
+- 源码、配置和管道输出统一使用 UTF-8。调用方用 `subprocess.run` 捕获重定向输出时，请指定 `encoding="utf-8"`。
 - 默认启动 `python3`，Windows 优先使用 `py -3`，找不到启动器时尝试 `python.exe`。可在开启 DSH 前设置 `MYNUR_HARNESS_PYTHON` 为解释器绝对路径，`MYNUR_HARNESS_OUTPUT` 为独立本地输出目录的绝对路径。宿主同名配置 `python` 与 `outputRoot` 优先。
 - 输出目录不接受软链接、Windows 重解析点或 UNC 路径。Windows 保留设备名、末尾句点或空格请换名。
 - 看不到输入时，先确认 Studio 开启了正确的通道，接收环境能加载 liblsl，再用 `--list` 核对源。多个同名流请检查唯一 ID。真实输入中断时不会自动换成模拟输入。
@@ -124,7 +136,10 @@ with closing(frames("SOURCE_ID", "CH1")) as stream:
 ```sh
 python -I -B -X utf8 -m unittest discover -s tests
 npm pack --ignore-scripts
+python tools/build_examples.py ./dist/examples
 ```
+
+最后一条命令从新生成的项目构建两份离线 ZIP，需选择尚不存在的输出目录。
 
 宿主测试需要本地已安装 `@deepseek-ai/dsh` 的 npm 项目，能从它解析相应的 Cordis、工具与 MCP 组件。第二个参数可指定解包后的插件目录。测试使用临时项目，无需模型推理。
 

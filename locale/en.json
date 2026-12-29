@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "MyNur Signal Games",
-    "description": "Create, verify and simulate offline games with synthetic signals."
+    "title": "MyNur BCI projects",
+    "description": "Build games and SSVEP controls, rehearse experiments offline and optionally connect a local LSL stream."
   }
 }

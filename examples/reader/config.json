@@ -1,0 +1,13 @@
+{
+  "sample_rate_hz": 250,
+  "channels": ["CH1", "CH2"],
+  "frequencies_hz": [10, 12],
+  "commands": ["previous", "next"],
+  "window_s": 2,
+  "step_s": 0.5,
+  "harmonics": 2,
+  "min_score": 0.55,
+  "min_margin": 0.1,
+  "confirm_windows": 2,
+  "adapter": "console"
+}

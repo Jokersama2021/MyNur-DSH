@@ -34,11 +34,11 @@ export function apply(ctx, config = {}) {
     args: [...prefix, '-I', '-B', '-X', 'utf8', server, '--output-root', output],
   })
 
-  // Older or minimal profiles can still use the four tools without a skills service.
+  // Older or minimal profiles can still use all tools without a skills service.
   ctx.inject(['skills'], scope => {
     scope.skills.register({
       name: 'mynur-develop',
-      description: '用 MyNur 搭建离线信号游戏、调试合成输入或开发本地 LSL 应用。Build signal games and apps with MyNur.',
+      description: '用 MyNur 制作信号游戏、SSVEP 控制应用，演练打标、按轮验证和本地 LSL 接入。Build MyNur games and SSVEP projects.',
       source: 'bundled',
       content: readFileSync(new URL('./docs/mynur-develop.md', import.meta.url), 'utf8'),
     })

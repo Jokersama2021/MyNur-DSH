@@ -19,7 +19,7 @@ INIT = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
     "clientInfo": {"name": "offline-test", "version": "1"}}}
 INITIALIZED = {"jsonrpc": "2.0", "method": "notifications/initialized"}
 LIST = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
-SCRIPTS = ("server.py", "projects.py", "signals.py")
+SCRIPTS = ("server.py", "projects.py", "signals.py", "ssvep_projects.py")
 
 
 def call(name, **arguments):
@@ -86,6 +86,7 @@ class EngineTests(unittest.TestCase):
         self.plugin = self.work / "插件 空格"
         self.templates = self.plugin / "templates"
         self.templates.mkdir(parents=True)
+        shutil.copytree(HERE / "ssvep", self.plugin / "ssvep", ignore=shutil.ignore_patterns("__pycache__"))
         for filename in SCRIPTS:
             shutil.copyfile(HERE / filename, self.plugin / filename)
         for key in ("lighthouse", "racer"):
@@ -139,9 +140,11 @@ class EngineTests(unittest.TestCase):
                         self.assertEqual(response["id"], request["id"])
                 tools = response["result"]["tools"]
                 self.assertEqual([t["name"] for t in tools], [
-                    "list_templates", "create_project", "validate_project", "simulate_project"])
+                    "list_templates", "create_project", "validate_project", "simulate_project",
+                    "create_ssvep_project", "validate_ssvep_project",
+                    "simulate_ssvep_project", "rehearse_experiment"])
                 self.assertEqual([t["annotations"]["readOnlyHint"] for t in tools],
-                                 [True, False, True, True])
+                                 [True, False, True, True, False, True, True, True])
                 self.assertTrue(all(not t["inputSchema"]["additionalProperties"] for t in tools))
                 self.assertEqual(p.communicate(timeout=6), (b"", b""))
                 self.assertEqual(p.returncode, 0)
@@ -178,7 +181,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual([r.get("error", {}).get("code") for r in replies], [
             None, None, -32002, -32002, -32601, -32002, None,
             None, -32002, None, -32602, -32002, None, None])
-        self.assertEqual(len(replies[-1]["result"]["tools"]), 4)
+        self.assertEqual(len(replies[-1]["result"]["tools"]), 8)
         self.assertFalse(self.root.exists())
 
     def test_client_closing_stdout_exits_cleanly_and_stops_processing(self):

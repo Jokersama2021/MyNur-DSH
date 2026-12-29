@@ -18,6 +18,7 @@ sdk = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sdk)
 
 RATE = 250
+UNIX_EPOCH = 1_800_000_000
 
 
 def batch(second, amplitude=25):
@@ -25,6 +26,13 @@ def batch(second, amplitude=25):
     values = [100 + amplitude, 100 - amplitude] * (RATE // 2)
     times = [second - 1 + i / RATE for i in range(RATE)]
     return values, times
+
+
+def chunk(tick, origin):
+    """One second of 13-column data whose last sample is 100 ms old at pull."""
+    values, _ = batch(tick)
+    stamps = [origin + tick - 0.1 - (RATE - 1 - i) / RATE for i in range(RATE)]
+    return [[x] * 13 for x in values], stamps
 
 
 class SignalConverterTests(unittest.TestCase):
@@ -81,6 +89,47 @@ class SignalConverterTests(unittest.TestCase):
         converter = sdk.SignalConverter(RATE)
         self.assertEqual(converter.update(None, None, now=1)["state"], "dropout")
 
+    def test_inclusive_age_and_strict_order_at_both_clock_scales(self):
+        for origin in (10_000, UNIX_EPOCH):
+            values, stamps = batch(origin + 1)
+            for age, valid in ((-0.020001, 0), (-0.02, 1), (0.2, 1), (0.200001, 0)):
+                with self.subTest(origin=origin, age=age):
+                    converter = sdk.SignalConverter(RATE)
+                    result = converter.update(values, stamps, now=stamps[-1] + age)
+                    self.assertEqual(result["valid"], valid)
+            for gap, valid in ((0, 0), (0.05, 1), (0.050001, 0)):
+                with self.subTest(origin=origin, gap=gap):
+                    cut = 100
+                    shifted = stamps[:cut] + [
+                        stamps[cut - 1] + gap + i / RATE for i in range(RATE - cut)
+                    ]
+                    converter = sdk.SignalConverter(RATE)
+                    result = converter.update(values, shifted, now=shifted[-1])
+                    self.assertEqual(result["valid"], valid)
+
+    def test_batch_size_duration_and_update_cadence_boundaries(self):
+        for count in (84, 85, 115, 116):
+            with self.subTest(count=count):
+                converter = sdk.SignalConverter(100)
+                stamps = [UNIX_EPOCH + i / 100 for i in range(count)]
+                result = converter.update([(-1) ** i for i in range(count)], stamps, now=stamps[-1])
+                self.assertEqual(result["valid"], int(85 <= count <= 115))
+        for span, valid in ((0.849999, 0), (0.85, 1), (1.15, 1), (1.150001, 0)):
+            with self.subTest(span=span):
+                converter = sdk.SignalConverter(100)
+                stamps = [UNIX_EPOCH + i * (span - 0.01) / 99 for i in range(100)]
+                result = converter.update([1, -1] * 50, stamps, now=stamps[-1])
+                self.assertEqual(result["valid"], valid)
+        for delta, valid in ((0.979999, 0), (0.98, 2), (1.2, 2), (1.200001, 0)):
+            with self.subTest(delta=delta):
+                converter = sdk.SignalConverter(RATE)
+                values, stamps = batch(UNIX_EPOCH + 1)
+                # Keep the last sample's age strictly inside the bounds.
+                now = stamps[-1] + (0.03 if delta < 1 else -0.01)
+                self.assertEqual(converter.update(values, stamps, now=now)["valid"], 1)
+                result = converter.update(*batch(UNIX_EPOCH + 2), now=now + delta)
+                self.assertEqual(result["valid"], valid)
+
 
 def synthetic_source(*, name="MyNur EEG", source_id="synthetic", manufacturer=None):
     info = Mock()
@@ -117,6 +166,73 @@ class LiveAdapterTests(unittest.TestCase):
         lazy_import = patch.object(sdk, "_pylsl", return_value=self.lsl)
         self.load = lazy_import.start()
         self.addCleanup(lazy_import.stop)
+
+    def replay(self, chunks, *, slow_tick=None):
+        tick, elapsed = 0, 0.0
+
+        def pull(**kwargs):
+            nonlocal tick, elapsed
+            tick += 1
+            elapsed = 0.0
+            return chunks[tick - 1]
+
+        def correction(**kwargs):
+            nonlocal elapsed
+            if tick == slow_tick:
+                elapsed += 0.15
+            return 0.5
+
+        self.inlet.pull_chunk.side_effect = pull
+        self.inlet.time_correction.side_effect = correction
+        self.lsl.local_clock.side_effect = lambda: tick + elapsed + 0.5
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = False
+        stop.wait.side_effect = [False] * len(chunks) + [True]
+        with patch.object(sdk, "time", side_effect=lambda: UNIX_EPOCH + tick + elapsed):
+            return list(sdk.frames("synthetic", "CH1", stop=stop))
+
+    def test_corrected_now_includes_time_spent_waiting_for_sync(self):
+        for origin in (0, UNIX_EPOCH):
+            with self.subTest(origin=origin):
+                results = self.replay([chunk(t, origin) for t in range(1, 11)], slow_tick=5)
+                self.assertEqual([f["valid"] for f in results], [1, 2, 3, 4, 0, 1, 2, 3, 4, 5])
+                self.assertEqual(results[4], dict(tick=5, state="dropout", valid=0, score=None))
+                self.assertEqual(results[-1], dict(tick=10, state="ready", valid=5, score=0.5))
+
+    def test_invalid_first_batch_cannot_pin_the_wrong_epoch(self):
+        rows, stamps = chunk(1, 0)
+        good = [chunk(t, UNIX_EPOCH) for t in range(2, 7)]
+        for invalid in (([], []), (rows[:1], [0]), (rows[:1], [-1]), (rows[:1], [math.nan]),
+                        (rows[:1], stamps[-1:]), (rows, [math.nan] + stamps[1:]),
+                        ([[0] * 13] * RATE, stamps), ([[1]] * RATE, stamps)):
+            with self.subTest(count=len(invalid[0]), tail=invalid[1][-1:]):
+                results = self.replay([invalid, *good])
+                self.assertEqual([f["valid"] for f in results], [0, 1, 2, 3, 4, 5])
+                self.assertEqual(results[-1]["score"], 0.5)
+
+    def test_chosen_clock_stays_pinned_across_a_gap(self):
+        for first, other in ((0, UNIX_EPOCH), (UNIX_EPOCH, 0)):
+            with self.subTest(first=first):
+                results = self.replay([chunk(1, first), ([], []), chunk(3, other), chunk(4, first)])
+                self.assertEqual([f["valid"] for f in results], [1, 0, 0, 1])
+
+    def test_invalid_sync_never_opens_a_stream_and_cancellation_stops_retry(self):
+        self.inlet.time_correction.return_value = math.nan
+        with self.assertRaises(RuntimeError):
+            next(sdk.frames("synthetic", "CH1"))
+        self.assertEqual(self.inlet.time_correction.call_count, 8)
+        self.inlet.open_stream.assert_not_called()
+        self.inlet.close_stream.assert_called_once()
+        stop = Event()
+
+        def cancel(**kwargs):
+            stop.set()
+            return 0.5
+
+        self.inlet.time_correction.side_effect = cancel
+        self.assertEqual(list(sdk.frames("synthetic", "CH1", stop=stop)), [])
+        self.inlet.open_stream.assert_not_called()
+        self.assertEqual(self.inlet.close_stream.call_count, 2)
 
     def test_discovery_reads_only_metadata(self):
         for name in ("MyNur EEG", "EEG_Stream"):

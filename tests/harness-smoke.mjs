@@ -12,7 +12,10 @@ const entry = host.resolve(resolve(process.argv[3] ?? join(import.meta.dirname, 
 const { Context } = host('@deepseek-ai/cordis')
 const { NativeToolRegistry } = host('@deepseek-ai/dsh-tools/pipeline')
 const prefix = 'mcp__mynur__'
-const names = ['create_project', 'list_templates', 'simulate_project', 'validate_project']
+const names = [
+  'create_project', 'create_ssvep_project', 'list_templates', 'rehearse_experiment',
+  'simulate_project', 'simulate_ssvep_project', 'validate_project', 'validate_ssvep_project',
+]
 
 test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout: 30_000 }, async t => {
   const ctx = new Context()
@@ -77,6 +80,22 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
     assert.equal(await readFile(page, 'utf8'), html, `Duplicate creation modified ${project_id}`)
     t.diagnostic(`${template_id} validated, simulated ${frames.length} frames and rejected duplicate creation`)
   }
+
+  const reader = { project_id: 'reading' }
+  const created = await call('create_ssvep_project', { ...reader, preset: 'reader' })
+  assert.equal(created.entry, 'reading/main.py')
+  assert.equal((await call('validate_ssvep_project', reader)).valid, true)
+  const demo = await call('simulate_ssvep_project', reader)
+  assert.equal(demo.device_checked, false)
+  assert.deepEqual(demo.actions.map(a => a.command), ['previous', 'next'])
+  const marked = await call('rehearse_experiment', reader)
+  assert.equal(marked.origin, 'synthetic')
+  assert.equal(marked.fit, true)
+  const plain = await call('rehearse_experiment', { ...reader, markers: false })
+  assert.equal(plain.fit, false)
+  assert.equal(plain.validation, null)
+  await call('create_ssvep_project', reader, 'MCP_TOOL_ERROR')
+  t.diagnostic('Reader created, checked and exercised on synthetic input, with and without markers')
 
   await plugin.dispose()
   assert.deepEqual(ctx.mcpManager.list(), [])
