@@ -43,7 +43,12 @@ try {
     assert.equal(await page.inputValue('#cursor'),String(from));
     assert(await page.locator('#cursor:focus').count());
   };
+  const noResults = async ()=>{
+    assert(await page.isHidden('#recap'));
+    assert.equal(await page.textContent('#results'),'');
+  };
   const fresh = async ()=>{
+    await noResults();
     await check(1,85,26);
     for (const n of [2,3]) assert(await number(n).isDisabled());
   };
@@ -194,6 +199,7 @@ try {
   await check(3,0,16,81);
   // The workshop keeps the solved threshold even after earlier answers change.
   const checkRetry = async numbers=>{
+    await noResults();
     assert((await page.textContent('#why')).includes('第 '+numbers+' 题'));
     assert.match(await page.textContent('#why'),/81%/);
     assert.match(await page.textContent('#next'),/清空/);
@@ -232,9 +238,34 @@ try {
   assert.doesNotMatch(await page.textContent('#next'),/清空/);
   assert(await page.isHidden('#retry'));
   await primary('workshop');
+  await page.keyboard.press('Tab');
+  assert(await page.locator('#next:focus').count());
+  await page.keyboard.press('Tab');
+  assert(await page.locator('#recap:focus').count());
+  assert(await page.isHidden('#results'));
+  await page.keyboard.press('Enter');
+  const rows = await page.locator('#results li').allTextContents();
+  assert.equal(rows.length,3);
+  assert.match(rows[0],/85%.*84%.*26 秒/);
+  assert.match(rows[1],/81%.*22 秒.*81\.8%.*早 4 秒/);
+  assert.match(rows[2],/15 秒.*无分数.*0%.*这一秒.*不能得星/);
+  assert(await page.locator('#results').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
+  await check(3,0,16,81);
+  await page.keyboard.press('Space');
+  assert(await page.locator('#recap:focus').count());
+  assert(await page.isHidden('#results'));
+  await page.emulateMedia({media:'print'});
+  assert(await page.isVisible('#results') && await page.isHidden('#workshop'));
+  await page.emulateMedia({media:'screen'});
+  await page.reload();
+  await check(3,0,16,81);
+  assert(await page.isHidden('#results'));
+  await page.tap('#recap');
+  assert(await page.isVisible('#results'));
   // Correcting the last answer must not put restart under the previous workshop target.
   await page.tap('#yes');
   await check(3,0,15);
+  await noResults();
   const link = await page.locator('#workshop').boundingBox();
   await page.tap('#no');
   await check(3,0,15,81);

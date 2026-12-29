@@ -48,22 +48,24 @@ try {
         await page.waitForFunction(hash => location.hash === hash, hash);
       }
       await page.locator('#title').fill('未下载的草稿');
-      page.once('dialog', dialog => {
-        prompts.push(dialog.type());
-        return dialog.dismiss();
-      });
-      await page.locator(back).press('Enter');
+      // A pending sandbox frame swap can cancel Chrome's native leave prompt.
+      await page.frameLocator('#game[title*="未下载的草稿"]').locator('#target').waitFor({state:'attached'});
+      const leave = accept=>Promise.all([
+        page.waitForEvent('dialog').then(dialog=>{
+          prompts.push(dialog.type());
+          return accept ? dialog.accept() : dialog.dismiss();
+        }),
+        page.locator(back).press('Enter')
+      ]);
+      await leave(false);
       assert.equal(await page.evaluate(() => location.hash), '#play');
       assert.equal(await page.inputValue('#title'), '未下载的草稿');
       assert.deepEqual(prompts, ['beforeunload']);
-      page.once('dialog', dialog => {
-        prompts.push(dialog.type());
-        return dialog.accept();
-      });
-    }
-    await page.locator(back).press('Enter');
+      await leave(true);
+    } else await page.locator(back).press('Enter');
     await page.waitForURL(start);
     if (edit) assert.deepEqual(prompts, ['beforeunload','beforeunload']);
+    assert(await link.evaluate(a=>a===document.activeElement), name+' keyboard focus after return');
     assert.equal(await page.textContent('#question'), question);
     assert.equal(await page.textContent('#threshold'), threshold);
     await page.waitForFunction(y => Math.abs(scrollY-y) <= 1, y);
