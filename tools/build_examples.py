@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 from projects import ToolError, run_tool
 from ssvep_projects import run_ssvep_tool
 from tools.build_mcp import (
-    BundleError, _bundle_error, _configure_output, _output_directory, _publish_archive, _read, _version,
+    BundleError, _bundle_error, _configure_output, _output_directory, _publish_file, _read, _version,
 )
 
 
@@ -31,18 +31,23 @@ Both games run offline in Chinese with synthetic input. No hardware required.
 
 SSVEP = """四向移动和双目标翻页
 
-请先解压。任选 compass（棋盘）或 book（雨夜书店），在该目录打开终端，依次运行
-python selftest.py
-python main.py
-python main.py --scenario dropout
-
+解压后，在 compass（棋盘）或 book（雨夜书店）目录打开终端。
 使用 Python 3.10 或更新版本。部分系统需将 python 换成 python3。
-无需安装 DSH。默认只用合成信号，不打开网络或设备，不显示闪烁图案。
-改 config.json 换参数，改 controls.py 换动作。两个目录里的 README.md 都有实验步骤。
+先运行以下两条命令。它们使用合成信号，跳过 controls.py，无需 DSH 或设备。
 
-Extract the ZIP, open a terminal in compass or book, then run the commands above.
-Standalone Python 3.10+ examples with synthetic input and a Chinese terminal UI.
-See docs/english.md in the source repository for the experiment walkthrough.
+Extract the ZIP and open a terminal in compass or book. These two offline checks
+use Python 3.10+ and synthetic input. They skip controls.py.
+
+python selftest.py
+python main.py --scenario dropout --jsonl
+
+要看棋盘移动或书页翻动，请运行原版或先审阅改过的 controls.py，再运行 python main.py。
+改 config.json 后重新自检。翻页器需保留 adapter 为 console、commands 为 ["previous", "next"]。
+两个目录里的 README.md 都有实验步骤。
+
+To see the demo, use the original controls.py or review any edits before running
+python main.py. Keep the reader's adapter set to console and its commands in the
+order previous, next. See docs/english.md in the source repository for details.
 """
 
 
@@ -88,8 +93,8 @@ def build(output):
 
     directory = _output_directory(output, fresh=True)
     try:
-        _publish_archive(directory / f"MyNur-Games-{version}.zip", game_zip)
-        _publish_archive(directory / f"MyNur-SSVEP-{version}.zip", app_zip)
+        _publish_file(directory / f"MyNur-Games-{version}.zip", game_zip)
+        _publish_file(directory / f"MyNur-SSVEP-{version}.zip", app_zip)
     except (OSError, ValueError) as error:
         raise BundleError(f"{_bundle_error(error)} 示例包未全部生成，请勿交付本批文件。保留已有文件，换一个新目录重试。") from None
 

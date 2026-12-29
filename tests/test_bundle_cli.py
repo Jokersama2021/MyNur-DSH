@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Exercise archive paths with redirected Windows-style streams on any OS."""
+"""Exercise archive and standalone output paths with redirected Windows-style streams on any OS."""
 
 from pathlib import Path
 import subprocess
@@ -21,6 +21,51 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 
 
 class BundleCliTest(unittest.TestCase):
+    def test_output_directory_requires_explicit_dot_for_cwd(self):
+        for tool, filename in (("build_lab", "Lab.html"), ("replay_frames", "replay.json")):
+            with self.subTest(tool=tool), TemporaryDirectory() as work:
+                cmd = [sys.executable, "-IBS", ROOT / f"tools/{tool}.py"]
+                for args in (["--output-dir="], ["--output-dir", ""], ["--output-dir", " \t　"]):
+                    failed = subprocess.run([*cmd, *args], cwd=work, capture_output=True, timeout=20)
+                    self.assertEqual(failed.returncode, 2)
+                    self.assertEqual(failed.stdout, b"")
+                    self.assertIn(b"--output-dir", failed.stderr)
+                    self.assertEqual(list(Path(work).iterdir()), [])
+                result = subprocess.check_output([*cmd, "--output-dir", "."], cwd=work, timeout=20)
+                target = Path(work).resolve() / filename
+                self.assertEqual(Path(result.decode("utf-8").strip()), target)
+                self.assertTrue(target.is_file())
+
+    def test_single_file_output_matches_stdout(self):
+        cases = (("build_lab", "Lab.html"), ("replay_frames", "replay.json"),
+                 ("replay_frames", "replay.json", "--portable"),
+                 ("replay_frames", "Replay.html", "--html"),
+                 ("replay_frames", "Replay.html", "--html", "--portable"))
+        with TemporaryDirectory() as work:
+            parent = Path(work).resolve() / "private-marker 课堂 (2)"
+            for tool, filename, *args in cases:
+                with self.subTest(tool=tool, args=args):
+                    folder = parent / ("portable" if "--portable" in args else "普通")
+                    target = folder / filename
+                    cmd = [sys.executable, "-IBS", "-c", REDIRECTED, ROOT / f"tools/{tool}.py", *args]
+                    raw = subprocess.check_output(cmd, input=b"", timeout=20)
+                    self.assertTrue(raw.decode("utf-8").strip())
+                    save = [*cmd, "--output-dir", folder]
+                    path = subprocess.check_output(save, input=b"", timeout=20)
+                    self.assertEqual(Path(path.decode("utf-8").strip()), target)
+                    self.assertEqual(target.read_bytes(), raw)
+
+                    # A deterministic rebuild could overwrite an identical file unnoticed.
+                    target.write_bytes(b"keep")
+                    failed = subprocess.run(save, capture_output=True, input=b"", timeout=20)
+                    self.assertEqual(failed.returncode, 2)
+                    self.assertEqual(failed.stdout, b"")
+                    message = failed.stderr.decode("utf-8")
+                    self.assertIn("already exists", message)
+                    self.assertNotIn("private-marker", message)
+                    self.assertNotIn("Traceback", message)
+                    self.assertEqual(target.read_bytes(), b"keep")
+
     def test_utf8_output_and_private_failures(self):
         with TemporaryDirectory() as work:
             parent = Path(work).resolve() / "private-marker 课堂 (2)"

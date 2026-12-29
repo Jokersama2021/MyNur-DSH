@@ -92,7 +92,7 @@ def levels(rate_hz, batches):
 
 1. 用 [MyNur Studio](https://mynur.tech/download/) 选择模拟设备开始采集，先在可信网络里手动开启 LSL 转发。仅勾选要分享的 EEG 通道。使用真实设备时，请先取得被采集人的授权。
 2. 在独立的 Python 环境安装可选依赖。需要可加载的 liblsl，部分系统需单独安装匹配架构的 [liblsl](https://github.com/sccn/liblsl/releases)，可设置 `PYLSL_LIB` 为本机库的完整文件路径。
-3. 在本机运行以下命令，使用列出的 `source_id` 和 `channels`。示例中的 `SOURCE_ID` 与 `CH1` 应替换为你自己的值，不要把设备标识粘贴到公开讨论或对话里。
+3. 在本机运行以下命令，使用列出的 `source_id` 和 `channels`。把 `SOURCE_ID` 和 `CH1` 换成本机的值，保留引号。参数中的空格可能被拆开，错误信息也可能带有部分标识。分享诊断前请先移除设备标识和本机路径。
 
 ```sh
 python -m pip install -r requirements-live.txt
@@ -169,7 +169,17 @@ python -IBS tools/build_classroom.py --students ./dist/class
 
 从源码根目录运行 `node tests/replay-player.mjs "/path/to/classroom/Replay.html"`，将参数换成解压后的回放文件，即可离线核对回放状态和播放提示。
 
-课堂回放先用完整精度做出判定，再把合成得分保留到小数点后 10 位，按这些分数计算展示用的分差。这样可以消除不同平台数学库带来的末位差异。单独生成同一回放页可运行 `python -IBS tools/replay_frames.py --html --portable > Replay.html`。需要和示例的 `main.py --jsonl` 逐帧核对时，省略 `--portable`，保留原始分数。
+课堂回放先用完整精度做出判定，再把合成得分保留到小数点后 10 位，按这些分数计算展示用的分差。这样可以消除不同平台数学库带来的末位差异。需要和示例的 `main.py --jsonl` 逐帧核对时，省略 `--portable`，保留原始分数。
+
+单独生成工坊、课堂回放和完整精度的合成数据时，可以直接写入新目录。Windows PowerShell 5.1 的 `>` 会转换文本编码，用 `--output-dir` 可以保留原始 UTF-8 字节。
+
+```sh
+python -IBS tools/build_lab.py --output-dir ./dist/pages
+python -IBS tools/replay_frames.py --html --portable --output-dir ./dist/pages
+python -IBS tools/replay_frames.py --output-dir ./dist/pages
+```
+
+这三条命令依次生成 `Lab.html`、`Replay.html` 和 `replay.json`。旧版 PowerShell 可能把屏幕上打印的中文路径显示为乱码，文件仍按指定路径保存。已有同名文件时会停止。省略 `--output-dir` 时，程序将内容写入标准输出。若使用早期源码，没有这个选项，可以直接从课堂包取出两个网页。
 
 开发者可选做浏览器回归。测试机需已装 Chrome，Node.js 能加载 `playwright-core`。将下面的两个参数分别换成解压后的文件夹和浏览器程序路径。
 
@@ -185,7 +195,7 @@ node tests/check_workshop.mjs "/path/to/classroom" "/path/to/chrome"
 
 工坊核对原版模板和合成数据，只复制标题、主题、门槛和目标星数。滑杆每格为 1%。遇到小数门槛，工坊会先列出转换前后的合成试跑结果。例如目标为 5 星时，原作 81.8% 在第 22 秒达标，副本 82% 在第 23 秒达标。确认后才会转换，取消会保留当前草稿。下载的 HTML 是独立副本，不含原项目短名，也不会改动项目里的文件。若需沿用原门槛，可以直接用连接器打开原版项目。
 
-两款游戏的草稿只保留在当前页面。刷新或关闭前，请分别下载改过的游戏，并在浏览器的下载列表确认完成。当前开发版在任一草稿有改动时会请求浏览器显示离页提醒。浏览器可能不显示提醒，也可能在下载后仍提醒，因为工坊无法确认文件是否已保存。使用正式版 0.3.2 或固定源码 `7884c8f` 时，请勿依赖离页提醒。
+两款游戏的草稿只保留在当前页面。刷新或关闭前，请分别下载改过的游戏，并在浏览器的下载列表确认完成。当前开发版在任一草稿有改动时会请求浏览器显示离页提醒。浏览器可能不显示提醒，也可能在下载后仍提醒，因为工坊无法确认文件是否已保存。使用正式版 0.3.2 或旧源码 `7884c8f` 时，请勿依赖离页提醒。
 
 旧版生成的 HTML 可能把 84.00001% 显示为 84%。以 5 星为例，综合信号第 26 秒正好是 84%，门槛为 84% 能集齐，84.00001% 则整局只有 4 星。用 [Connect 0.3.3-rc.1](connect.md#选哪个连接器) 的 `--inspect` 可核对原门槛，原文件保持不变。正式版 0.3.2 能核对工坊导出的整数门槛副本，但无法读取「改一局」中的飞车原件。
 

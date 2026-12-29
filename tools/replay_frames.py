@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Export synthetic decisions with python tools/replay_frames.py > replay.json.
+"""Export a synthetic replay as UTF-8 JSON or HTML on stdout or use --output-dir.
 
 By default frame i is the original main.py --jsonl object. Its window ends at
 (i + 1) * config["step_s"] seconds, including gaps. The scores array follows
@@ -69,8 +69,18 @@ def render_replay(*, html=False, portable=False):
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT))
+    from projects import ToolError
+    from tools.build_mcp import _bundle_error, _configure_output, _emit_output, _output_dir_arg
+
+    _configure_output()
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--html", action="store_true", help="emit the interactive, self-contained offline player")
     cli.add_argument("--portable", action="store_true", help="use classroom precision for synthetic replay scores")
+    cli.add_argument("--output-dir", type=_output_dir_arg, metavar="DIRECTORY",
+                     help="write replay.json or Replay.html (--html) without overwriting and print its path")
     args = cli.parse_args()
-    sys.stdout.buffer.write(render_replay(html=args.html, portable=args.portable))
+    try:
+        data = render_replay(html=args.html, portable=args.portable)
+        _emit_output(args.output_dir, "Replay.html" if args.html else "replay.json", data)
+    except (OSError, ValueError, ToolError) as error:
+        cli.error(_bundle_error(error))

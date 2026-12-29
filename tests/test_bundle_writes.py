@@ -50,15 +50,15 @@ class BundleWriteTests(unittest.TestCase):
         for fail in (True, False):
             with self.subTest(raises=fail), patch.object(build_mcp.tempfile, "NamedTemporaryFile", faulty_file):
                 with self.assertRaises(OSError):
-                    build_mcp._publish_archive(self.target, memoryview(b"archive"))
+                    build_mcp._publish_file(self.target, memoryview(b"archive"))
                 self.assertEqual(list(self.folder.iterdir()), [])
 
     def test_sync_failure_leaves_name_available_for_retry(self):
         with patch.object(build_mcp.os, "fsync", side_effect=OSError("sync failed")):
             with self.assertRaisesRegex(OSError, "sync failed"):
-                build_mcp._publish_archive(self.target, b"first")
+                build_mcp._publish_file(self.target, b"first")
         self.assertEqual(list(self.folder.iterdir()), [])
-        self.assertEqual(build_mcp._publish_archive(self.target, b"retry"), self.target)
+        self.assertEqual(build_mcp._publish_file(self.target, b"retry"), self.target)
         self.assertEqual(self.target.read_bytes(), b"retry")
         self.assertEqual(list(self.folder.iterdir()), [self.target])
 
@@ -67,7 +67,7 @@ class BundleWriteTests(unittest.TestCase):
         with patch.object(build_mcp.os, "fsync", side_effect=full), \
                 patch.object(Path, "unlink", side_effect=PermissionError("locked")):
             with self.assertRaises(OSError) as raised:
-                build_mcp._publish_archive(self.target, b"test")
+                build_mcp._publish_file(self.target, b"test")
         self.assertIs(raised.exception, full)
         self.assertFalse(self.target.exists())
 
@@ -76,7 +76,7 @@ class BundleWriteTests(unittest.TestCase):
             platform.name = "posix"
             platform.link.side_effect = OSError(errno.EXDEV, "private")
             with self.assertRaisesRegex(build_mcp.BundleError, "hard links"):
-                build_mcp._publish_archive(self.target, b"test")
+                build_mcp._publish_file(self.target, b"test")
         self.assertEqual(list(self.folder.iterdir()), [])
 
     def test_link_success_with_cleanup_failure_does_not_lose_archive(self):
@@ -85,8 +85,8 @@ class BundleWriteTests(unittest.TestCase):
             platform.name = "posix"
             # Exercise the success path on Windows without requiring hard links.
             platform.link.side_effect = lambda src, dst: dst.write_bytes(src.read_bytes())
-            with self.assertRaisesRegex(build_mcp.BundleError, "Archive created"):
-                build_mcp._publish_archive(self.target, b"complete")
+            with self.assertRaisesRegex(build_mcp.BundleError, "Output created"):
+                build_mcp._publish_file(self.target, b"complete")
         self.assertEqual(self.target.read_bytes(), b"complete")
 
     def test_examples_refuse_even_an_empty_existing_directory(self):
@@ -138,12 +138,12 @@ class BundleWriteTests(unittest.TestCase):
 
         with patch.object(build_mcp.os, "fsync", side_effect=claim_name) as sync:
             with self.assertRaises(FileExistsError):
-                build_mcp._publish_archive(self.target, b"late")
+                build_mcp._publish_file(self.target, b"late")
             sync.assert_called_once()
         self.assertEqual(self.target.read_bytes(), b"winner")
         self.assertEqual(list(self.folder.iterdir()), [self.target])
         with self.assertRaises(FileExistsError):
-            build_mcp._publish_archive(self.target, b"again")
+            build_mcp._publish_file(self.target, b"again")
         self.assertEqual(self.target.read_bytes(), b"winner")
         self.assertEqual(list(self.folder.iterdir()), [self.target])
 

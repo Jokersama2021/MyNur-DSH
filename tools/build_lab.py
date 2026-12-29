@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Build an offline editor. Run python -IBS tools/build_lab.py > MyNur-Lab.html."""
+"""Build the offline editor as UTF-8 HTML on stdout or write Lab.html with --output-dir."""
 
+import argparse
 from base64 import b64encode
 from hashlib import sha256
 import json
@@ -55,5 +56,18 @@ def build_lab():
 
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT))
-    sys.stdout.buffer.write(build_lab().encode("utf-8"))
+    from projects import ToolError
+    from tools.build_mcp import _bundle_error, _configure_output, _emit_output, _output_dir_arg
+
+    _configure_output()
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--output-dir", type=_output_dir_arg, metavar="DIRECTORY",
+                     help="write Lab.html without overwriting and print its path")
+    args = cli.parse_args()
+    try:
+        data = build_lab().encode("utf-8")
+        _emit_output(args.output_dir, "Lab.html", data)
+    except (OSError, ValueError, ToolError) as error:
+        cli.error(_bundle_error(error))

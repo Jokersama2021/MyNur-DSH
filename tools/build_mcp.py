@@ -63,7 +63,7 @@ def _bundle_error(error):
         return "Check source permissions, close any open files and choose a writable local directory."
     if isinstance(error, FileNotFoundError):
         return "File or directory not found. Check the complete source package and the output drive."
-    return "Archive I/O failed. Check the source files and rebuild in a new local directory."
+    return "File I/O failed. Check the source files and rebuild in a new local directory."
 
 
 def _plain(path, kind):
@@ -121,7 +121,7 @@ def _output_directory(output, *, fresh=False):
     return directory
 
 
-def _publish_archive(destination, data):
+def _publish_file(destination, data):
     """Publish a complete same-directory file without replacing any existing name."""
     destination = Path(destination)
     stage = tempfile.NamedTemporaryFile(mode="wb", dir=destination.parent, prefix=".mynur-",
@@ -133,7 +133,7 @@ def _publish_archive(destination, data):
         with stage:
             identity = os.fstat(stage.fileno())
             if stage.write(data) != memoryview(data).nbytes:
-                raise OSError(errno.EIO, "Incomplete archive write")
+                raise OSError(errno.EIO, "Incomplete output write")
             stage.flush()
             os.fsync(stage.fileno())
         if not os.path.samestat(identity, temporary.lstat()):
@@ -165,8 +165,22 @@ def _publish_archive(destination, data):
             except OSError:
                 # Preserve the original failure when a write or publication failed.
                 if linked:
-                    raise BundleError("Archive created, but the temporary file could not be removed. "
+                    raise BundleError("Output created, but the temporary file could not be removed. "
                                       "Check directory permissions before sharing.") from None
+
+
+def _output_dir_arg(value):
+    if not value.strip():
+        raise argparse.ArgumentTypeError("Choose an output directory or use '.' for the current directory.")
+    return Path(value)
+
+
+def _emit_output(directory, name, data):
+    """Keep stdout binary by default. Avoid shell transcoding when a folder is given."""
+    if directory is None:
+        sys.stdout.buffer.write(data)
+    else:
+        print(_publish_file(_output_directory(directory) / name, data))
 
 
 def _write_bundle(output, filename, members):
@@ -180,7 +194,7 @@ def _write_bundle(output, filename, members):
             info.external_attr = 0o100644 << 16
             bundle.writestr(info, contents, compress_type=ZIP_STORED)
 
-    return _publish_archive(_output_directory(output) / filename, archive.getbuffer())
+    return _publish_file(_output_directory(output) / filename, archive.getbuffer())
 
 
 def build(output):
