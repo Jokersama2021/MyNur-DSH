@@ -37,8 +37,8 @@ try {
     };
     const cdp = await context.newCDPSession(page);
     const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints});
-    const drag = async (from, to, dy) => {
-      const box = await range.boundingBox();
+    const drag = async (from, to, dy, target=range) => {
+      const box = await target.boundingBox();
       const finger = t => ({x:box.x + (from + (to-from)*t)*box.width, y:box.y + box.height/2 + dy*t, id:1});
       await touch('touchStart', finger(0));
       for (let i=1; i<=8; i++) await touch('touchMove', finger(i/8));
@@ -55,6 +55,12 @@ try {
     await scrollOverTrack(81);
     assert.equal(await page.textContent('#goal'), '6 星');
     await tap('#reset');
+    // Dragging the confirmation button must neither scroll the draft nor accept the reset.
+    const draftY = await page.evaluate(() => scrollY);
+    await drag(.5, .5, height/5, page.locator('#replace'));
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.equal(await page.evaluate(() => scrollY), draftY, 'Do not scroll behind the confirmation');
+    assert(await page.locator('#confirm').isVisible());
     await tap('#replace');
     await scrollOverTrack(60);
     assert(await page.locator('#undoReset').isVisible());
@@ -99,6 +105,27 @@ try {
     const jump = page.locator('#toControls');
     if (width === 320) {
       await tap('#back');
+      // With a download notice, the sticky header must leave room for both ends of the game.
+      await Promise.all([page.waitForEvent('download'), tap('#download')]);
+      await jump.tap();
+      const scenario = await page.frameLocator('#game').locator('#scenario').boundingBox();
+      assert(await page.evaluate(b => b.y >= 0 && b.y+b.height <= innerHeight &&
+        document.elementFromPoint(b.x+b.width/2, b.y+b.height/2)?.id === 'game', scenario),
+        'Download notice obscures the signal selector after jumping to controls');
+      assert(await page.textContent('#notice'));
+      for (const key of ['Tab','Shift+Tab']) {
+        for (let i=0; i<12 && await page.evaluate(() => document.activeElement.id === 'game'); i++) {
+          await page.keyboard.press(key);
+        }
+        assert(await page.evaluate(() => {
+          const header = document.querySelector('header');
+          const target = document.activeElement;
+          const r = target.getBoundingClientRect();
+          return target.id !== 'game' && getComputedStyle(header).position === 'sticky' &&
+            r.top >= header.getBoundingClientRect().bottom && r.bottom <= innerHeight;
+        }), key + ' should restore the toolbar without obscuring focus');
+        await jump.press('Enter');
+      }
       const entries = await page.evaluate(() => history.length);
       for (const [game, start] of [['lighthouse','#launch'], ['racer','#go']]) {
         if (game === 'racer') {

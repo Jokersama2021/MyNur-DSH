@@ -76,6 +76,8 @@ try {
         await page.fill('#title','尚未下载的练习');
         await page.locator('#back').press('Enter');
         await page.waitForURL(lab+'?warmup=83#play');
+        // A pending sandbox frame swap can cancel Chrome's native leave prompt.
+        await page.frameLocator('#game[title*="尚未下载的练习"]').locator('#target').waitFor({state:'attached'});
         const prompts = [];
         const leave = accept=>Promise.all([
           page.waitForEvent('dialog').then(d=>{

@@ -195,13 +195,18 @@ for (const {key, config, page} of cases) {
 
     @unittest.skipUnless(shutil.which("node"), "Node.js needed for draft checks")
     def test_keep_draft_explains_when_the_title_needs_repair(self):
-        logic = re.findall(r"^  function (?:validTitle|nearestPercent|gameName|describe|replaceDraft)\(.*?^  }", self.page, re.M | re.S)
-        self.assertEqual(len(logic), 5)
+        logic = re.findall(r"^  function (?:validTitle|nearestPercent|gameName|describe|openDialog|replaceDraft)\(.*?^  }", self.page, re.M | re.S)
+        self.assertEqual(len(logic), 6)
         script = "\n".join(logic) + r"""
 const assert = require("node:assert/strict");
 const configs = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 const nodes = {}, byId = id => nodes[id] ??= {};
-const form = {}, confirm = {showModal() {}, querySelector: () => form};
+const innerWidth = 320;
+const gutter = new Map();
+const document = {documentElement: {
+  clientWidth: innerWidth, style: {setProperty: (key, value) => gutter.set(key, value)},
+}};
+const form = {}, confirm = {showModal() { this.open = true; }, querySelector: () => form};
 const openRequest = 1, key = "racer";
 const games = {};
 for (const [name, config] of Object.entries(configs)) {
@@ -211,7 +216,12 @@ for (const next of ["racer", "lighthouse"]) {
   for (const [title, valid] of [["  ", false], ["星".repeat(33), false], ["海边练习", true]]) {
     games[next].draft.title = title;
     const before = JSON.stringify(games);
+    const scrollbar = next === key ? 15 : 0;
+    document.documentElement.clientWidth = innerWidth - scrollbar;
+    confirm.open = false;
     replaceDraft(next, configs[next]);
+    assert(confirm.open);
+    assert.equal(gutter.get("--modal-gutter"), scrollbar ? "stable" : "auto");
     const [draft, incoming, hint=""] = byId("draft-summary").textContent.split("\n");
     if (valid) assert(draft.includes(title));
     else assert.match(draft, /标题.*修改/);

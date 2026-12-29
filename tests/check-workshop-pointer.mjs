@@ -74,6 +74,27 @@ try {
   assert.equal(await range.inputValue(), lighthouse);
   await range.press('ArrowRight');
   assert.equal(Number(await range.inputValue()), Number(lighthouse) + 1);
+  // Cancel a reset after rotation. The opener must still be reachable below the toolbar.
+  const reset = page.locator('#reset');
+  await page.setViewportSize({width:390, height:844});
+  await reset.evaluate(el => el.scrollIntoView({block:'center'}));
+  await reset.press('Enter');
+  await page.setViewportSize({width:568, height:320});
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#reset'), box = el.getBoundingClientRect();
+    return document.activeElement === el && box.top >= 0 && box.bottom <= innerHeight &&
+      el.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2));
+  });
+  // Move on before the queued close event. It must not pull focus back to Reset.
+  await reset.press('Enter');
+  assert.equal(await page.locator('#confirm').evaluate(async dialog => {
+    const closed = new Promise(done => dialog.addEventListener('close', done, {once:true}));
+    document.querySelector('#cancel').click();
+    document.querySelector('#title').focus();
+    await closed;
+    return document.activeElement.id;
+  }), 'title');
   assert.deepEqual(errors, []);
   console.log('Workshop mouse and keyboard draft checks passed');
 } finally {

@@ -30,7 +30,30 @@ try {
     changed:[...document.querySelectorAll('[data-changed]')].map(el => el.dataset.game),
     guarded:!window.dispatchEvent(new Event('beforeunload', {cancelable:true}))
   }));
-  async function review(a, b) {
+  const cdp = await context.newCDPSession(page);
+  async function checkDrafts(label, advice, undo = false) {
+    const button = page.getByRole('button', {name:'核对下载', exact:true});
+    const state = button.locator('#draftState');
+    assert.equal(await state.innerText(), label);
+    if (label) assert(await state.isVisible());
+    assert(await button.evaluate(el => {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      const next = document.querySelector('#reopen').getBoundingClientRect();
+      return parseFloat(style.borderWidth) > 0 && parseFloat(style.rowGap) > 0 &&
+        el.scrollHeight <= el.clientHeight && box.right <= next.left && box.bottom > next.top;
+    }), 'Keep the review button outlined, with room for its status beside Open');
+    const {nodes} = await cdp.send('Accessibility.getFullAXTree');
+    for (const name of ['返回体验课', '核对下载']) {
+      const action = nodes.find(n => n.role.value === 'button' && n.name?.value === name);
+      assert(action, name);
+      const text = action.description?.value ?? '';
+      assert.match(text, advice);
+      assert.equal(text.includes('撤销'), undo);
+    }
+    if (label.endsWith('已改')) assert((await snapshot()).guarded);
+  }
+  async function review(a, b, checkScroll = false) {
     const before = await snapshot();
     const active = before.game === 'racer' ? '飞车' : '灯塔';
     assert.equal(await page.locator('#settings').innerText(), active + '设置');
@@ -53,15 +76,28 @@ try {
       else assert.match(rows[i], /尚未请求/);
       assert.doesNotMatch(rows[i], /已保存|已下载|下载成功/);
     }
-    if (await list.evaluate(el => el.scrollHeight > el.clientHeight)) {
+    const overflow = await list.evaluate(el => el.scrollHeight > el.clientHeight);
+    const offset = checkScroll && await page.evaluate(() => scrollY);
+    if (checkScroll) {
+      // With Close focused, page keys must not scroll the editor behind the modal.
+      assert(overflow && await history.locator('button').evaluate(el => el === document.activeElement));
+      await page.keyboard.press('PageDown');
+      await page.keyboard.press('End');
+    }
+    if (overflow) {
       await page.keyboard.press('Tab');
       assert(await list.evaluate(el => document.activeElement === el));
       await page.keyboard.press('End');
-      await page.waitForFunction(() => document.querySelector('#requestList').scrollTop > 0);
+      await page.waitForFunction(() => {
+        const list = document.querySelector('#requestList');
+        return list.scrollTop > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+      });
+      if (checkScroll) assert.equal(await page.evaluate(() => scrollY), offset);
     }
     await page.keyboard.press('Escape');
     await history.waitFor({state:'hidden'});
     assert(await page.locator('#checkDownloads').evaluate(el => el === document.activeElement));
+    if (checkScroll) assert.equal(await page.evaluate(() => scrollY), offset);
     assert.deepEqual(await snapshot(), before);
     return rows;
   }
@@ -77,8 +113,10 @@ try {
   }
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await review();
+  await checkDrafts('', /^$/);
   const shared = '同名课堂作品';
   await page.fill('#title', shared);
+  await checkDrafts('灯塔已改', /灯塔已改.*下载/);
   await enter('#plus');
   await enter('[data-game=racer]');
   await page.fill('#title', shared);
@@ -99,10 +137,16 @@ try {
   const [item] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
   const name = item.suggestedFilename();
   assert((await snapshot()).guarded);
+  // Even one actual download and one canceled request leave both drafts changed.
+  await page.emulateMedia({forcedColors:'active'});
+  await checkDrafts('两款已改', /灯塔、飞车已改.*逐款.*下载/);
   const initial = await review(name, racer);
+  await page.emulateMedia({forcedColors:'none'});
   assert(initial.every(line => line.includes('与上次请求相同')));
   await enter('#minus');
-  const [edited] = await review(name, racer);
+  await page.setViewportSize({width:320,height:390});
+  const [edited] = await review(name, racer, true);
+  await page.setViewportSize({width:320,height:568});
   assert.match(edited, /设置已变[\s\S]*当前.*5 星[\s\S]*上次.*6 星/);
   // Matching titles and settings must still identify which game the download button targets.
   await enter('[data-game=racer]');
@@ -138,8 +182,10 @@ try {
   await enter('#reset');
   await enter('#replace');
   await page.waitForFunction(() => document.activeElement.id === 'reset');
+  await checkDrafts('飞车已改', /飞车已改.*灯塔.*撤销/, true);
   await review(null, racer);
   await enter('#undoReset');
+  await checkDrafts('两款已改', /灯塔、飞车已改.*下载/);
   assert.equal((await review(name, racer))[0], edited);
   await enter('#plus');
   assert.deepEqual(await review(name, racer), initial);
@@ -174,6 +220,7 @@ try {
   await page.locator('#file').setInputFiles({name:'课堂副本.html', mimeType:'text/html', buffer:readFileSync(await item.path())});
   await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
   await review(null, racer);
+  await checkDrafts('飞车已改', /^飞车已改.*下载/);
   const [next] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
   await review(next.suggestedFilename(), racer);
   assert.deepEqual(await snapshot(), {game:'lighthouse', changed:['racer'], guarded:true});
@@ -183,6 +230,15 @@ try {
   assert.match(latest, /与上次请求相同[\s\S]*当前.*5 星/);
   assert.equal(latest.match(/mynur-lighthouse-\w+\.html/g)?.length, 1);
   assert.equal(downloads.length, 3);
+  // Only the palette changes. The canceled request for the other draft stays separate.
+  await enter('[data-palette=sunset]');
+  const [recolored] = await review(updated.suggestedFilename(), racer);
+  assert.match(recolored, /当前.*晚霞[\s\S]*上次.*极光/);
+  const [fresh] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
+  const [retried] = await review(fresh.suggestedFilename(), racer);
+  assert.match(retried, /与上次请求相同[\s\S]*当前.*晚霞/);
+  assert.doesNotMatch(retried, /极光/);
+  assert.match(await history.locator('#historyHelp').textContent(), /实际文件名/);
   assert.deepEqual(errors, []);
   console.log('Per-draft download requests, reset, undo and reopen passed');
 } finally {
