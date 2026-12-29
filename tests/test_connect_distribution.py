@@ -95,6 +95,35 @@ class ConnectDistributionTests(unittest.TestCase):
         (self.source / "templates/racer.html").write_bytes(b"missing template data placeholder")
         self.assertFalse(self.build(fail=True).exists())
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows directory junctions")
+    def test_reject_junction_input_and_output_parent(self):
+        try:
+            from _winapi import CreateJunction
+        except ImportError:
+            self.skipTest("Windows junction API unavailable")
+
+        path = self.source / "examples"
+        actual = path.rename(self.base / "input")
+        try:
+            original = {p: p.read_bytes() for p in actual.rglob("*") if p.is_file()}
+            CreateJunction(str(actual), str(path))
+            try:
+                self.assertTrue(path.samefile(actual))
+                self.assertFalse(self.build(fail=True).exists())
+                self.assertEqual({p: p.read_bytes() for p in actual.rglob("*") if p.is_file()}, original)
+            finally:
+                path.rmdir()  # Remove the junction, never its contents.
+        finally:
+            actual.rename(path)
+
+        target = self.base / "target"
+        target.mkdir()
+        CreateJunction(str(target), str(self.output))
+        self.addCleanup(self.output.rmdir)
+        self.assertTrue(self.output.samefile(target))
+        self.build(self.output / "nested", fail=True)
+        self.assertEqual(list(target.iterdir()), [])
+
     def test_reject_linked_lab_inputs_and_destination(self):
         for name in ("examples/lab.html", "examples", "tools/build_lab.py"):
             path = self.source / name

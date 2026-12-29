@@ -146,6 +146,35 @@ class MCPDistributionTests(unittest.TestCase):
         launch(folder / "create.py", "harbor", "--output-root", project_root, code=2)
         self.assertEqual(page.read_bytes(), original)
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows directory junctions")
+    def test_reject_junction_input_and_output_parent(self):
+        try:
+            from _winapi import CreateJunction
+        except ImportError:
+            self.skipTest("Windows junction API unavailable")
+
+        path = self.source / "ssvep"
+        actual = path.rename(self.base / "input")
+        try:
+            original = {p: p.read_bytes() for p in actual.rglob("*") if p.is_file()}
+            CreateJunction(str(actual), str(path))
+            try:
+                self.assertTrue(path.samefile(actual))
+                self.assertFalse(self.build(fail=True).exists())
+                self.assertEqual({p: p.read_bytes() for p in actual.rglob("*") if p.is_file()}, original)
+            finally:
+                path.rmdir()  # Remove the junction, never its contents.
+        finally:
+            actual.rename(path)
+
+        target = self.base / "target"
+        target.mkdir()
+        CreateJunction(str(target), str(self.output))
+        self.addCleanup(self.output.rmdir)
+        self.assertTrue(self.output.samefile(target))
+        self.build(self.output / "nested", fail=True)
+        self.assertEqual(list(target.iterdir()), [])
+
     def test_reject_linked_files_directories_and_destination(self):
         def link(path, target):
             try:
