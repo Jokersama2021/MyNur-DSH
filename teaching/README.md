@@ -4,7 +4,9 @@
 
 ## 上手速查 · Quick start
 
-每份两页，中文在第 1 页，英文在第 2 页。按语言单独打印即可。Each guide has Chinese on page 1 and English on page 2.
+请从下方链接单独下载速查页。课堂 ZIP 不含这两份 PDF。中文在第 1 页，英文在第 2 页，按需打印一页即可。
+
+Download these guides separately using the links below. The classroom ZIPs omit both PDFs. Print page 1 for Chinese or page 2 for English.
 
 - [记录单保存与续填 · Save and reopen a worksheet](Worksheet-Quick-Start.pdf) — 学生可直接使用，不含答案。For students, without answers.
 - [核对已有作品 · Check an existing project](Project-Check-Quick-Start.pdf) — 选对游戏或 SSVEP 项目目录，或者单独检查工坊导出的 HTML。Choose a game or SSVEP folder, or inspect a single HTML file.
@@ -46,6 +48,12 @@ python -B teaching/build.py dist/preview --unpack
 2. 教师完整解压 `MyNur-Handouts-82f3514d.zip`，打开 `Start-Teacher.html`。投屏前点「只投问题」。方向键翻页，B 暂时黑屏。也可选用五题中英文 PDF。
 3. 先猜 83% 和 84% 各能拿几颗星，再玩两局「综合演示」。讲义与图解含答案，分发前请核对文件名。
 
+### 给学生发哪一份？
+
+在工作台最外层点「保存学生练习包」，或在教师首页点「保存学生包」。两处下载的是同一份 `MyNur-Student-Kit-82f3514d.zip`。发给学生前，确认解压后能看到 `00-Open.html`。
+
+`Offline/从这里开始.html` 中的「下载学生包」提供另一套基础练习 `MyNur-Students-0.3.3-rc.1.zip`，其中没有本课的预测记录单和两局灯塔。
+
 ### 课后续填记录单
 
 学生在 HTML 记录单中点「保存草稿」，确认浏览器已下载 JSON 后再关闭。下次打开记录单，点「打开草稿」选回这份文件。如果当前页有作答，需要先确认替换。继续编辑前可撤销导入。草稿限 512 KB，不会自动保存。请勿填写个人信息或转发草稿。打印或另存 PDF 时选全部页面，并关闭页眉页脚。PDF 仅供阅读和打印。
@@ -70,6 +78,8 @@ python -B teaching/build.py dist/workspace --plugin dsh-mynur-0.3.3-rc.1.tgz
 ## English
 
 Run the first command from the repository root with Python 3.10 or later. Choose a folder that does not exist yet. Put paths with spaces in quotes, for example `"dist/My Lesson"`. If `python` opens the Microsoft Store, replace it in PowerShell with `& 'full path to your installed python.exe'` and keep all arguments. Distribute only the student ZIP. Extract the entire archive and open `00-Open.html`. Keep one worksheet tab open while trying the activities. Reopening the link starts a blank copy.
+
+**Which ZIP should I share?** Choose **Save the student ZIP** on the outer workspace page or **Save student kit** on the teacher page. Both give you `MyNur-Student-Kit-82f3514d.zip`. Check for `00-Open.html` after extraction. The separate `MyNur-Students-0.3.3-rc.1.zip` in `Offline` contains basic activities and omits this lesson’s worksheet and both Lighthouse rounds.
 
 **Resume later.** In the HTML worksheet, select **Save draft**. Check for the downloaded JSON file before closing. Use **Open draft** to continue. Replacing existing answers requires confirmation. You can undo the import until your next edit. Drafts have a 512 KB limit. There is no autosave. Leave out personal details and keep drafts private. Print all pages with headers and footers off. PDFs cannot be imported.
 
