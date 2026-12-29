@@ -63,12 +63,86 @@ for (const game of Object.values(games)) {
             {"title": "海</script><b>&\u2028\u2029港$&", "threshold": 0, "goal": 1, "palette": "sunset"},
             {"title": "🌊" * 32, "threshold": 1, "goal": 20},
             {"title": "机器人小组", "threshold": 0.07, "goal": 4},
+            {"title": "🏎️ ❤️ 7️⃣", "threshold": 0.85, "goal": 1},
         ]
-        data = {"games": self.games, "configs": configs, "invalid": [" ", "光" * 33, "a\n", "\u200b", "\ud800"]}
+        invalid = [" ", "光" * 33, "a\n", "\u200b", "\ud800", "\u2800", " \u2800\u3000", "\ufe0f",
+                   "\U000e0100", "\u3164\uffa0", "\u115f\u1160", "\u034f\u0301", "\u2800\ufe0f"]
+        data = {"games": self.games, "configs": configs, "invalid": invalid}
         lines = subprocess.check_output(["node", "-e", script], input=json.dumps(data).encode(), timeout=20)
         expected = [_render("mynur-" + name, name, _config(name, config))
                     for name in self.games for config in configs]
         self.assertEqual([b64decode(line) for line in lines.splitlines()], expected)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for JavaScript import checks")
+    def test_reopen_only_canonical_lab_exports(self):
+        logic = re.findall(r"^  function (?:compose|validTitle|readWork)\(.*?^  }", self.page, re.M | re.S)
+        self.assertEqual(len(logic), 3)
+        script = "\n".join(logic) + r"""
+const assert = require("node:assert/strict");
+const {games, editor, examples} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+for (const game of Object.values(games)) {
+  game.parts = game.parts.map(s => Buffer.from(s, "base64").toString("utf8"));
+}
+assert.deepEqual(readWork(games, editor), {editor:true});
+for (const [key, game] of Object.entries(games)) {
+  const {config, page} = examples[key];
+  assert.deepEqual(readWork(games, page), {key, config});
+  assert.deepEqual(readWork(games, page.replaceAll("\n", "\r\n")), {key, config});
+  const legacy = {...config, title:"\u2800\ufe0f"};
+  assert.deepEqual(readWork(games, compose(game, legacy)), {key, config:legacy});
+  assert.equal(validTitle(legacy.title), false);
+  for (let i=0; i<=100; ++i) {
+    const draft = {...config, threshold:i/100, goal:1+i%20};
+    assert.deepEqual(readWork(games, compose(game, draft)), {key, config:draft});
+  }
+  for (const patch of [{title:" "}, {title:"a".repeat(33)}, {title:"x\u200b"}, {title:[]},
+      {threshold:"0.6"}, {threshold:0.765}, {threshold:-1}, {threshold:1.1}, {goal:0},
+      {goal:21}, {goal:1.5}, {goal:true}, {palette:"other"}, {extra:true}]) {
+    assert.equal(readWork(games, compose(game, {...config, ...patch})), null);
+  }
+  const [head, tail] = game.parts;
+  for (const bad of [
+      head + "{}" + tail, head + "{" + tail, head + " ".repeat(32769) + tail,
+      page + "<p>extra</p>", page.replace("<body", "<body hidden"),
+      page.replace('"goal":', '"goal":1,"goal":'), page.replace('"tick":1', '"tick":2'),
+      page.replace('"score":null', '"score":0'), page.replace('"project_id":"mynur-', '"project_id":"other-'),
+      page.replace('"template_id":"', '"template_id":"other-'), page.replace("<script>", "<script>/* edit */")
+  ]) assert.equal(readWork(games, bad), null);
+}
+"""
+        examples = {}
+        for key in self.games:
+            config = _config(key, {"title": "海</script><b>&港$&", "palette": "sunset", "threshold": 0.29})
+            page = _render("mynur-" + key, key, config).decode("utf-8")
+            examples[key] = {"config": config, "page": page}
+        data = {"games": self.games, "editor": self.page, "examples": examples}
+        subprocess.run(["node", "-e", script], input=json.dumps(data).encode(), timeout=20, check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for slider advice checks")
+    def test_slider_advice_matches_reachable_integer_settings(self):
+        logic = re.findall(r"^  function (?:sliderLimit|sliderAdvice)\(.*?^  }", self.page, re.M | re.S)
+        self.assertEqual(len(logic), 2)
+        script = "\n".join(logic) + r"""
+const assert = require("node:assert/strict");
+const games = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+assert.equal(sliderLimit([{state:"ready", score:0.29}], 1), 29);
+assert.equal(sliderLimit([{state:"dropout", score:null}], 1), null);
+for (const {data:{scenarios}} of Object.values(games)) {
+  const labels = Object.fromEntries(Object.keys(scenarios).map(name => [name, name]));
+  for (const frames of Object.values(scenarios)) {
+    for (let goal=1; goal<=20; ++goal) {
+      const reachable = Array.from({length:101}, (_, n) => n).filter(p =>
+        frames.filter(f => f.state === "ready" && f.score >= p/100).length >= goal);
+      assert.equal(sliderLimit(frames, goal), reachable.at(-1) ?? null);
+    }
+  }
+  assert.match(sliderAdvice(scenarios, {goal:1, threshold:1}, labels), /所有情景 85% 或更低/);
+  assert.equal(sliderAdvice(scenarios, {goal:1, threshold:0.85}, labels), "");
+  const tips = sliderAdvice(scenarios, {goal:20, threshold:1}, labels);
+  for (const text of ["mixed 47%", "steady 70%", "poor_quality、dropout 60%"]) assert(tips.includes(text));
+}
+"""
+        subprocess.run(["node", "-e", script], input=json.dumps(self.games).encode(), timeout=20, check=True)
 
 
 if __name__ == "__main__":

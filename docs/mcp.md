@@ -1,6 +1,6 @@
 # 在现有 AI 客户端里用 MyNur
 
-[下载独立 MCP 包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-MCP-0.3.0.zip) · [English](#quick-start) · [示例与源码](https://github.com/Jokersama2021/MyNur-DSH)
+[下载独立 MCP 包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-MCP-0.3.1.zip) · [English](#quick-start) · [示例与源码](https://github.com/Jokersama2021/MyNur-DSH)
 
 已经在 DeepSeek Harness 里装了 MyNur 插件就能使用全部八个工具。若要在 Codex 或其他支持本地 stdio 的客户端使用，请按下面的步骤接入。同一个客户端只需选一个入口。
 
@@ -55,10 +55,10 @@ python -I -B -X utf8 server.py --print-config json
 
 服务通过标准输入输出与客户端通信，不监听网络端口。客户端启动服务后，等待请求时没有欢迎文字属于正常现象。MyNur 工具不读生理记录、不执行作品脚本、不连接设备。AI 客户端本身可能把对话、工具参数和返回值发往模型服务，请用不含个人资料的项目短名、标题和命令。不要把原始数据或设备标识交给模型。
 
-要接入自己的设备，请在本机按[采集与实验说明](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.0/docs/ssvep.md)单独确认。需要网页游戏实时接入时，请使用完整项目中的 `play_live.py`。若要停用 MCP，请关闭客户端的 `mynur` 服务并移除对应配置。作品保留在本机。
+要接入自己的设备，请在本机按[采集与实验说明](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.1/docs/ssvep.md)单独确认。需要网页游戏实时接入时，另行下载 [MyNur Connect](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-Connect-0.3.1.zip)，按[连接说明](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.1/docs/connect.md)手动选择游戏、来源和通道。若要停用 MCP，请关闭客户端的 `mynur` 服务并移除对应配置。作品保留在本机。
 
 ## Quick start
 
-Extract the [standalone ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-MCP-0.3.0.zip) and open a terminal next to `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. Merge the displayed server entry into the corresponding client configuration and restart the client. Neither command changes client settings. Keep the absolute paths private.
+Extract the [standalone ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.1/MyNur-MCP-0.3.1.zip) and open a terminal next to `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. Merge the displayed server entry into the corresponding client configuration and restart the client. Neither command changes client settings. Keep the absolute paths private.
 
-Ask for a page turner and a synthetic check of idle, competing signals and connection loss. Expect eight tools and three starter prompts. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.0/docs/english.md) covers authoring and experiments.
+Ask for a page turner and a synthetic check of idle, competing signals and connection loss. Expect eight tools and three starter prompts. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.1/docs/english.md) covers authoring and experiments.

@@ -181,7 +181,9 @@ def _resolve_source(lsl, source_id, stop):
     """Resolve one exact source, allowing time for duplicate IDs to arrive."""
     if stop.is_set():
         return None
-    matches = lsl.resolve_byprop("source_id", source_id, minimum=2, timeout=0.5)
+    # KnownPeers discovery can start around 500 ms. Wait as long as
+    # list_sources() does by default, so a second outlet can reply.
+    matches = lsl.resolve_byprop("source_id", source_id, minimum=2, timeout=1.0)
     if stop.is_set():
         return None
     if len(matches) != 1 or matches[0].source_id() != source_id or not _supported(matches[0]):

@@ -143,13 +143,27 @@ class LiveStepsTests(unittest.TestCase):
                 next(self.stream())
         self.inlet.open_stream.assert_not_called()
 
+    def test_late_peer_with_same_id_blocks_both_live_receivers_before_subscribing(self):
+        peer = outlet()
+        peer.uid.return_value = "second-outlet"
+
+        def discover(prop, value, *, minimum, timeout):
+            self.assertEqual((prop, value, minimum), ("source_id", SOURCE, 2))
+            return [self.source, peer] if timeout >= 0.501 else [self.source]
+
+        self.lsl.resolve_byprop.side_effect = discover
+        for stream in (signal.frames(SOURCE, "CH1"), self.stream()):
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                next(stream)
+        self.lsl.StreamInlet.assert_not_called()
+
     def test_partial_packets_exact_rounding_column_order_and_cleanup(self):
         self.source.nominal_srate.return_value = 100
         self.packet(11)
         self.packet(18)
         stream = self.stream(sample_rate_hz=100, step_s=0.29)
         self.assertEqual(next(stream), [[i, -i] for n in (11, 18) for i in range(n)])
-        self.lsl.resolve_byprop.assert_called_once_with("source_id", SOURCE, minimum=2, timeout=0.5)
+        self.lsl.resolve_byprop.assert_called_once_with("source_id", SOURCE, minimum=2, timeout=1.0)
         self.assertFalse(self.lsl.StreamInlet.call_args.kwargs["recover"])
         self.assertEqual([c.kwargs["max_samples"] for c in self.inlet.pull_chunk.call_args_list], [29, 18])
         stream.close()

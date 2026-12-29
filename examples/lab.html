@@ -31,12 +31,16 @@ a { color:var(--brand); text-underline-offset:4px }
 .wrap { width:min(1280px,92%); margin-inline:auto }
 .row { display:flex; align-items:center; justify-content:space-between; gap:10px }
 header { border-bottom:1px solid var(--line); background:var(--surface) }
-header .wrap { padding-block:18px }
+header .row.wrap { padding-block:18px }
 h1 { display:flex; align-items:center; gap:18px; font-size:19px; font-weight:660; white-space:nowrap }
 .mark { font:600 28px/1 Georgia,"Times New Roman",serif; letter-spacing:-1.25px;
   display:inline-flex; align-items:center; gap:7px; color:var(--brand) }
 .mark svg { width:34px; height:34px }
 .actions { gap:22px }
+.files { display:flex; gap:10px }
+#reopen,#cancel { padding-inline:13px; background:var(--surface); border:1px solid #b8c9c3;
+  font-size:15px; color:var(--brand); border-radius:10px }
+#reopen:hover,#cancel:hover { background:var(--mint) }
 .origin,.hint { display:inline-flex; gap:7px; align-items:center; font-size:14px; color:var(--sub) }
 #download { background:var(--brand); color:white; padding:0 20px; min-height:45px; font-size:15px; border-radius:10px }
 #download:not(:disabled):hover { background:#084e40 }
@@ -109,8 +113,17 @@ fieldset,legend { padding:0; border:0; min-width:0 }
 #threshold { display:block; margin:1px 0 0; width:100%; cursor:pointer; height:38px; accent-color:var(--brand) }
 .endpoints { margin-top:-5px }
 .explain { margin-top:6px; font-size:14px; line-height:1.65; color:var(--sub) }
+#advice { white-space:pre-line; color:var(--warn) }
+#advice:empty { display:none }
 .foot { border-top:1px solid var(--line); padding-top:16px; color:var(--sub); font-size:14px; line-height:1.65 }
-#notice { overflow-wrap:anywhere; color:var(--brand); margin-top:6px }
+#notice { overflow-wrap:anywhere; color:var(--brand); font-size:14px; font-weight:500 }
+#notice:not(:empty) { margin-top:-5px; padding-bottom:12px }
+#notice[data-error=true] { color:var(--warn) }
+dialog { margin:auto; max-width:min(90%,390px); padding:24px; border:0; border-radius:16px; color:var(--ink) }
+dialog::backdrop { background:#0c23297a }
+dialog p { font-size:15px; color:var(--sub); margin:12px 0 22px }
+dialog form { display:flex; gap:10px; justify-content:end }
+#replace { background:var(--brand); color:white; padding-inline:14px; font-size:15px }
 noscript { display:block; text-align:center; padding:20px }
 @media(max-width:1050px) {
   .wrap { width:95% }
@@ -129,7 +142,7 @@ noscript { display:block; text-align:center; padding:20px }
   .foot { grid-column:1/-1 }
   .foot .mobile { font-weight:600; margin-top:6px }
   .bar { margin-bottom:12px }
-  header .wrap { padding-block:13px }
+  header .row.wrap { padding-block:13px }
   .origin { font-size:13px }
   .actions { gap:12px }
   iframe { height:465px }
@@ -139,6 +152,10 @@ noscript { display:block; text-align:center; padding:20px }
 }
 @media(max-width:680px) {
   .actions .origin { display:none }
+  .files { gap:7px }
+  #reopen { min-height:41px; font-size:14px; padding-inline:10px }
+  #reopen svg { width:17px; height:17px }
+  #notice { font-size:13px }
   h1 { font-size:17px; gap:10px }
   .mark { font-size:23px; gap:4px }
   .mark svg { width:27px; height:27px }
@@ -157,12 +174,19 @@ noscript { display:block; text-align:center; padding:20px }
   .mobile.origin { display:flex; font-size:13px; justify-content:center; gap:6px; margin-bottom:8px; min-height:0 }
   .mobile.origin svg { height:16px; width:16px }
 }
+@media(max-width:480px) {
+  .mark { font-size:0; gap:0 }
+  h1 { gap:6px }
+  #reopen,#download { padding-inline:9px; gap:5px }
+}
+@media(max-width:380px) {
+  #reopen svg,#download svg { display:none }
+}
 @media(min-width:681px) { .mobile.origin { display:none } }
 @media(max-width:360px) {
   .screen { margin-inline:-4.345%; border-radius:0 }
   .tabs button { gap:5px; padding-inline:8px }
   #download { padding-inline:10px; gap:5px }
-  .mark { font-size:21px }
   h1 { gap:8px; font-size:15px }
 }
 @media(prefers-reduced-motion:reduce) { button:not(:disabled):active { translate:none } }
@@ -174,9 +198,14 @@ noscript { display:block; text-align:center; padding:20px }
     <h1><span class="mark"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="27" r="2"/></svg>MyNur</span>作品工坊</h1>
     <div class="row actions">
       <span class="origin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2.4-7L13 20l2.8-11 2 5H22"/></svg>合成信号 · 离线运行</span>
-      <button id="download" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载作品</button>
+      <div class="files">
+        <input id="file" type="file" accept=".html,.htm,text/html" hidden>
+        <button id="reopen" title="选择之前从工坊下载的作品 HTML，仅在本机读取"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h8v3M3 19h16l3-8H6z"/></svg>重新编辑</button>
+        <button id="download" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载作品</button>
+      </div>
     </div>
   </div>
+  <p class="wrap" id="notice" role="status"></p>
 </header>
 <noscript>需要允许本地网页运行 JavaScript 才能编辑和试玩。</noscript>
 <main class="wrap">
@@ -194,7 +223,7 @@ noscript { display:block; text-align:center; padding:20px }
     <div class="screen"><iframe id="game" title="作品试玩" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe></div>
     <div class="forecast">
       <div class="row">
-        <h2>综合演示 <span>· 36 秒合成信号</span></h2>
+        <h2><b id="scenarioName">综合演示</b> <span>· 36 秒合成信号</span></h2>
         <p id="prediction" role="status"></p>
       </div>
       <div class="graph" id="graph" aria-hidden="true"></div>
@@ -229,18 +258,26 @@ noscript { display:block; text-align:center; padding:20px }
       </div>
       <div>
         <div class="row"><label class="field" for="threshold">得星门槛</label><output id="percent" for="threshold"></output></div>
-        <input id="threshold" type="range" min="0" max="100" step="1" value="60" aria-describedby="rule">
+        <input id="threshold" type="range" min="0" max="100" step="1" value="60" aria-describedby="advice rule">
         <div class="row fine endpoints"><span>0%</span><span>100%</span></div>
+        <p id="advice" class="explain"></p>
         <p id="rule" class="explain">每秒看一次合成分数，达到门槛就得 1 星。没有分数时不计星。</p>
       </div>
       <div class="foot">
-        <p>改设置会重新开局。下载后，打开 HTML 文件就能玩，无需联网或连接设备。</p>
-        <p id="notice" role="status"></p>
+        <p>改设置会重新开局。下载的 HTML 可以离线玩，也能用「重新编辑」在本机打开。</p>
         <a class="mobile" href="#play">返回试玩</a>
       </div>
     </div>
   </section>
 </main>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="question">
+  <h2 id="confirm-title">替换这份草稿？</h2>
+  <p id="question"></p>
+  <form method="dialog">
+    <button id="cancel" value="cancel" autofocus>保留草稿</button>
+    <button id="replace" value="replace">替换草稿</button>
+  </form>
+</dialog>
 <script type="application/json" id="lab-data">__MYNUR_LAB__</script>
 <script>
 'use strict';
@@ -251,12 +288,14 @@ noscript { display:block; text-align:center; padding:20px }
   const palettes = document.querySelectorAll('[data-palette]');
   const frame = byId('game'), title = byId('title'), threshold = byId('threshold');
   const download = byId('download'), graph = byId('graph'), prediction = byId('prediction');
+  const picker = byId('file'), notice = byId('notice'), confirm = byId('confirm');
   const decoder = new TextDecoder('utf-8', {fatal:true});
   for (const game of Object.values(games)) {
     game.parts = game.parts.map(text => decoder.decode(Uint8Array.from(atob(text), c => c.charCodeAt(0))));
     game.draft = {...game.data.config};
+    game.original = game.data.config;
   }
-  let key = 'lighthouse', timer, current = '';
+  let key = 'lighthouse', timer, current = '', openRequest = 0;
   const tape = games[key].data.scenarios.mixed;
   const bars = tape.map(step => {
     const bar = document.createElement('i');
@@ -272,8 +311,64 @@ noscript { display:block; text-align:center; padding:20px }
     return game.parts[0] + data + game.parts[1];
   }
 
-  function validTitle(value) {
-    return Boolean(value.trim()) && Array.from(value).length <= 32 && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value);
+  function validTitle(value, mode = 'edit') {
+    // Old exports with an invisible title may be reopened for repair, never redownloaded as-is.
+    return Boolean(value.trim()) && Array.from(value).length <= 32 && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value)
+      && (mode === 'reopen' || /[^\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Mark}\u2800]/u.test(value));
+  }
+
+  function readWork(games, text) {
+    // Never parse the document as HTML. Accept only a complete canonical Lab export.
+    if (text.includes('<script type="application/json" id="lab-data">')) return {editor:true};
+    const page = text.replace(/\r\n/g, '\n');
+    for (const [key, game] of Object.entries(games)) {
+      const [head, tail] = game.parts;
+      if (!page.startsWith(head) || !page.endsWith(tail)) continue;
+      const raw = page.slice(head.length, -tail.length);
+      if (raw.length > 32768) return null;
+      let options;
+      try { options = JSON.parse(raw)?.config; } catch { return null; }
+      if (typeof options?.title !== 'string') return null;
+      const {title, threshold, goal, palette} = options;
+      if (!validTitle(title, 'reopen') || !['aurora', 'sunset'].includes(palette)
+          || !Number.isInteger(goal) || goal < 1 || goal > 20
+          || !Number.isFinite(threshold) || threshold < 0 || threshold > 1
+          || threshold !== Math.round(threshold * 100) / 100) return null;
+      const config = {title, threshold, goal, palette};
+      if (compose(game, config) === page) return {key, config};
+    }
+    return null;
+  }
+
+  function message(text, error = false) {
+    notice.dataset.error = String(error);
+    notice.textContent = text;
+  }
+
+  function sliderLimit(frames, goal) {
+    const cutoff = frames.filter(f => f.state === 'ready' && Number.isFinite(f.score))
+      .map(f => f.score).sort((a, b) => b - a)[goal - 1];
+    if (cutoff === undefined) return null;
+    // Compare in the slider's units to avoid losing a whole point at e.g. 0.29.
+    const nearest = Math.round(cutoff * 100);
+    return nearest / 100 > cutoff ? nearest - 1 : nearest;
+  }
+
+  function sliderAdvice(scenarios, config, names) {
+    const groups = new Map();
+    for (const [id, frames] of Object.entries(scenarios)) {
+      const limit = sliderLimit(frames, config.goal);
+      if (limit !== null && limit / 100 >= config.threshold) continue;
+      if (!groups.has(limit)) groups.set(limit, []);
+      groups.get(limit).push(names[id]);
+    }
+    if (!groups.size) return '';
+    const lines = [];
+    for (const [limit, labels] of groups) {
+      const label = labels.length === Object.keys(scenarios).length ? '所有情景' : labels.join('、');
+      lines.push(label + (limit === null ? ' 需减少目标星数' : ' ' + limit + '% 或更低'));
+    }
+    return '集齐 ' + config.goal + ' 星，滑杆门槛向下取整。' + '\n' + lines.join('\n');
   }
 
   function predict(config) {
@@ -284,9 +379,15 @@ noscript { display:block; text-align:center; padding:20px }
       if (hit && ++stars === config.goal) at = tick;
     });
     graph.style.setProperty('--cut', Math.round(config.threshold * 100) + '%');
+    const names = key === 'racer'
+      ? {mixed:'混合信号', steady:'稳定信号', poor_quality:'质量不佳', dropout:'信号中断'}
+      : {mixed:'综合演示', steady:'稳定信号', poor_quality:'质量较差', dropout:'中途断流'};
+    byId('scenarioName').textContent = names.mixed;
+    byId('advice').textContent = sliderAdvice(games[key].data.scenarios, config, names);
+    const limit = sliderLimit(tape, config.goal);
     prediction.dataset.short = String(!at);
     prediction.textContent = at ? '预计第 ' + at + ' 秒集齐 ' + config.goal + ' 星'
-      : stars ? '最多 ' + stars + ' 星，试试降低门槛或目标' : '本轮得不到星星，试试降低门槛';
+      : '最多 ' + stars + ' 星，' + (limit === null ? '请减少目标星数' : '门槛调至 ' + limit + '% 或更低');
   }
 
   function refresh(delay = 0) {
@@ -299,7 +400,7 @@ noscript { display:block; text-align:center; padding:20px }
     byId('error').hidden = valid;
     byId('error').textContent = valid ? '' : '请写 1–32 个可见字符。试玩暂用上一次有效标题。';
     download.disabled = !valid;
-    byId('notice').textContent = '';
+    message('');
     for (const button of palettes) button.setAttribute('aria-pressed', String(button.dataset.palette === config.palette));
     byId('goal').textContent = config.goal + ' 星';
     byId('minus').disabled = config.goal <= 1;
@@ -352,9 +453,53 @@ noscript { display:block; text-align:center; padding:20px }
     refresh(110);
   });
   threshold.addEventListener('change', () => refresh());
+  function replaceDraft(next, config, reset = false) {
+    const game = games[next];
+    const apply = () => {
+      game.original = config;
+      game.draft = {...config};
+      game.lastTitle = game.data.config.title;
+      select(next);
+      if (!validTitle(config.title)) message('已打开旧版作品。请先补上可见标题，再下载新作品。', true);
+      else if (!reset) message('已打开「' + config.title + '」。继续修改后可下载新作品。');
+    };
+    const draft = JSON.stringify(game.draft);
+    if (draft === JSON.stringify(game.original) || draft === JSON.stringify(config)) return apply();
+    byId('question').textContent = '「' + game.data.config.title + '」有改动。'
+      + (reset ? '恢复默认设置' : '打开所选作品') + '会替换这份草稿。'
+      + (key === next ? '想先下载它，请选「保留草稿」。' : '想先保存修改，请保留草稿，再切到该模板下载。');
+    byId('replace').textContent = reset ? '恢复默认' : '替换草稿';
+    confirm.returnValue = 'cancel';
+    confirm.addEventListener('close', () => {
+      if (confirm.returnValue === 'replace') apply();
+    }, {once:true});
+    confirm.showModal();
+  }
+
   byId('reset').addEventListener('click', () => {
-    games[key].draft = {...games[key].data.config};
-    select(key);
+    ++openRequest;
+    replaceDraft(key, games[key].data.config, true);
+  });
+  byId('reopen').addEventListener('click', () => picker.click());
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    picker.value = '';
+    if (!file) return;
+    const request = ++openRequest;
+    if (file.size > 256 * 1024) return message('文件过大，请选择从工坊下载的单个作品 HTML。', true);
+    let work;
+    try {
+      const bytes = await file.arrayBuffer();
+      if (request !== openRequest) return;
+      const text = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(bytes);
+      work = readWork(games, text);
+    } catch {
+      if (request !== openRequest) return;
+      return message('读取失败，请重新选择本机的作品 HTML 文件。', true);
+    }
+    if (work?.editor) return message('选到了工坊本身，请改选点「下载作品」得到的游戏 HTML。', true);
+    if (!work) return message('未通过作品校验，请选择工坊下载的灯塔或飞车 HTML。文件名可以改。', true);
+    replaceDraft(work.key, work.config);
   });
   download.addEventListener('click', () => {
     refresh();
@@ -368,7 +513,7 @@ noscript { display:block; text-align:center; padding:20px }
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    byId('notice').textContent = '请在浏览器下载列表查看 ' + link.download;
+    message('请在下载列表查看 ' + link.download + '。HTML 只用合成信号。有设备时可另用 MyNur-Connect 在本机连接。');
   });
   select(key);
 })();

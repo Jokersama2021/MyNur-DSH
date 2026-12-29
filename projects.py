@@ -148,12 +148,22 @@ def _render(project_id, template_id, config):
     return prefix + _payload(project_id, template_id, config) + suffix
 
 
+def load_game(path: Path) -> tuple[str, str, dict]:
+    """Verify a locally chosen project directory or a renamed offline download."""
+    path = Path(path).absolute()
+    if path.suffix.lower() == ".html":
+        _check_root(path.parent, create=False)
+        if os.name == "nt" and ":" in path.name:
+            raise ToolError("unsafe_path", "请选择本地普通 HTML 文件。")
+        return _load_html(path)
+    project_id = _project_id(path.name)
+    template_id, config = _load(path.parent, project_id)
+    return project_id, template_id, config
+
+
 def validated_page(directory: Path) -> bytes:
-    """Render only installed code, using settings verified against a saved project."""
-    directory = directory.absolute()
-    project_id = _project_id(directory.name)
-    template_id, config = _load(directory.parent, project_id)
-    return _render(project_id, template_id, config)
+    """Rebuild either input with installed code. Never serve the submitted bytes."""
+    return _render(*load_game(directory))
 
 
 def _create(root, project_id, template_id, config):
@@ -173,7 +183,12 @@ def _create(root, project_id, template_id, config):
 def _load(root, project_id):
     _check_root(root, create=False)
     _check_directory(root / project_id)
-    html = _read_regular(root / project_id / "index.html", _MAX_TEMPLATE + _MAX_DATA)
+    _, template_id, config = _load_html(root / project_id / "index.html", project_id)
+    return template_id, config
+
+
+def _load_html(path, expected_id=None):
+    html = _read_regular(path, _MAX_TEMPLATE + _MAX_DATA)
     html = html.replace(b"\r\n", b"\n")
     # Do not scrape arbitrary script text. Match the installed template and
     # reconstruct its complete expected payload, including all synthetic frames.
@@ -190,9 +205,12 @@ def _load(root, project_id):
             data = parse_json(raw.decode("utf-8"))
             if not isinstance(data, dict) or data.get("template_id") != template_id:
                 continue
+            project_id = _project_id(data.get("project_id"))
+            if expected_id is not None and project_id != expected_id:
+                continue
             config = _config(template_id, data.get("config"))
             if raw == _payload(project_id, template_id, config):
-                return template_id, config
+                return project_id, template_id, config
         except (ValueError, RecursionError, ToolError):
             continue
     if not available:

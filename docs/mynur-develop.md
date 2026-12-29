@@ -41,4 +41,4 @@
 1. 运行 `mcp__mynur__create_project`，例如 `{"project_id":"harbor","template_id":"lighthouse","config":{"title":"晚潮","goal":5,"threshold":0.6,"palette":"sunset"}}`。
 2. 运行 `mcp__mynur__validate_project`，参数只需 `{"project_id":"harbor"}`。只对原版比对，不运行 HTML。
 3. 运行 `mcp__mynur__simulate_project`，例如 `{"project_id":"harbor","scenario":"mixed"}`。可对照 `steady`、`poor_quality` 和 `dropout`。只读 `completed`、`stars` 和 `completed_at`。连续 5 秒有效输入后每秒更新一次，达到阈值加星。模拟带共 36 秒。未完成就说未完成。
-4. 给出 `entry` 并说明可双击 `index.html` 离线打开。真实输入需用户独立启动 `play_live.py`。振幅、CCA 得分和动作结果都不能用于判断注意力、心理状态或疾病。
+4. 给出 `entry` 并说明可双击 `index.html` 离线打开。希望接入 Studio 时，引导用户在本机按[游戏连接说明](connect.md)选择游戏文件，自行核对来源和通道。不要向用户索取来源 ID，不要代为启动共享或接收器。振幅、CCA 得分和动作结果都不能用于判断注意力、心理状态或疾病。

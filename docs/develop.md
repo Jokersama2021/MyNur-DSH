@@ -88,6 +88,8 @@ def levels(rate_hz, batches):
 
 ## 接入 Studio
 
+希望按界面选择时，先看[独立游戏连接包](connect.md)。`python connect.py --inspect "我的游戏.html"` 可以离线核对工坊下载的游戏，改过文件名也可以。连接时，程序核对模板和参数后重新渲染，不会执行输入文件自带的程序。下方命令适合直接在源码目录操作。
+
 1. 用 [MyNur Studio](https://mynur.tech/download/) 选择模拟设备开始采集，先在可信网络里手动开启 LSL 转发。仅勾选要分享的 EEG 通道。使用真实设备时，请先取得被采集人的授权。
 2. 在独立的 Python 环境安装可选依赖。需要可加载的 liblsl，部分系统需单独安装匹配架构的 [liblsl](https://github.com/sccn/liblsl/releases)，可设置 `PYLSL_LIB` 为本机库的完整文件路径。
 3. 在本机运行以下命令，使用列出的 `source_id` 和 `channels`。示例中的 `SOURCE_ID` 与 `CH1` 应替换为你自己的值，不要把设备标识粘贴到公开讨论或对话里。
@@ -103,7 +105,11 @@ python mynur_signal.py --source-id "SOURCE_ID" --channel "CH1"
 ```sh
 python create.py harbor_live --threshold 0.4 --output-root ./games
 python play_live.py ./games/harbor_live --source-id "SOURCE_ID" --channel "CH1"
+# 如果已有工坊导出的 HTML，也可以直接指定它
+python play_live.py "我的游戏.html" --source-id "SOURCE_ID" --channel "CH1"
 ```
+
+请先在发送端确认来源 ID 各不相同。开始接收前会再次查找指定 ID，在 1 秒发现期内有多个同 ID 的来源响应时会停止。未响应的设备可能无法被发现。
 
 启动器校验作品后，仅在本机回环地址提供游戏页面。按开始键才订阅信号，暂停后再继续会重新预热。停止接收后在终端按 Ctrl+C 退出，并在 Studio 中关闭共享。**回环仅适用于游戏网页，LSL 转发本身可能对局域网可见。** 启动器不把实时帧传给 DSH。直接双击同一个 HTML 仍为离线模式。
 

@@ -72,8 +72,10 @@ class _Subscription(threading.Event):
 class GameServer(ThreadingHTTPServer):
     """One loopback page, one player and no directory or device API."""
 
-    def __init__(self, directory, source_id, channel, *, producer=frames):
+    def __init__(self, directory, source_id, channel, *, producer=frames, expected_page=None):
         html = validated_page(Path(directory))
+        if expected_page is not None and html != expected_page:
+            raise ToolError("game_changed", "确认后游戏内容已改变，请重新选择作品。")
         if html.count(b"</head>") != 1:
             raise ValueError("The installed game has no unique header.")
         bridge = Path(__file__).with_name("live.js").read_bytes()
@@ -152,7 +154,7 @@ class _GameHandler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("project", type=Path, help="project directory created by MyNur")
+    parser.add_argument("project", type=Path, help="MyNur game HTML or project directory")
     parser.add_argument("--source-id", required=True, help="exact ID from mynur_signal.py --list")
     parser.add_argument("--channel", required=True, help="exact EEG label, e.g. CH1")
     parser.add_argument("--no-browser", action="store_true", help="print the local URL only")
