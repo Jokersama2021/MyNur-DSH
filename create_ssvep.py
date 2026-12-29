@@ -8,9 +8,16 @@ import sys
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from projects import ToolError, parse_json, creation_root, project_io_message, _read_regular
-from ssvep.settings import load_config
-from ssvep_projects import PRESETS, run_ssvep_tool
+try:
+    from projects import ToolError, parse_json, creation_root, project_io_message, _read_regular
+    from ssvep.settings import load_config
+    from ssvep_projects import PRESETS, run_ssvep_tool
+except (ImportError, SyntaxError, OSError):
+    if __name__ != "__main__":
+        raise
+    if sys.stderr is not None:
+        sys.stderr.reconfigure(encoding="utf-8")
+    raise SystemExit("创建工具文件不完整或版本不一致，请将整包解压到新目录后重试。") from None
 
 
 def _overrides(data):

@@ -23,13 +23,34 @@ class CreationRootTest(unittest.TestCase):
         self.cwd.mkdir()
         self.home.mkdir()
 
-    def launch(self, script, *args, output=""):
+    def launch(self, script, *args, output="", python_args=()):
         env = {"HOME": str(self.home), "USERPROFILE": str(self.home),
                "MYNUR_HARNESS_OUTPUT": output}
         if os.name == "nt":
             env["SystemRoot"] = os.environ["SystemRoot"]
-        return subprocess.run([sys.executable, "-IBS", ROOT / script, Path(script).stem, *args],
+        return subprocess.run([sys.executable, "-IBS", *python_args, ROOT / script, Path(script).stem, *args],
                               cwd=self.cwd, env=env, capture_output=True, input=b"", timeout=20)
+
+    def test_missing_or_old_projects_module_reports_recovery_before_creation(self):
+        for script, _ in CREATORS:
+            (self.cwd / script).write_bytes((ROOT / script).read_bytes())
+        for old in (False, True):
+            if old:
+                (self.cwd / "signals.py").write_bytes((ROOT / "signals.py").read_bytes())
+                source = (ROOT / "projects.py").read_bytes()
+                (self.cwd / "projects.py").write_bytes(source + b"\ndel creation_root\n")
+            before = set(self.base.rglob("*"))
+            for script, _ in CREATORS:
+                with self.subTest(script=script, old=old):
+                    result = self.launch(self.cwd / script, python_args=("-X", "utf8=0"))
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, b"")
+                    message = result.stderr.decode("utf-8")
+                    for hint in ("整包", "新目录"):
+                        self.assertIn(hint, message)
+                    for private in ("Traceback", "private-", str(self.base)):
+                        self.assertNotIn(private, message)
+                    self.assertEqual(set(self.base.rglob("*")), before)
 
     def rejected(self, *args, output=""):
         for script, _ in CREATORS:
