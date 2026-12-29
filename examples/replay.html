@@ -106,7 +106,15 @@ main:has(.transport:focus-within) .inspect { overflow-anchor:none }
 .metrics { padding-top:13px; border-top:1px solid var(--line); gap:5px }
 .metrics strong { font:600 17px var(--mono); color:var(--ink); margin-left:6px }
 .transport { margin:18px 0 0; padding:16px 24px 18px }
-.step { font-weight:600 }
+.step { font-weight:600; container-type:inline-size }
+#sent { color:var(--leaf); font-weight:500; font-size:14px; min-width:min(100%,15em); word-break:keep-all; text-wrap:balance }
+@container (width < 16em) {
+  #sent { min-height:3.1em }
+  .cues #landmarks { flex-basis:100% }
+}
+@media(min-width:731px) and (max-width:1150px), (max-width:549px) {
+  #sent { order:2; width:100% }
+}
 .time { font-family:var(--mono); font-weight:400; order:2 }
 input[type=range] { display:block; width:100%; margin:0; height:34px; accent-color:var(--leaf) }
 .track { position:relative; margin:3px 0 11px }
@@ -435,7 +443,7 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
 </div>
 <section class="transport" aria-label="播放控制">
   <div class="line step">
-    <span id="index"></span><span class="time" id="time"></span>
+    <span id="index"></span><span class="time" id="time"></span><span id="sent"></span>
     <div class="cues"><span>跳到关键步</span><div id="landmarks" role="group" aria-label="跳到关键步"></div></div>
   </div>
   <div class="track">
@@ -457,6 +465,7 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
   <p>点关键步可直接跳转。在页面空白处按空格播放或暂停，按左右方向键逐步查看。</p>
   <p id="rule"></p>
   <p id="origin"></p>
+  <p>这里只统计合成信号下的判定，不运行控制端。空闲时没有指令符合预期。发生断流时，还要看信号恢复后能否再次触发。</p>
   <p>回放读取 Python 示例的合成结果，不连接设备。CCA 得分表示样本和参考信号的相关程度，不能用来判断信号质量或真人识别准确率。</p>
   <p>在对应的默认示例目录运行下方命令，复现当前场景的原设置。得分线调到 1 仅用于试算。</p>
   <code id="command"></code>
@@ -523,6 +532,11 @@ const put = (id,key,value) => byId(id).setAttribute(key, String(value));
 let mode = "reader", index = 0, timer = null;
 let scene, frames, template, config;
 let comparing = false, comparison = "";
+let autoPaused = false;
+function compareLabel(paused = false) {
+  autoPaused = paused;
+  write("compare-label", !comparing ? "对比得分线 1" : paused ? "已暂停 · 收起对比" : "收起对比");
+}
 function appearance() {
   write("play-label",timer !== null ? "暂停" : index === frames.length-1 ? "重播" : "播放");
   put("play-mark","d",timer === null ? "M6 4v16l14-8Z" : "M5 5h4v14H5zm10 0h4v14h-4z");
@@ -623,6 +637,8 @@ function show(step,save=true,announce=true) {
   });
   write("margin", decimal(frame.margin));
   write("index", "第 " + (index+1) + " / " + frames.length + " 步 · 已发 " + pos.sent + " 条指令");
+  const sent = prefix.filter(f=>f.state==="active" && f.command).map(f=>names[f.command]);
+  write("sent", "原设置 · " + (sent.join("、") || "暂无指令"));
   write("time", ((index+1)*config.step_s).toFixed(1) + " / " + (frames.length*config.step_s).toFixed(1) + " s");
   byId("slider").value = index+1;
   put("slider","aria-valuetext","第 " + (index+1) + " 步，" + state);
@@ -637,8 +653,11 @@ function show(step,save=true,announce=true) {
   if (index===frames.length-1) stopTimer();
   appearance();
   // Announce the settled frame once, never every tick or the frame before a seek.
-  if (announce && timer===null) write("readout","第 " + (index+1) + " 步，" + state + "。" + reason + " " + where
-    + (comparing ? "。" + comparison : ""));
+  if (announce && timer===null) {
+    if (autoPaused) compareLabel();
+    write("readout","第 " + (index+1) + " 步，" + state + "。" + reason + " " + where
+      + (comparing ? "。" + comparison : ""));
+  }
 }
 function setup(name,step=0) {
   cancelSeek();
@@ -700,6 +719,10 @@ byId("play").onclick = () => {
   startPlayback();
 };
 function startPlayback() {
+  if (autoPaused) {
+    compareLabel();
+    write("readout","");
+  }
   timer=setInterval(()=>show(index+1),1000);
   appearance();
 }
@@ -726,11 +749,33 @@ function buildLandmarks() {
   });
 }
 byId("compare").onclick = () => {
+  // Settle any touch preview before measuring Pause or announcing the saved frame.
+  cancelSeek();
   comparing = !comparing;
   put("compare","aria-pressed",comparing);
   byId("trial-note").hidden = !comparing;
-  write("readout",comparing ? comparison : "");
-  write("compare-label", comparing ? "收起对比" : "对比得分线 1");
+  compareLabel();
+  // Opening the comparison can push Pause below the fold. Keep both controls
+  // visible without moving focus or following playback as the reader scrolls.
+  let notice = "";
+  if (comparing && timer !== null) {
+    const top = byId("compare").getBoundingClientRect().top;
+    const bottom = byId("play").getBoundingClientRect().bottom;
+    const overflow = Math.ceil(bottom - innerHeight);
+    if (overflow > 0) {
+      // Reserve a line for the next explanation if space permits.
+      const line = parseFloat(getComputedStyle(byId("reason")).lineHeight);
+      const room = Math.floor(top) - 8;
+      if (room >= overflow + 8) window.scrollBy(0,Math.min(room, overflow + 8 + Math.ceil(line)));
+      else {
+        stopTimer();
+        appearance();
+        compareLabel(true);
+        notice = "屏幕较小，已暂停播放。";
+      }
+    }
+  }
+  write("readout",comparing ? notice + comparison : "");
 };
 document.addEventListener("keydown", event => {
   if (event.target!==document.body || event.defaultPrevented || event.isComposing ||

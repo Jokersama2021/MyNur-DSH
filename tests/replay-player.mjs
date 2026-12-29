@@ -70,6 +70,7 @@ function checkAnnouncement(step) {
   assert.equal(get("slider").value,step);
   assert.equal(announcements.length,1,"announce only the current step");
   const message = announcements.pop();
+  assert(!message.includes(get("sent").textContent),"do not announce the entire command history");
   assert(message.startsWith("第 " + step + " 步，"),message);
   for (const id of ["state","reason","where"]) assert(message.includes(get(id).textContent),id);
   if (expectedComparison) assert(message.endsWith(expectedComparison),message);
@@ -148,6 +149,9 @@ for (const mode of ["reader","grid"]) {
       if (scene==="dropout" && i===9) assert.match(state,/恢复/);
       assert.equal(get("cutoff").textContent,"得分线 " + config.min_score.toFixed(2));
       assert(get("index").textContent.includes("已发 " + pos.sent + " 条指令"));
+      const labels = {left:"向左",right:"向右",up:"向上",down:"向下",previous:"上一页",next:"下一页"};
+      const sent = frames.slice(0,i+1).filter(f=>f.command).map(f=>labels[f.command]);
+      assert.equal(get("sent").textContent,"原设置 · "+(sent.join("、") || "暂无指令"));
       assert(text.includes("得分线调到 1") && text.includes(state));
       assert(text.includes("原设置已发 " + pos.sent + " 条指令，试算已发 0 条"));
       const reasonKey = frames[i].score===null ? "没有得分" : "最高分低于 1";
@@ -332,7 +336,7 @@ async function checkBrowser(executablePath) {
       await key("Enter");
       await step(7);
       assert.deepEqual(await page.locator("#trial-totals strong").allInnerTexts(),["1","0"]);
-      for (const id of ["trial-totals","trial-now","play","prev","next"]) {
+      for (const id of ["trial-totals","trial-now","sent","play","prev","next"]) {
         const box = await page.locator("#"+id).boundingBox();
         assert(box && box.x>=0 && box.y>=0 && box.x+box.width<=683 && box.y+box.height<=384,
           mode+" "+id+" outside short viewport: "+JSON.stringify(box));
@@ -365,6 +369,11 @@ async function checkBrowser(executablePath) {
         await step(8);
       }
     }
+    await page.selectOption("#scenario","sequence");
+    await page.locator("#slider").press("End");
+    assert.equal(await page.textContent("#sent"),"原设置 · 向左、向右、向上、向下");
+    assert(await page.locator("#sent").evaluate(e=>e.scrollWidth<=e.clientWidth &&
+      !e.closest('[role=status],[aria-live]')));
     assert.deepEqual(errors,[]);
   } finally {
     await browser.close();
