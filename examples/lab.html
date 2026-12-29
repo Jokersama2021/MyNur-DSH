@@ -138,6 +138,7 @@ dialog form { display:flex; gap:10px; justify-content:end; flex:none }
 @media (forced-colors:active) { #replace { border:1px solid ButtonText } }
 @media(max-width:380px) { dialog { padding:17px } }
 @media(max-height:430px) {
+  :root { scroll-padding-top:8px }
   dialog { width:min(94%,530px); padding:12px 18px }
   dialog[open] { gap:10px }
   #compare { gap:2px }
@@ -149,9 +150,12 @@ noscript { display:block; text-align:center; padding:20px }
   .hint { font-size:13px }
   .settings { gap:18px }
 }
-@media(max-width:889px) {
+/* A wrapped download notice can fill a short viewport at large text sizes. */
+@media(max-width:889px) and (min-height:431px) {
   :root { scroll-padding-top:var(--header-offset,77px) }
   header { position:sticky; top:0; z-index:2 }
+}
+@media(max-width:889px) {
   .wrap { max-width:770px; width:92% }
   main { grid-template-columns:minmax(0,1fr); gap:24px; padding-block:16px 26px }
   .hint { display:none }

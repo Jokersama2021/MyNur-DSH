@@ -154,9 +154,27 @@ try {
   await page.locator('#download:enabled').waitFor();
   assert.equal(await text('#percent'), '81%');
   const work = await download();
+  // A long download notice must not cover keyboard focus on a short screen.
+  const previousSize = page.viewportSize();
+  await page.setViewportSize({width:400, height:300});
+  const largeText = await page.addStyleTag({content:'#notice { font-size:24px }'});
   const copy = await download();
   assert.notEqual(work.name, copy.name);
   assert.deepEqual(work.buffer, copy.buffer);
+  const tabToVisible = async selector => {
+    await page.keyboard.press('Tab');
+    assert(await page.locator(selector).evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.activeElement === el &&
+        el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), selector + ' must receive focus and remain unobstructed');
+  };
+  await tabToVisible('[data-game="lighthouse"]');
+  await enter('a[href="#edit"]');
+  await page.keyboard.press('Tab');
+  await tabToVisible('#title');
+  await largeText.evaluate(style => style.remove());
+  await page.setViewportSize(previousSize);
   const goToSettings = async () => {
     await enter('a[href="#edit"]');
     await page.waitForFunction(() => {
