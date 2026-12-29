@@ -66,7 +66,7 @@ class ToolError(Exception):
         self.code = code
 
 
-def project_io_message(exc, *, reading_config=False):
+def project_io_message(exc, *, reading_config=False, reading_project=False):
     """Describe a local I/O failure without forwarding filenames or OS text."""
     winerror = getattr(exc, "winerror", None)
     if exc.errno == errno.ENOSPC or winerror in (39, 112):
@@ -79,7 +79,9 @@ def project_io_message(exc, *, reading_config=False):
         occupied = "文件也可能被其他程序占用。" if os.name == "nt" and winerror is None else ""
         if reading_config:
             return "请检查配置文件的读取权限。" + occupied
-        return "请检查文件权限和输出目录是否只读。" + occupied
+        if reading_project:
+            return "请检查作品目录和文件的读取权限。Check read access to the project folder and files." + occupied
+        return "请检查输出目录是否只读，确认写入权限后重试。Check write access to the output folder." + occupied
     return "无法访问文件或目录，请核对本地路径和存储位置是否可用。"
 
 

@@ -43,29 +43,36 @@ INSTRUCTIONS = (
     "Validate first. Check actions with simulate_ssvep_project scenario=all and assessment.passed. "
     "For marked rehearsals check validation.passed separately. Distinguish saved and preview results. "
     "All trials are synthetic. Never run custom code or ask for recordings or device IDs. "
-    "Live setup requires local consent. Reply in the user's language."
+    "Live setup requires local consent. Reply in the user's language. "
+    "Tool success alone does not mean a check passed or a game was won. "
+    "For a game goal of N stars, use scenario=mixed and preview on the confirmed project. "
+    "The Nth highest non-null score (including ties) is the highest winning threshold. "
+    "If fewer than N scores exist, no threshold can win."
 )
 
 
 # Discovery returns text only. Creating anything still takes an explicit tool call.
 PROMPTS = {
     "mynur_reader": (
-        "做一个双目标翻页器 · Build a page turner",
-        "用 MyNur 的 reader 模板做一个翻页器。先核对项目，再用 scenario=all 检查当前设置。"
-        "用 preview 把最低得分临时调到 1。分别列出原作和试算的自检结果、合成命令，"
-        "解释信号中断时会发生什么。不要修改原作或运行控制端，告诉我如何打开作品。",
+        "新建翻页器 · New page turner · 对照断流前后",
+        "用 MyNur 新建默认双目标翻页器，核对通过后只用四种合成场景测试（scenario=all）。"
+        "用 preview 把最低得分临时调到 1 做只读试算。先解释信号中断期间和恢复后分别会怎样。"
+        "并排列出原作和试算在正常、空闲、断流、双目标四项中的命令和通过情况，解释差异。"
+        "不要运行控制端。最后告诉我在哪个文件夹运行 python selftest.py。",
     ),
     "mynur_game": (
-        "做一款可以带走的离线游戏 · Create a game",
-        "用 MyNur 做一款叫「晚潮」的星港灯塔游戏，点亮 5 颗星就过关。核对作品，"
-        "用 scenario=all 对照四种场景。再用 preview 临时试算 85% 门槛的结果。"
-        "分开报告原作和试算的星数、通关时间，告诉我打开哪个文件。",
+        "新建灯塔游戏 · New HTML game · 挑战五星",
+        "用 MyNur 新建星港灯塔游戏「晚潮」，门槛 60%，目标 5 星。核对通过后，"
+        "在同一组合成信号上用 preview 把门槛临时调到 85% 做只读试算。"
+        "先说综合演示能否通关，再按四种场景（scenario=all）并排列出原作和试算的星数、通关秒数。"
+        "没通关就说还差几星。最后告诉我双击哪个 index.html 试玩原作。",
     ),
     "mynur_experiment": (
-        "对照有无标记的实验 · Rehearse an experiment",
-        "用 MyNur 新建一个四向控制项目，核对后用 scenario=all 自检。通过后分别用有标记和无标记的"
-        "合成数据演练实验。只对带标记组用 preview 临时把最低得分改成 1，比较原作和试算的"
-        "按轮验证、各类召回率和拒判数。说明哪些结果拟合了最终模型，哪些没有。",
+        "新建四向实验 · New experiment · 比较有无标记",
+        "用 MyNur 新建四向控制项目，先核对，再做四项合成动作自检（scenario=all）。都通过后才演练有标记和无标记的合成实验。"
+        "先说哪组能验证结果、为什么。只在带标记组用 preview 把最低得分临时调到 1 做只读试算。"
+        "并排比较原作和试算。说明按轮验证是否通过，列出每个方向的召回率和拒判次数。"
+        "说明哪组在内存中拟合了最终模型，最后建议我先检查哪项结果。",
     ),
 }
 
@@ -204,7 +211,9 @@ def call_tool(root, name, args):
     except FileNotFoundError:
         data = {"ok": False, "error": {"code": "not_found", "message": "找不到指定作品。"}}
     except OSError as exc:
-        data = {"ok": False, "error": {"code": "io_error", "message": project_io_message(exc)}}
+        reading = name not in ("create_project", "create_ssvep_project")
+        message = project_io_message(exc, reading_project=reading)
+        data = {"ok": False, "error": {"code": "io_error", "message": message}}
     return {
         "content": [{"type": "text", "text": encode(data)}],
         "structuredContent": data,
@@ -335,6 +344,11 @@ def _check_output_root(root):
 
     try:
         _check_root(root, create=False)
+    except ToolError as exc:
+        if exc.code != "unsafe_path":
+            raise
+        raise ToolError(exc.code, str(exc) + "输出根目录是作品文件夹的上一级。"
+                        "For Projects/harbor/index.html, choose Projects.") from None
     except FileNotFoundError:
         # Creation belongs to create_project, not to setup or discovery.
         pass
@@ -482,7 +496,8 @@ class _Parser(argparse.ArgumentParser):
 
 def main(argv=None):
     parser = _Parser(prog="server.py", description=__doc__, allow_abbrev=False, exit_on_error=False)
-    parser.add_argument("--output-root", type=Path, help="Absolute path for new local projects")
+    parser.add_argument("--output-root", type=Path,
+                        help="Absolute parent of project folders. For Projects/harbor/index.html, choose Projects.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--print-config", choices=("codex", "json"),
                       help="Print one configuration entry. No settings will be changed.")

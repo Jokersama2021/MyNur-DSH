@@ -160,6 +160,29 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(checked["parameters"]["commands"], ["previous", "next"])
                     self.assertEqual(checked["parameters"]["frequencies_hz"], [10, 12])
 
+    async def test_rehearsals_keep_the_selected_project_when_both_presets_exist(self):
+        examples = (await self.call("list_templates"))["ssvep"]["create_examples"]
+        for args in examples.values():
+            await self.call("create_ssvep_project", **args)
+        before = self.snapshot()
+        for preset, args in examples.items():
+            project_id = args["project_id"]
+            checked = await self.call("validate_ssvep_project", project_id=project_id)
+            self.assertEqual(checked["controller"], preset)
+            marked = await self.call("rehearse_experiment", project_id=project_id,
+                                     markers=True, preview={"min_score": 1})
+            plain = await self.call("rehearse_experiment", project_id=project_id, markers=False)
+            for result in (checked, marked, plain):
+                self.assertEqual(result["project_id"], project_id)
+                self.assertEqual(result["entry"], project_id + "/main.py")
+            for side in (marked, marked["preview"]):
+                self.assertEqual(side["validation"]["classes"], checked["parameters"]["commands"])
+            self.assertIsNone(plain["validation"])
+            self.assertNotIn("preview", plain)
+        missing = await self.call("validate_ssvep_project", project_id="missing", error=True)
+        self.assertEqual(missing["error"]["code"], "not_found")
+        self.assertEqual(self.snapshot(), before)
+
     async def test_ssvep_preview_is_read_only_and_does_not_replace_saved_results(self):
         async def run(**options):
             return await self.call("simulate_ssvep_project", project_id="book", **options)

@@ -2,6 +2,7 @@
 """Local onboarding must be read-only until a user requests a project."""
 
 from copy import deepcopy
+import errno
 import json
 from pathlib import Path
 import subprocess
@@ -247,7 +248,7 @@ def simulate({signature}):
                 self.assertEqual(json.loads(listing["content"][0]["text"]), data)
                 self.assertTrue(data["templates"])
                 self.assertEqual(data["output_root_error"]["code"], "unsafe_path")
-                self.assertTrue(data["output_root_error"]["message"])
+                self.assertIn("Projects/harbor/index.html", data["output_root_error"]["message"])
                 self.assertTrue(create["isError"])
                 self.assertEqual(create["structuredContent"]["error"]["code"], "unsafe_path")
         self.assertEqual(blocked.read_bytes(), b"original")
@@ -327,6 +328,30 @@ def simulate({signature}):
             data = server.call_tool(path, tool, {"project_id": "test"})["structuredContent"]
             self.assertTrue(data["ok"], data)
 
+    def test_project_access_advice_distinguishes_reads_and_writes(self):
+        for name in ("create_project", "create_ssvep_project", "validate_project",
+                     "validate_ssvep_project", "simulate_project", "simulate_ssvep_project", "rehearse_experiment"):
+            runner = "run_ssvep_tool" if name in server.SSVEP_NAMES else "run_tool"
+            denied = PermissionError(errno.EACCES, "private", str(self.root))
+            with self.subTest(name=name), patch.object(server, runner, side_effect=denied):
+                reply = server.call_tool(self.root, name, {"project_id": "book"})
+                error = reply["structuredContent"]["error"]
+                self.assertEqual(error["code"], "io_error")
+                self.assertNotIn("private", str(reply))
+                if name.startswith("create_"):
+                    self.assertIn("写入权限", error["message"])
+                    self.assertIn("write access", error["message"])
+                else:
+                    self.assertIn("读取权限", error["message"])
+                    self.assertIn("read access", error["message"])
+                    self.assertNotIn("输出目录", error["message"])
+        locked = PermissionError(errno.EACCES, "private")
+        locked.winerror = 32
+        with patch.object(server, "run_tool", side_effect=locked):
+            result = server.call_tool(self.root, "validate_project", {"project_id": "book"})
+            self.assertIn("占用", result["structuredContent"]["error"]["message"])
+        self.assertFalse(self.root.exists())
+
     def test_configuration_does_not_report_os_paths(self):
         with patch.object(projects, "_check_root", side_effect=PermissionError("private-path")):
             with self.assertRaises(projects.ToolError) as caught:
@@ -355,6 +380,24 @@ def simulate({signature}):
         self.assertEqual(json.loads(proc.stdout), {"jsonrpc": "2.0", "id": 1, "result": {}})
         self.assertEqual(list(self.base.iterdir()), [])
 
+    def test_mixed_six_star_guidance_matches_one_read_only_preview(self):
+        def call(name, **options):
+            result = server.call_tool(self.root, name, {"project_id": "harbor", **options})
+            self.assertFalse(result["isError"])
+            return result["structuredContent"]
+
+        game = call("create_project", template_id="lighthouse", config={"threshold": 0.6, "goal": 5})
+        entry = self.root / game["entry"]
+        saved = entry.read_bytes()
+        call("validate_project")
+        trial = call("simulate_project", scenario="mixed", preview={"goal": 6, "threshold": 0.83})
+        scores = sorted(f["score"] for f in trial["frames"] if f["score"] is not None)
+        self.assertEqual(scores[-6], 0.834)
+        self.assertEqual(sum(score >= 0.84 for score in scores), 5)
+        self.assertEqual((trial["stars"], trial["completed_at"]), (5, 22))
+        self.assertEqual((trial["preview"]["stars"], trial["preview"]["completed_at"]), (6, 26))
+        self.assertEqual(entry.read_bytes(), saved)
+
     def test_prompt_catalogue_requires_ready_session_and_never_writes(self):
         session = server.Session(self.root)
 
@@ -373,11 +416,28 @@ def simulate({signature}):
         for prompt in actual:
             self.assertEqual(prompt["arguments"], [])
             response = send("prompts/get", name=prompt["name"])["result"]
+            self.assertEqual(response, send("prompts/get", name=prompt["name"], arguments={})["result"])
+            self.assertEqual(response["description"], prompt["description"])
+            short = prompt["description"][:24].lower()
+            self.assertIn("新建", short)
+            labels = {"mynur_reader": "page turner", "mynur_game": "game", "mynur_experiment": "experiment"}
+            self.assertIn(labels[prompt["name"]], short)
             message, = response["messages"]
             self.assertEqual(message["role"], "user")
             self.assertEqual(message["content"]["type"], "text")
-            self.assertTrue(message["content"]["text"].strip())
-        for invalid in [{"name": []}, {}, {"name": "unknown"}, {"name": "mynur_reader", "arguments": None},
+            text = message["content"]["text"]
+            for hint in ("新建", "核对", "合成", "原作", "只读试算", "scenario=all", "preview"):
+                self.assertIn(hint, text)
+            if prompt["name"] == "mynur_reader":
+                for hint in ("断流", "恢复后", "不要运行控制端", "python selftest.py"):
+                    self.assertIn(hint, text)
+            elif prompt["name"] == "mynur_game":
+                for hint in ("60%", "85%", "还差几星", "index.html"):
+                    self.assertIn(hint, text)
+            else:
+                for hint in ("自检", "带标记", "按轮验证", "拒判", "最终模型"):
+                    self.assertIn(hint, text)
+        for invalid in [{"name": []}, {}, {"name": ""}, {"name": "unknown"}, {"name": "mynur_reader", "arguments": None},
                         {"name": "mynur_reader", "arguments": {"project_id": "unexpected"}}]:
             self.assertEqual(send("prompts/get", **invalid)["error"]["code"], -32602)
         self.assertEqual(send("prompts/list", cursor="other")["error"]["code"], -32602)
