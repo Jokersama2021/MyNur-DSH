@@ -328,12 +328,11 @@ function appearance() {
   write("play-label",timer !== null ? "暂停" : index === frames.length-1 ? "重播" : "播放");
   put("play-mark","d",timer === null ? "M6 4v16l14-8Z" : "M5 5h4v14H5zm10 0h4v14h-4z");
 }
-function pause() {
+function stopTimer() {
   if (timer !== null) clearInterval(timer);
   timer = null;
-  appearance();
 }
-function show(step, announce=true) {
+function show(step) {
   index = clamp(step, frames.length-1);
   const frame = frames[index];
   const pos = positionAt(template, frames, index);
@@ -373,12 +372,13 @@ function show(step, announce=true) {
   put("slider","aria-valuetext","第 " + (index+1) + " 步，" + state);
   byId("prev").disabled = index===0;
   byId("next").disabled = index===frames.length-1;
-  if (index===frames.length-1) pause();
-  else appearance();
-  if (announce) write("readout",state + "。" + reason + " " + where);
+  if (index===frames.length-1) stopTimer();
+  appearance();
+  // Announce the settled frame once, never every tick or the frame before a seek.
+  if (timer===null) write("readout",state + "。" + reason + " " + where);
 }
 function setup(name,initial=false) {
-  if (timer!==null) pause();
+  stopTimer();
   mode = name;
   scene = byId("scenario").value;
   template = payload.templates[mode];
@@ -396,8 +396,14 @@ function setup(name,initial=false) {
   config.commands.forEach((cmd,i)=>{
     const row = document.createElement("div");
     row.className="score";
-    for (const [tag,label] of [["span",config.frequencies_hz[i]+" Hz"],["span",names[cmd]],["output","—"],["b",""]]) {
+    const frequency = config.frequencies_hz[i]+" Hz";
+    for (const [tag,label] of [["span",frequency],["span",names[cmd]],["output","—"],["b",""]]) {
       const part = document.createElement(tag);
+      if (tag==="output") {
+        // Keep each score readable on demand without announcing every tick.
+        part.setAttribute("aria-live","off");
+        part.setAttribute("aria-label",frequency+" "+names[cmd]);
+      }
       part.textContent = label;
       row.append(part);
     }
@@ -420,19 +426,19 @@ for (let x=0;x<5;x++) for (let y=0;y<5;y++) {
   byId("intersections").append(point);
 }
 byId("play").onclick = () => {
-  if (timer!==null) return pause();
+  if (timer!==null) return jump(index);
   if (index===frames.length-1) show(0);
-  timer=setInterval(()=>show(index+1,false),1000);
+  timer=setInterval(()=>show(index+1),1000);
   appearance();
 };
-function jump(target) { pause(); show(target); }
+function jump(target) { stopTimer(); show(target); }
 byId("prev").onclick = () => jump(index-1);
 byId("next").onclick = () => jump(index+1);
 byId("reset").onclick = () => jump(0);
 byId("slider").oninput = event => jump(Number(event.target.value)-1);
 byId("scenario").onchange = () => setup(mode);
 for (const id of ["reader","grid"]) byId(id).onclick = ()=> { if(id!==mode) setup(id); };
-document.addEventListener("visibilitychange",()=> { if(document.hidden) pause(); });
+document.addEventListener("visibilitychange",()=> { if(document.hidden && timer!==null) jump(index); });
 write("version","MyNur-DSH  " + payload.version);
 setup("reader",true);
 </script>
