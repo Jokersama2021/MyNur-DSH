@@ -1,0 +1,46 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { delimiter, isAbsolute, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const name = 'mynur-games'
+export const inject = ['mcpManager']
+
+function absolute(value, setting) {
+  if (typeof value !== 'string' || !isAbsolute(value)) {
+    throw new Error(`MyNur: ${setting} must be an absolute path.`)
+  }
+  return value
+}
+
+function interpreter(python) {
+  if (python) return [absolute(python, 'python')]
+  if (process.platform !== 'win32') return ['python3']
+  // Prefer the Windows launcher to the Store's python.exe alias.
+  const launcher = (process.env.PATH || '').split(delimiter)
+    .filter(isAbsolute).map(dir => join(dir, 'py.exe')).find(file => existsSync(file))
+  return launcher ? [launcher, '-3'] : ['python.exe']
+}
+
+export function apply(ctx, config = {}) {
+  const [command, ...prefix] = interpreter(config.python || process.env.MYNUR_HARNESS_PYTHON)
+  const output = absolute(config.outputRoot || process.env.MYNUR_HARNESS_OUTPUT ||
+    join(homedir(), 'MyNur', 'Projects'), 'outputRoot')
+  const server = fileURLToPath(new URL('./server.py', import.meta.url))
+  // The manager owns the subprocess and removes its tools on plugin disposal.
+  ctx.mcpManager.register('mynur', {
+    transport: 'stdio',
+    command,
+    args: [...prefix, '-I', '-B', '-X', 'utf8', server, '--output-root', output],
+  })
+
+  // Older or minimal profiles can still use the four tools without a skills service.
+  ctx.inject(['skills'], scope => {
+    scope.skills.register({
+      name: 'mynur-develop',
+      description: '用 MyNur 搭建离线信号游戏、调试合成输入或开发本地 LSL 应用。Build signal games and apps with MyNur.',
+      source: 'bundled',
+      content: readFileSync(new URL('./docs/mynur-develop.md', import.meta.url), 'utf8'),
+    })
+  })
+}

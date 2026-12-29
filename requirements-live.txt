@@ -1,0 +1,2 @@
+# Optional. A loadable liblsl is also required for live input.
+pylsl==1.18.6

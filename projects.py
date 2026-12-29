@@ -1,0 +1,224 @@
+"""Render a fixed, local HTML template. Never execute or import project files."""
+
+import json
+import os
+import re
+import stat
+import unicodedata
+from pathlib import Path
+
+from signals import SCENARIOS, simulate, timeline
+
+TITLES = {"lighthouse": "星港灯塔", "racer": "逐光飞车"}
+DEFAULTS = {"threshold": 0.6, "goal": 5, "palette": "aurora"}
+PALETTES = ("aurora", "sunset")
+ID_PATTERN = r"^[a-z][a-z0-9_-]{0,39}$"
+_RESERVED = re.compile(r"con|prn|aux|nul|com[0-9]|lpt[0-9]")
+_TEMPLATES = Path(__file__).resolve().parent / "templates"
+_MARKER = b"__MYNUR_DATA__"
+_MAX_TEMPLATE = 2 * 1024 * 1024
+_MAX_DATA = 32 * 1024
+_ESCAPES = {ord(c): f"\\u{ord(c):04x}" for c in "<>&\u2028\u2029"}
+
+
+class ToolError(Exception):
+    """Only these fixed, path-free diagnostics may be returned to a client."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def _unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate field")
+        result[key] = value
+    return result
+
+
+def _invalid_number(_):
+    raise ValueError("Invalid JSON number")
+
+
+def parse_json(text):
+    return json.loads(text, object_pairs_hook=_unique, parse_constant=_invalid_number)
+
+
+def _project_id(value):
+    if (not isinstance(value, str) or not re.fullmatch(ID_PATTERN, value)
+            or _RESERVED.fullmatch(value)):
+        raise ToolError("invalid_id", "作品名需以小写字母开头，限 1–40 位小写字母、数字、_ 或 -，避开设备名。")
+    return value
+
+
+def _config(template_id, options):
+    if not isinstance(template_id, str) or template_id not in TITLES:
+        raise ToolError("invalid_template", "请选择 lighthouse 或 racer。")
+    if not isinstance(options, dict) or options.keys() - {"title", *DEFAULTS}:
+        raise ToolError("invalid_config", "只支持 title、threshold、goal 和 palette。")
+    config = {"title": TITLES[template_id], **DEFAULTS, **options}
+    title = config["title"]
+    if (not isinstance(title, str) or not title.strip() or len(title) > 32
+            or any(unicodedata.category(c) in ("Cc", "Cs", "Cf") for c in title)):
+        raise ToolError("invalid_config", "标题需为 1–32 个字符，不能全为空白或包含控制字符。")
+    level = config["threshold"]
+    if type(level) not in (int, float) or not 0 <= level <= 1:
+        raise ToolError("invalid_config", "threshold 需为 0 到 1 的数字。")
+    if type(config["goal"]) is not int or not 1 <= config["goal"] <= 20:
+        raise ToolError("invalid_config", "goal 需为 1 到 20 的整数。")
+    if config["palette"] not in PALETTES:
+        raise ToolError("invalid_config", "palette 需为 aurora 或 sunset。")
+    return config
+
+
+def _linked(info):
+    # Junctions and other Windows reparse points are not always is_symlink().
+    return stat.S_ISLNK(info.st_mode) or (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def _check_directory(directory):
+    info = directory.lstat()
+    if _linked(info) or not stat.S_ISDIR(info.st_mode):
+        raise ToolError("unsafe_path", "请选择本地普通目录，不能使用链接或重解析点。")
+
+
+def _check_root(root, create):
+    # Only the human-supplied launch argument can set this boundary.
+    if (not root.is_absolute() or ".." in root.parts or root == root.parent
+            or (os.name == "nt" and (root.drive.startswith("\\\\")
+                                     or any(part.endswith((" ", ".")) or ":" in part
+                                            for part in root.parts[1:])))):
+        raise ToolError("unsafe_path", "请指定本地独立输出目录的绝对路径。")
+    for directory in (*reversed(root.parents), root):
+        try:
+            _check_directory(directory)
+        except FileNotFoundError:
+            if not create:
+                raise
+            directory.mkdir(mode=0o700, exist_ok=True)
+            _check_directory(directory)
+
+
+def _read_regular(path, limit, *, installed=False):
+    # pnpm can hard-link immutable package files to its content store.
+    # Writable projects must always be standalone files.
+    before = path.lstat()
+    if (not stat.S_ISREG(before.st_mode) or _linked(before)
+            or (not installed and before.st_nlink != 1) or before.st_size > limit):
+        raise ToolError("unsafe_file", "需要大小合规、没有链接的普通文件。")
+    with path.open("rb") as stream:
+        current = os.fstat(stream.fileno())
+        if not os.path.samestat(before, current) or (not installed and current.st_nlink != 1):
+            raise ToolError("unsafe_file", "文件已更换，请重新校验。")
+        data = stream.read(limit + 1)
+    if len(data) > limit or len(data) != before.st_size:
+        raise ToolError("unsafe_file", "文件大小异常，请重新校验。")
+    return data
+
+
+def _template(template_id):
+    try:
+        _check_directory(_TEMPLATES)
+        html = _read_regular(_TEMPLATES / (template_id + ".html"), _MAX_TEMPLATE, installed=True)
+        html.decode("utf-8")
+        if html.count(_MARKER) == 1:
+            return html.replace(b"\r\n", b"\n").split(_MARKER)
+    except (OSError, UnicodeError, ToolError):
+        pass
+    raise ToolError("template_unavailable", "模板缺失或格式不正确，请核对插件安装目录。")
+
+
+def _payload(project_id, template_id, config):
+    data = {
+        "project_id": project_id,
+        "template_id": template_id,
+        "config": config,
+        "scenarios": {name: timeline(name) for name in SCENARIOS},
+    }
+    text = json.dumps(data, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return text.translate(_ESCAPES).encode("utf-8")
+
+
+def _render(project_id, template_id, config):
+    prefix, suffix = _template(template_id)
+    return prefix + _payload(project_id, template_id, config) + suffix
+
+
+def validated_page(directory: Path) -> bytes:
+    """Render only installed code, using settings verified against a saved project."""
+    directory = directory.absolute()
+    project_id = _project_id(directory.name)
+    template_id, config = _load(directory.parent, project_id)
+    return _render(project_id, template_id, config)
+
+
+def _create(root, project_id, template_id, config):
+    html = _render(project_id, template_id, config)
+    _check_root(root, create=True)
+    directory = root / project_id
+    try:
+        directory.mkdir(mode=0o700)
+    except FileExistsError:
+        raise ToolError("already_exists", "作品目录已存在，请换一个 project_id。") from None
+    _check_directory(directory)
+    # No replacement, recursive deletion or cleanup of a possibly changed path.
+    with (directory / "index.html").open("xb") as stream:
+        stream.write(html)
+
+
+def _load(root, project_id):
+    _check_root(root, create=False)
+    _check_directory(root / project_id)
+    html = _read_regular(root / project_id / "index.html", _MAX_TEMPLATE + _MAX_DATA)
+    html = html.replace(b"\r\n", b"\n")
+    # Do not scrape arbitrary script text. Match the installed template and
+    # reconstruct its complete expected payload, including all synthetic frames.
+    available = False
+    for template_id in TITLES:
+        try:
+            prefix, suffix = _template(template_id)
+            available = True
+            if not html.startswith(prefix) or not html.endswith(suffix):
+                continue
+            raw = html[len(prefix):len(html) - len(suffix)]
+            if len(raw) > _MAX_DATA:
+                continue
+            data = parse_json(raw.decode("utf-8"))
+            if not isinstance(data, dict) or data.get("template_id") != template_id:
+                continue
+            config = _config(template_id, data.get("config"))
+            if raw == _payload(project_id, template_id, config):
+                return template_id, config
+        except (ValueError, RecursionError, ToolError):
+            continue
+    if not available:
+        raise ToolError("template_unavailable", "未找到可用模板，请检查插件安装目录。")
+    raise ToolError("invalid_project", "内容与已安装模板或合成规则不一致，请核对作品和插件版本。")
+
+
+def run_tool(root: Path, name: str, args: dict) -> dict:
+    if name == "list_templates":
+        return {"ok": True, "templates": [
+            {"template_id": key, "title": title, "config": {"title": title, **DEFAULTS}}
+            for key, title in TITLES.items()
+        ], "scenarios": list(SCENARIOS)}
+    project_id = _project_id(args.get("project_id"))
+    result = {"ok": True, "project_id": project_id, "entry": project_id + "/index.html"}
+    if name == "create_project":
+        template_id = args.get("template_id", "lighthouse")
+        config = _config(template_id, args.get("config", {}))
+        _create(root, project_id, template_id, config)
+    else:
+        template_id, config = _load(root, project_id)
+        if name == "simulate_project":
+            scenario = args.get("scenario", "mixed")
+            if scenario not in SCENARIOS:
+                raise ToolError("invalid_scenario", "请选择列出的四种合成场景之一。")
+            result.update(simulate(scenario, config["threshold"], config["goal"]))
+        else:
+            result["valid"] = True
+    return {**result, "template_id": template_id, "config": config}

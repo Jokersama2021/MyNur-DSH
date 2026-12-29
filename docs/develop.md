@@ -1,0 +1,136 @@
+# 从一局游戏到自己的程序
+
+所有示例都在仓库根目录运行。Python 3.10+ 即可生成、校验和模拟。命令行、可选实时接收器和 DSH 宿主是三个不同入口，安装组合包不会自动启用实时接收。
+
+## 调整第一局
+
+```sh
+python create.py dawn --template lighthouse --title 破晓 --palette sunset --threshold 0.6 --goal 5 --output-root ./games
+```
+
+打开 `games/dawn/index.html`。切换场景会从头开始。先比较「稳定信号」与「中途断流」。默认规则下，前四秒不显示分数，第五秒首次计分。在第 8、9 秒断流的场景中，下一次可计分的窗口最早在第 14 秒形成。
+
+| 参数 | 支持的值 |
+| --- | --- |
+| `project_id` | 首字符为小写英文，之后可用小写英文、数字、`_` 和 `-`。最多 40 个字符，避开 Windows 设备名 |
+| `template_id` | `lighthouse` 或 `racer` |
+| `config.title` | 1–32 个字符，非全空白 |
+| `config.threshold` | 0 到 1，默认 0.6。分数等于阈值也计分 |
+| `config.goal` | 1 到 20 的整数，默认 5 |
+| `config.palette` | `aurora` 或 `sunset` |
+
+36 秒的合成输入有四种。`mixed` 包含质量异常和断流，`steady` 没有中断，`poor_quality` 和 `dropout` 分别单独演示这两种异常。默认配置依次在第 22、9、17、17 秒集满五颗星。模拟器返回完整 36 帧，计分在首次完成时停止。高阈值可能令目标无法达成。
+
+### 用 Python 生成并试跑
+
+```python
+from pathlib import Path
+from projects import run_tool, ToolError
+
+root = Path.home() / "MyNur" / "Projects"
+project = {"project_id": "evening"}
+try:
+    run_tool(root, "create_project", {
+        **project, "template_id": "racer",
+        "config": {"title": "晚风赛道", "threshold": 0.6, "goal": 5}
+    })
+except ToolError as error:
+    if error.code != "already_exists":
+        raise
+    print("保留同名作品，下面验证并模拟已有内容")
+
+print(run_tool(root, "validate_project", project)["valid"])
+for scene in ("steady", "mixed", "poor_quality", "dropout"):
+    result = run_tool(root, "simulate_project", {**project, "scenario": scene})
+    print(scene, result["stars"], result["completed_at"])
+```
+
+`create_project` 只在选定根目录下新建作品，禁止覆盖。`validate_project` 和 `simulate_project` 比较已安装的模板、作品参数与预设帧，不运行外来脚本。手动编辑过或跨模板版本的 HTML 仍可独立打开，但严格校验可能失败。要自定义玩法，请在自己的仓库内改 `templates/` 的 HTML，保留唯一的 `__MYNUR_DATA__` 占位符，用新名字生成作品。调整计分规则时，同步修改 `signals.py` 的 `simulate` 和模板，并比较两条路径的结果。
+
+## 让信号控制自己的界面
+
+```python
+from signals import timeline
+from examples.signal_control import run_control
+
+def draw(level):
+    print("亮度", round(level * 100))
+
+def clear():
+    print("灯灭")
+
+run_control(timeline("mixed"), draw, clear, turn_on=0.80, turn_off=0.65)
+```
+
+`draw` 只接收 0 到 1 的数字。可把函数体换成游戏里的光照、动画或音量显示。达到开启阈值才点亮，回落到关闭阈值才关闭，中间区间延续当前开关状态。`clear` 可被连续调用，应当能重复执行。漏帧、异常和退出都会触发复位。这个例子不控制实际设备。
+
+按帧开发时，消费的数据只有四个字段。
+
+```json
+{"tick":5,"state":"ready","valid":5,"score":0.822}
+```
+
+- `tick` 从 1 开始。`valid` 是有效秒数，最多 5。
+- `warming`、`poor_quality`、`dropout` 的 `score` 为 `null`。只有 `ready` 时拿分数驱动控件。不要沿用中断前的值或把空值当成零。
+- 这是 `mixed` 的一帧合成示例，真实接入不保证相同数值。模拟的 36 秒会快速迭代；做动画时由渲染循环按每秒一帧播放。
+- 自己已有采样数组时，可用 `SignalConverter(rate_hz).update(samples_uv, timestamps, now=now)`。每批约一秒，单通道，单位 µV，样点时间与 `now` 同一秒制时钟。发生间隙时继续报告空批次。
+
+## 接入 Studio
+
+1. 用 [MyNur Studio](https://mynur.tech/download/) 选择模拟设备开始采集，先在可信网络里手动开启 LSL 转发。仅勾选要分享的 EEG 通道。使用真实设备时，请先取得被采集人的授权。
+2. 在独立的 Python 环境安装可选依赖。需要可加载的 liblsl，部分系统需单独安装匹配架构的 [liblsl](https://github.com/sccn/liblsl/releases)，可设置 `PYLSL_LIB` 为本机库的完整文件路径。
+3. 在本机运行以下命令，使用列出的 `source_id` 和 `channels`。示例中的 `SOURCE_ID` 与 `CH1` 应替换为你自己的值，不要把设备标识粘贴到公开讨论或对话里。
+
+```sh
+python -m pip install -r requirements-live.txt
+python mynur_signal.py --list
+python mynur_signal.py --source-id "SOURCE_ID" --channel "CH1"
+```
+
+最后一条命令每秒打印一帧 JSON。用 Ctrl+C 结束，再按需运行游戏或自己的程序。
+
+```sh
+python create.py harbor_live --threshold 0.4 --output-root ./games
+python play_live.py ./games/harbor_live --source-id "SOURCE_ID" --channel "CH1"
+```
+
+启动器校验作品后，仅在本机回环地址提供游戏页面。按开始键才订阅信号，暂停后再继续会重新预热。停止接收后在终端按 Ctrl+C 退出，并在 Studio 中关闭共享。**回环仅适用于游戏网页，LSL 转发本身可能对局域网可见。** 启动器不把实时帧传给 DSH。直接双击同一个 HTML 仍为离线模式。
+
+自己的程序可复用上面的 `draw` 和 `clear`，把模拟序列换成实时迭代器。
+
+```python
+from contextlib import closing
+from mynur_signal import frames
+
+with closing(frames("SOURCE_ID", "CH1")) as stream:
+    run_control(stream, draw, clear, turn_on=0.5, turn_off=0.35)
+```
+
+请保持回调简短，耗时操作放到工作队列。支持用 `threading.Event` 作为 `frames` 的 `stop` 参数。连接中断或循环结束时释放资源，再次连接须重新选择来源。通道按标签查找，拒绝重复的来源 ID，忽略重复标签、IMU、触发列以及非微伏通道。旧版通用流名仅作兼容，请自行核对来源。
+
+### 分数含义
+
+实时算法按秒去均值并计算 RMS。连续五个通过质量检查的一秒段取 RMS 均值，除以 50 µV 后截到 1。平线、过大振幅或尖峰会重置；过期、不连续、样点不足的窗口同样失效。游戏只有在有效分数达到阈值时才加星。阈值 0.4 是演示参数。振幅易受动作与环境干扰，不能反推出心理状态。
+
+## 宿主安装与排错
+
+- 已有 DSH 时，在插件所在的配置中安装。`dsh --profile web --dump-config` 的本地输出应包含 `mynur-games`。重启同一配置再查看工具。不要公开完整配置。
+- 默认启动 `python3`，Windows 优先使用 `py -3`，找不到启动器时尝试 `python.exe`。可在开启 DSH 前设置 `MYNUR_HARNESS_PYTHON` 为解释器绝对路径，`MYNUR_HARNESS_OUTPUT` 为独立本地输出目录的绝对路径。宿主同名配置 `python` 与 `outputRoot` 优先。
+- 输出目录不接受软链接、Windows 重解析点或 UNC 路径。Windows 保留设备名、末尾句点或空格请换名。
+- 看不到输入时，先确认 Studio 开启了正确的通道，接收环境能加载 liblsl，再用 `--list` 核对源。多个同名流请检查唯一 ID。真实输入中断时不会自动换成模拟输入。
+
+## 验证改动
+
+```sh
+python -I -B -X utf8 -m unittest discover -s tests
+npm pack --ignore-scripts
+```
+
+宿主测试需要本地已安装 `@deepseek-ai/dsh` 的 npm 项目，能从它解析相应的 Cordis、工具与 MCP 组件。第二个参数可指定解包后的插件目录。测试使用临时项目，无需模型推理。
+
+```sh
+node tests/harness-smoke.mjs /path/to/host
+node tests/harness-skill.mjs /path/to/host
+```
+
+[返回首页](../README.md)

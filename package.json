@@ -1,0 +1,53 @@
+{
+  "name": "dsh-mynur",
+  "version": "0.1.0",
+  "description": "Build offline signal games and connect your own apps to MyNur via optional local LSL.",
+  "type": "module",
+  "main": "./index.js",
+  "icon": "./assets/icon.png",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.4.0-rc.1 <0.5.0"
+  },
+  "files": [
+    "index.js",
+    "icon.svg",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "server.py",
+    "projects.py",
+    "signals.py",
+    "mynur_signal.py",
+    "play_live.py",
+    "create.py",
+    "live.js",
+    "templates/*.html",
+    "examples/level_meter.py",
+    "docs/*.md",
+    "NOTICE",
+    "LICENSE",
+    "examples/signal_control.py",
+    "assets/icon.png",
+    "requirements-live.txt"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jokersama2021/MyNur-DSH.git"
+  },
+  "homepage": "https://github.com/Jokersama2021/MyNur-DSH#readme",
+  "author": "MyNur contributors",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "mynur",
+    "eeg",
+    "bci",
+    "lsl",
+    "mcp"
+  ]
+}

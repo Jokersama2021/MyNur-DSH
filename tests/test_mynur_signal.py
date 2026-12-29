@@ -1,0 +1,319 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Synthetic, offline tests. No hardware, network discovery or pylsl required."""
+
+from contextlib import closing
+import importlib.util
+import math
+from pathlib import Path
+from threading import Event
+import unittest
+from unittest.mock import Mock, call, patch
+import xml.etree.ElementTree as ET
+
+
+spec = importlib.util.spec_from_file_location(
+    "mynur_signal", Path(__file__).resolve().parents[1] / "mynur_signal.py",
+)
+sdk = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sdk)
+
+RATE = 250
+
+
+def batch(second, amplitude=25):
+    # The DC offset should disappear. Alternating samples give an exact RMS.
+    values = [100 + amplitude, 100 - amplitude] * (RATE // 2)
+    times = [second - 1 + i / RATE for i in range(RATE)]
+    return values, times
+
+
+class SignalConverterTests(unittest.TestCase):
+    def test_score_is_a_rolling_mean_of_five_centered_rms_values(self):
+        converter = sdk.SignalConverter(RATE)
+        for tick, amplitude in enumerate((5, 10, 15, 20, 25, 30), 1):
+            frame = converter.update(*batch(tick, amplitude), now=tick)
+            self.assertEqual(frame, dict(
+                tick=tick, state="warming" if tick < 5 else "ready",
+                valid=min(5, tick), score={5: 0.3, 6: 0.4}.get(tick),
+            ))
+        self.assertEqual(converter.update(*batch(7, 200), now=7)["score"], 1.0)
+
+    def test_poor_signal_clears_score_until_five_new_good_windows(self):
+        for bad in (None, math.nan, math.inf, 2000, "25", False, "flat"):
+            with self.subTest(bad=bad):
+                converter = sdk.SignalConverter(RATE)
+                for tick in range(1, 6):
+                    converter.update(*batch(tick), now=tick)
+                samples, times = batch(6)
+                if bad == "flat":
+                    samples = [99] * RATE
+                else:
+                    samples[10] = bad
+                self.assertEqual(converter.update(samples, times, now=6), dict(
+                    tick=6, state="poor_quality", valid=0, score=None,
+                ))
+                for tick in range(7, 12):
+                    frame = converter.update(*batch(tick), now=tick)
+                    self.assertEqual(frame["valid"], tick - 6)
+                    self.assertEqual(frame["score"], 0.5 if tick == 11 else None)
+
+    def test_missing_stale_future_and_discontinuous_samples(self):
+        values, times = batch(6)
+        for samples, stamps in (
+            ([], []), (values, times[:-1]), (values[:20], times[:20]),
+            (values, [t - 0.5 for t in times]), (values, [t + 0.1 for t in times]),
+            (values, [math.nan] + times[1:]), (values, times[:1] + times[:-1]),
+            (values, times[:100] + [t + 0.08 for t in times[100:]]),
+            (values, [t - 0.04 for t in times]),
+        ):
+            with self.subTest(length=len(stamps), start=stamps[:1], end=stamps[-1:]):
+                converter = sdk.SignalConverter(RATE)
+                for tick in range(1, 6):
+                    converter.update(*batch(tick), now=tick)
+                result = converter.update(samples, stamps, now=6)
+                self.assertEqual(result, dict(tick=6, state="dropout", valid=0, score=None))
+                self.assertEqual(converter.update(*batch(7), now=7)["valid"], 1)
+
+    def test_invalid_configuration(self):
+        for invalid in (0, -1, math.nan, math.inf, True, "250", 10 ** 400):
+            with self.subTest(rate=invalid), self.assertRaises(ValueError):
+                sdk.SignalConverter(invalid)
+        converter = sdk.SignalConverter(RATE)
+        self.assertEqual(converter.update(None, None, now=1)["state"], "dropout")
+
+
+def synthetic_source(*, name="MyNur EEG", source_id="synthetic", manufacturer=None):
+    info = Mock()
+    info.name.return_value = name
+    info.type.return_value = "EEG"
+    info.uid.return_value = "outlet-1"
+    info.source_id.return_value = source_id
+    info.nominal_srate.return_value = RATE
+    root = ET.fromstring("<info><desc><channels/></desc></info>")
+    if manufacturer is not None:
+        ET.SubElement(root.find("desc"), "manufacturer").text = manufacturer
+    columns = [(f"CH{i}", "EEG", "uV") for i in range(1, 8)] + [
+        ("ACC_X", "IMU", "g"), ("CH8", "EEG", "µV"), ("TRIGGER", "trigger", "mV"),
+        ("Other", "EEG", "unknown"), ("Duplicate", "EEG", "uV"), ("Duplicate", "EEG", "uV"),
+    ]
+    for label, kind, unit in columns:
+        node = ET.SubElement(root.find("./desc/channels"), "channel")
+        for field, value in (("label", label), ("type", kind), ("unit", unit)):
+            ET.SubElement(node, field).text = value
+    info.as_xml.return_value = ET.tostring(root, encoding="unicode")
+    info.channel_count.return_value = len(columns)
+    return info
+
+
+class LiveAdapterTests(unittest.TestCase):
+    def setUp(self):
+        self.source = synthetic_source()
+        self.lsl = Mock()
+        self.lsl.resolve_streams.return_value = [self.source]
+        self.lsl.resolve_byprop.return_value = [self.source]
+        self.inlet = self.lsl.StreamInlet.return_value
+        self.inlet.info.return_value = self.source
+        self.inlet.time_correction.return_value = 0.5
+        lazy_import = patch.object(sdk, "_pylsl", return_value=self.lsl)
+        self.load = lazy_import.start()
+        self.addCleanup(lazy_import.stop)
+
+    def test_discovery_reads_only_metadata(self):
+        for name in ("MyNur EEG", "EEG_Stream"):
+            self.source.name.return_value = name
+            self.assertEqual(sdk.list_sources(), [dict(
+                name=name, source_id="synthetic", rate_hz=RATE,
+                channels=[f"CH{i}" for i in range(1, 9)],
+            )])
+        self.inlet.open_stream.assert_not_called()
+        self.inlet.pull_chunk.assert_not_called()
+        self.assertEqual(self.inlet.close_stream.call_count, 2)
+        self.source.channel_count.return_value += 1
+        self.assertEqual(sdk.list_sources(), [])
+
+    def test_discovery_reserves_time_for_later_sources(self):
+        elapsed = 0.0
+        stalled = [synthetic_source(source_id=key) for key in ("slow1", "slow2")]
+
+        def resolve(wait_time):
+            nonlocal elapsed
+            elapsed += wait_time
+            return [*stalled, self.source]
+
+        def timeout_info(timeout):
+            nonlocal elapsed
+            elapsed += timeout
+            raise RuntimeError("metadata unavailable")
+
+        def connect(source, **kwargs):
+            if source is self.source:
+                return self.inlet
+            inlet = Mock()
+            inlet.info.side_effect = timeout_info
+            return inlet
+
+        self.lsl.resolve_streams.side_effect = resolve
+        self.lsl.StreamInlet.side_effect = connect
+        with patch.object(sdk, "monotonic", side_effect=lambda: elapsed):
+            visible = sdk.list_sources(timeout=2.0)
+        self.assertEqual([s["source_id"] for s in visible], ["synthetic"])
+        self.assertLessEqual(elapsed, 2.0)
+        self.inlet.open_stream.assert_not_called()
+
+    def test_same_generic_name_checks_declared_manufacturer_and_exact_id(self):
+        sources = {
+            key: synthetic_source(name="EEG_Stream", source_id=key, manufacturer=maker)
+            for key, maker in (("other", "OtherCompany"), ("studio", "EEG_Stdio"), ("old", None))
+        }
+
+        def connect(source, **kwargs):
+            self.inlet.info.return_value = source
+            return self.inlet
+
+        self.lsl.resolve_streams.return_value = list(sources.values())
+        self.lsl.StreamInlet.side_effect = connect
+        self.assertCountEqual([s["source_id"] for s in sdk.list_sources()], ["studio", "old"])
+        self.lsl.resolve_byprop.return_value = [sources["other"]]
+        with self.assertRaises(ValueError):
+            next(sdk.frames("other", "CH1"))
+        self.inlet.open_stream.assert_not_called()
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = False
+        stop.wait.return_value = True
+        for key in ("studio", "old"):
+            self.lsl.resolve_byprop.return_value = [sources[key]]
+            self.assertEqual(list(sdk.frames(key, "CH1", stop=stop)), [])
+            self.assertIs(self.lsl.StreamInlet.call_args.args[0], sources[key])
+        self.assertEqual(self.inlet.open_stream.call_count, 2)
+
+    def test_explicit_binding_and_unambiguous_identity_required(self):
+        for source_id, channel in (("", "CH1"), ("synthetic", "")):
+            with self.assertRaises(ValueError):
+                next(sdk.frames(source_id, channel))
+        stopped = Event()
+        stopped.set()
+        self.assertEqual(list(sdk.frames("synthetic", "CH1", stop=stopped)), [])
+        self.load.assert_not_called()
+        for label in ("TRIGGER", "ACC_X", "Other", "Duplicate", "ch1", "absent"):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                next(sdk.frames("synthetic", label))
+        with self.assertRaises(ValueError):
+            next(sdk.frames("different-id", "CH1"))
+        replacement = synthetic_source()
+        replacement.uid.return_value = "outlet-2"
+        self.inlet.info.return_value = replacement
+        with self.assertRaises(ValueError):
+            next(sdk.frames("synthetic", "CH1"))
+        self.lsl.resolve_byprop.return_value = [self.source, synthetic_source()]
+        self.lsl.resolve_streams.return_value = self.lsl.resolve_byprop.return_value
+        self.assertEqual(sdk.list_sources(), [])
+        with self.assertRaises(ValueError):
+            next(sdk.frames("synthetic", "CH1"))
+        self.inlet.open_stream.assert_not_called()
+
+    def test_renamed_studio_stream_requires_standard_id_and_eeg_metadata(self):
+        self.source.name.return_value = "游戏输入 A"
+        studio_id = "mynur-studio-1234abcd"
+        self.source.source_id.return_value = studio_id
+        self.assertEqual(sdk.list_sources()[0]["name"], "游戏输入 A")
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = False
+        stop.wait.return_value = True
+        self.assertEqual(list(sdk.frames(studio_id, "CH1", stop=stop)), [])
+        self.inlet.open_stream.assert_called_once()
+
+        for source_id, kind in (("custom", "EEG"), ("mynur-studio-", "EEG"), (studio_id, "IMU")):
+            with self.subTest(source_id=source_id, kind=kind):
+                self.source.source_id.return_value = source_id
+                self.source.type.return_value = kind
+                self.assertEqual(sdk.list_sources(), [])
+                with self.assertRaises(ValueError):
+                    next(sdk.frames(source_id, "CH1", stop=stop))
+        self.inlet.open_stream.assert_called_once()
+
+    def test_selected_column_clock_correction_and_lost_source(self):
+        chunks = []
+        for tick in range(1, 6):
+            values, stamps = batch(tick)
+            chunks.append(([[0] * 8 + [x] + [0] * 4 for x in values], stamps))
+        self.inlet.time_correction.side_effect = [RuntimeError("sync pending")] + [0.5] * 6
+        self.inlet.pull_chunk.side_effect = chunks + [RuntimeError("disconnected")]
+        self.lsl.local_clock.side_effect = [t + 0.5 for t in range(1, 7)]
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = stop.wait.return_value = False
+        with patch.object(sdk, "monotonic", return_value=0.0):
+            results = list(sdk.frames("synthetic", "CH8", stop=stop))
+        self.assertEqual(results[4], dict(tick=5, state="ready", valid=5, score=0.5))
+        self.assertEqual(results[5], dict(tick=6, state="dropout", valid=0, score=None))
+        self.assertEqual(stop.wait.call_args_list, [call(1.0)] * 6)
+        self.assertIs(self.lsl.StreamInlet.call_args.kwargs["recover"], False)
+        self.inlet.close_stream.assert_called_once()
+
+    def test_caller_work_counts_towards_the_next_sample_window(self):
+        elapsed = 0.0
+        offset = 0
+        counts = []
+
+        def wait(delay):
+            nonlocal elapsed
+            self.assertGreaterEqual(delay, 0)
+            elapsed += delay
+            return False
+
+        def pull_chunk(timeout, max_samples):
+            nonlocal offset
+            end = round(elapsed * RATE)
+            counts.append(end - offset)
+            rows = [[25 if i % 2 else -25] + [0] * 12 for i in range(offset, end)]
+            stamps = [i / RATE for i in range(offset, end)]
+            offset = end
+            return rows, stamps
+
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = False
+        stop.wait.side_effect = wait
+        self.lsl.local_clock.side_effect = lambda: elapsed + 0.5
+        self.inlet.pull_chunk.side_effect = pull_chunk
+        with patch.object(sdk, "monotonic", side_effect=lambda: elapsed), \
+                closing(sdk.frames("synthetic", "CH1", stop=stop)) as stream:
+            for tick in range(1, 6):
+                frame = next(stream)
+                self.assertEqual(frame["valid"], tick)
+                if tick < 5:
+                    elapsed += 0.2  # The application spends 200 ms updating its UI.
+            self.assertEqual(counts, [RATE] * 5)
+            self.assertEqual(frame["score"], 0.5)
+            elapsed += 1.4  # A genuinely late read still invalidates the window.
+            self.assertEqual(next(stream)["state"], "dropout")
+            self.assertEqual(next(stream)["valid"], 1)
+            self.assertEqual(counts[-2:], [350, RATE])
+
+    def test_studio_unix_clock_stale_or_rebased_input_cannot_score(self):
+        epoch = 1_800_000_000
+        chunks = []
+        for tick in range(1, 8):
+            values, stamps = batch(tick)
+            offset = epoch if tick < 6 else epoch - 5 if tick == 6 else 0
+            chunks.append(([[x] * 13 for x in values], [s + offset for s in stamps]))
+        self.inlet.pull_chunk.side_effect = chunks
+        self.lsl.local_clock.side_effect = [tick + 0.5 for tick in range(1, 8)]
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = False
+        stop.wait.side_effect = [False] * 7 + [True]
+        with patch.object(sdk, "time", side_effect=[epoch + t for t in range(1, 8)]):
+            results = list(sdk.frames("synthetic", "CH1", stop=stop))
+        self.assertEqual(results[4], dict(tick=5, state="ready", valid=5, score=0.5))
+        for frame in results[5:]:
+            self.assertEqual((frame["state"], frame["score"]), ("dropout", None))
+
+    def test_cancel_during_wait_closes_without_pulling_samples(self):
+        stop = Mock(spec=Event)
+        stop.is_set.return_value = False
+        stop.wait.return_value = True
+        self.assertEqual(list(sdk.frames("synthetic", "CH1", stop=stop)), [])
+        self.inlet.pull_chunk.assert_not_called()
+        self.inlet.close_stream.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

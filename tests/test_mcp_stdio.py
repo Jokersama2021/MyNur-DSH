@@ -1,0 +1,190 @@
+"""Exercise the plugin's stdio server without importing it or requiring an MCP SDK."""
+
+import asyncio
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+PLUGIN = Path(__file__).resolve().parents[1]
+TIMEOUT = 10
+
+
+class McpStdioTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.sandbox = Path(directory.name).resolve()
+        self.root = self.sandbox / "MyNur 中文项目"
+        self.root.mkdir()
+        self.server = await asyncio.create_subprocess_exec(
+            sys.executable, "-I", "-B", "-X", "utf8", "server.py",
+            "--output-root", str(self.root),
+            cwd=PLUGIN,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            limit=1024 * 1024,
+        )
+        self.addAsyncCleanup(self.close_server)
+        self.request_id = 0
+        hello = await self.request("initialize", {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {"name": "mynur-test", "version": "1"},
+        })
+        self.assertTrue(hello["protocolVersion"])
+        self.assertIn("tools", hello["capabilities"])
+        await self.send({"method": "notifications/initialized"})
+
+    async def close_server(self):
+        # MCP stdio clients close stdin to end the session.
+        self.server.stdin.close()
+        try:
+            remaining, _ = await asyncio.wait_for(self.server.communicate(), TIMEOUT)
+        except asyncio.TimeoutError:
+            self.server.kill()
+            await asyncio.wait_for(self.server.wait(), TIMEOUT)
+            self.fail("server did not exit on EOF")
+        self.assertEqual(self.server.returncode, 0)
+        self.assertEqual(remaining, b"")
+
+    async def send(self, message):
+        line = json.dumps({"jsonrpc": "2.0", **message}, ensure_ascii=False)
+        self.server.stdin.write((line + "\n").encode("utf-8"))
+        await asyncio.wait_for(self.server.stdin.drain(), TIMEOUT)
+
+    async def request(self, method, params):
+        self.request_id += 1
+        await self.send({"id": self.request_id, "method": method, "params": params})
+        line = await asyncio.wait_for(self.server.stdout.readline(), TIMEOUT)
+        self.assertTrue(line.endswith(b"\n"), f"no complete reply to {method}")
+        reply = json.loads(line.decode("utf-8"))
+        self.assertEqual(reply["jsonrpc"], "2.0")
+        self.assertEqual(reply["id"], self.request_id)
+        self.assertNotIn("error", reply)
+        return reply["result"]
+
+    async def call(self, name, *, error=False, **arguments):
+        result = await self.request("tools/call", {"name": name, "arguments": arguments})
+        content = result["content"][0]
+        self.assertEqual(content["type"], "text")
+        data = json.loads(content["text"])
+        failed = result.get("isError", False)
+        if error is not None:
+            self.assertIs(failed, error, content["text"][:300])
+        if failed:
+            self.assertTrue(data["error"]["code"])
+        else:
+            self.assertIs(data["ok"], True)
+            self.assertEqual(result["structuredContent"], data)
+        return data
+
+    def snapshot(self):
+        return {
+            path.relative_to(self.sandbox): path.read_bytes() if path.is_file() else None
+            for path in self.sandbox.rglob("*")
+        }
+
+    async def test_discovery(self):
+        before = self.snapshot()
+        tools = (await self.request("tools/list", {}))["tools"]
+        self.assertCountEqual([tool["name"] for tool in tools], [
+            "list_templates", "create_project", "validate_project", "simulate_project",
+        ])
+        for tool in tools:
+            schema = tool["inputSchema"]
+            self.assertEqual(schema["type"], "object")
+            required = [] if tool["name"] == "list_templates" else ["project_id"]
+            self.assertEqual(schema.get("required", []), required)
+        templates = (await self.call("list_templates"))["templates"]
+        ids = [item.get("id", item.get("template_id")) for item in templates]
+        self.assertCountEqual(ids, ["lighthouse", "racer"])
+        self.assertEqual(self.snapshot(), before)
+
+    async def test_html_matches_simulation(self):
+        for project, template, title, palette in (
+            ("harbor", "lighthouse", "星港灯塔", "aurora"),
+            ("track", "racer", "落日赛道", "sunset"),
+        ):
+            with self.subTest(template=template):
+                config = dict(title=title, palette=palette, threshold=0.6, goal=5)
+                created = await self.call(
+                    "create_project", project_id=project, template_id=template, config=config,
+                )
+                self.assertIn(
+                    Path(created["entry"]), (Path("index.html"), Path(project, "index.html")),
+                )
+                page = (self.root / project / "index.html").read_text(encoding="utf-8")
+                scripts = re.findall(
+                    r'<script type="application/json" id="mynur-data">(.*?)</script>',
+                    page, re.S,
+                )
+                self.assertEqual(len(scripts), 1)
+                data = json.loads(scripts[0])
+                self.assertIn(title, json.dumps(data, ensure_ascii=False))
+                before = self.snapshot()
+                checked = await self.call("validate_project", project_id=project)
+                self.assertIs(checked["valid"], True)
+                for scenario in ("mixed", "steady", "poor_quality", "dropout"):
+                    with self.subTest(scenario=scenario):
+                        run = await self.call(
+                            "simulate_project", project_id=project, scenario=scenario,
+                        )
+                        self.assertEqual(run["frames"], data["scenarios"][scenario])
+                        self.assert_frames(run["frames"])
+                        expected = "ready" if scenario in ("mixed", "steady") else scenario
+                        self.assertIn(expected, {frame["state"] for frame in run["frames"]})
+                self.assertEqual(self.snapshot(), before)
+
+    def assert_frames(self, frames):
+        self.assertTrue(frames)
+        for tick, frame in enumerate(frames, 1):
+            self.assertEqual(frame["tick"], tick)
+            self.assertIn(frame["state"], ("warming", "ready", "poor_quality", "dropout"))
+            self.assertIs(type(frame["valid"]), int)
+            self.assertIn(frame["valid"], range(6))
+            if frame["state"] == "ready":
+                self.assertIn(type(frame["score"]), (int, float))
+                self.assertTrue(0 <= frame["score"] <= 1)
+            else:
+                self.assertIsNone(frame.get("score"))
+
+    async def test_rejected_arguments_leave_no_files(self):
+        before = self.snapshot()
+        for arguments in (
+            {}, {"project_id": "../outside"}, {"project_id": "a" * 41},
+            {"project_id": "harbor", "template_id": "unknown"},
+            {"project_id": "harbor", "config": {"title": ""}},
+            {"project_id": "harbor", "config": {"threshold": 1.1}},
+            {"project_id": "harbor", "config": {"goal": 0}},
+        ):
+            with self.subTest(arguments=arguments):
+                await self.call("create_project", error=True, **arguments)
+                self.assertEqual(self.snapshot(), before)
+        await self.call("validate_project", project_id="missing", error=True)
+        await self.call("simulate_project", project_id="missing", error=True)
+        self.assertEqual(self.snapshot(), before)
+
+    async def test_defaults_duplicate_and_damaged_project(self):
+        await self.call("create_project", project_id="demo")
+        before = self.snapshot()
+        run = await self.call("simulate_project", project_id="demo")
+        self.assert_frames(run["frames"])
+        await self.call("simulate_project", project_id="demo", scenario="unknown", error=True)
+        await self.call("create_project", project_id="demo", config={"title": "重名"}, error=True)
+        self.assertEqual(self.snapshot(), before)
+
+        (self.root / "demo" / "index.html").write_bytes(b"<html>incomplete")
+        damaged = self.snapshot()
+        # A broken project may be reported as a tool error or a negative validation result.
+        checked = await self.call("validate_project", project_id="demo", error=None)
+        if checked.get("ok"):
+            self.assertIs(checked["valid"], False)
+        self.assertEqual(self.snapshot(), damaged)
+
+
+if __name__ == "__main__":
+    unittest.main()
