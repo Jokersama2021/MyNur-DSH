@@ -2,6 +2,7 @@
 """Check that a failed build never publishes a partial archive."""
 
 import errno
+from io import BytesIO
 import os
 from pathlib import Path
 import sys
@@ -88,6 +89,16 @@ class BundleWriteTests(unittest.TestCase):
             with self.assertRaisesRegex(build_mcp.BundleError, "Output created"):
                 build_mcp._publish_file(self.target, b"complete")
         self.assertEqual(self.target.read_bytes(), b"complete")
+
+    def test_example_members_use_portable_relative_names(self):
+        for name in ("LICENSE", "book/NOTICE", "book/config.json", "book.txt"):
+            path = self.folder / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"test")
+        with ZipFile(BytesIO(build_examples.archive(self.folder, "demo"))) as bundle:
+            self.assertEqual(bundle.namelist(), [
+                "README.txt", "book.txt", "book/config.json", "book/NOTICE", "LICENSE",
+            ])
 
     def test_examples_refuse_even_an_empty_existing_directory(self):
         with self.assertRaises(FileExistsError):

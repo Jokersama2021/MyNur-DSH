@@ -61,7 +61,12 @@ def archive(directory, note):
             output.writestr(info, data, compress_type=ZIP_DEFLATED)
 
         add("README.txt", note.encode("utf-8-sig"))
-        for item in sorted(directory.rglob("*")):
+        # Preserve the released Windows order without using the host's Path ordering.
+        def member_order(item):
+            name = item.relative_to(directory).as_posix()
+            return name.casefold(), name
+
+        for item in sorted(directory.rglob("*"), key=member_order):
             if item.is_file():
                 add(item.relative_to(directory).as_posix(), item.read_bytes())
     with ZipFile(data) as check:
