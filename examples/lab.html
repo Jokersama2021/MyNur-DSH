@@ -9,7 +9,7 @@
 :root {
   color-scheme:light;
   --paper:#f3f7f5; --surface:#fff; --ink:#102f33; --sub:#526b6b; --line:#d6e3df;
-  --brand:#086957; --mint:#e3f4ec; --track:#d6e1de; --muted:#9cafa9;
+  --brand:#086957; --mint:#e3f4ec; --track:#d6e1de; --muted:#718c86; --gap:var(--muted);
   --warn:#9b4714; --focus:#006ec7;
   font:16px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
   color:var(--ink); background:var(--paper); font-variant-numeric:tabular-nums
@@ -55,12 +55,19 @@ main > * { min-width:0 }
 .tabs button { color:var(--sub); padding-inline:17px; min-height:38px; font-size:15px }
 .tabs button[aria-pressed=true] { background:var(--surface); color:var(--brand); box-shadow:0 1px 5px #1132281c }
 .tabs svg { width:22px; height:22px }
+.tab-icon { display:grid; place-items:center; flex:none; margin-inline:-1px }
+.tab-icon svg,.tab-icon::before { grid-area:1/1 }
+.tab-icon::before { content:"已改"; font-size:12px; white-space:nowrap; visibility:hidden; color:var(--warn) }
+[data-changed] .tab-icon::before { visibility:visible }
+[data-changed] .tab-icon svg { visibility:hidden }
 .hint { gap:4px }
 .hint kbd { display:inline-grid; place-items:center; font:600 15px system-ui; border:1px solid var(--line);
   padding:0 5px 2px; line-height:1.1; border-radius:5px; background:var(--surface) }
 .hint span { margin-left:3px }
 .mobile { display:none }
-.screen { background:#092035; border-radius:16px; overflow:hidden; isolation:isolate; box-shadow:0 3px 12px #102f3310 }
+.screen .loading { position:absolute; inset:0; z-index:-1; display:grid; place-items:center;
+  color:#c1ede7; font-size:16px; pointer-events:none }
+.screen { position:relative; background:#092035; border-radius:16px; overflow:hidden; isolation:isolate; box-shadow:0 3px 12px #102f3310 }
 iframe { display:block; width:100%; height:clamp(458px,min(40vw,100svh - 332px),590px); border:0 }
 iframe:focus-visible { outline-offset:-4px }
 .side,.forecast { background:var(--surface); border:1px solid var(--line);
@@ -81,7 +88,7 @@ h2 { font-size:20px; font-weight:680 }
   position:relative; height:46px }
 .graph i { height:var(--level); flex:1; border-radius:3px 3px 1px 1px; background:var(--muted) }
 .graph i.hit { background:var(--brand) }
-.graph i.gap { height:3px; border-radius:3px; background:var(--track) }
+.graph i.gap { height:3px; border-radius:3px; background:var(--gap) }
 .graph::after { content:""; position:absolute; inset-inline:0; bottom:var(--cut); border-top:1px dashed #a7551d }
 .change { display:flex; flex-wrap:wrap; font-size:13px; color:var(--sub); gap:3px 18px }
 .change span:last-child { color:var(--ink); font-weight:600 }
@@ -94,7 +101,7 @@ h2 { font-size:20px; font-weight:680 }
 .graphNote span { display:inline-flex; align-items:center; gap:6px }
 .graphNote span::before { content:""; width:9px; height:9px; border-radius:2px; background:var(--brand) }
 .graphNote span:nth-child(2)::before { background:var(--muted) }
-.graphNote span:nth-child(3)::before { background:var(--track); height:3px }
+.graphNote span:nth-child(3)::before { background:var(--gap); height:3px }
 .graphNote span:last-child::before { background:none; border-top:1px dashed #a7551d; width:15px; height:0 }
 #settings { display:flex; align-items:center; gap:9px; font-size:19px }
 #settings svg { width:21px; height:21px }
@@ -133,7 +140,7 @@ fieldset,legend { padding:0; border:0; min-width:0 }
 #goal { min-width:66px; text-align:center; font-weight:650; font-size:17px }
 #percent { font-size:22px; line-height:1.3; font-weight:680; color:var(--brand) }
 #threshold { display:block; margin:1px 0 0; width:100%; cursor:pointer; height:38px; accent-color:var(--brand) }
-.endpoints { margin-top:-5px }
+.endpoints { margin-top:1px }
 .explain { margin-top:6px; font-size:14px; line-height:1.65; color:var(--sub) }
 #advice { white-space:pre-line; color:var(--warn) }
 #advice:empty { display:none }
@@ -162,8 +169,9 @@ dialog form { display:flex; gap:10px; justify-content:end; flex:none }
   button[aria-pressed=true] { outline:2px solid Highlight; outline-offset:-3px }
   button[aria-pressed=true]:focus-visible { outline:3px double ButtonText; outline-offset:2px }
   .sample { display:none }
-  .graph,.graphNote { --brand:Highlight; --muted:CanvasText; --track:GrayText }
+  .graph,.graphNote { --brand:Highlight; --muted:CanvasText; --gap:GrayText }
   .graph i,.graph::after,.graphNote span::before { forced-color-adjust:none }
+  .graph i.hit { box-shadow:inset 0 2px Highlight,inset 0 4px Canvas }
   .graph::after,.graphNote span:last-child::before { border-color:CanvasText }
 }
 @media(max-width:380px) {
@@ -237,6 +245,8 @@ noscript { display:block; text-align:center; padding:20px }
   .settings { grid-template-columns:minmax(0,1fr) }
   .tabs button { min-height:37px; font-size:14px; padding-inline:10px }
   .tabs svg { width:18px; height:18px }
+  .tab-icon { margin-inline:-3px -1px }
+  .tab-icon::before { max-width:24px; white-space:normal; line-height:1.1 }
   .tabs { gap:2px; padding:3px }
   .screen { border-radius:14px }
   iframe { height:477px }
@@ -265,7 +275,7 @@ noscript { display:block; text-align:center; padding:20px }
   .mobile[href="#edit"] svg,.themes .check { display:none }
   .mobile[href="#edit"] { padding-inline:7px }
   .themes button { padding-inline:7px; gap:6px }
-  .tabs button { gap:5px; padding-inline:8px }
+  .tabs button { gap:5px; padding-inline:7px }
   #download { padding-inline:10px; gap:5px }
   h1 { gap:8px; font-size:15px }
 }
@@ -295,7 +305,7 @@ noscript { display:block; text-align:center; padding:20px }
   :root {
     color-scheme:dark;
     --paper:#0c1d20; --surface:#142b2c; --ink:#f2faf6; --sub:#b4ceca; --line:#365654;
-    --brand:#81e2bd; --mint:#1a4239; --track:#587d7b; --muted:#88a8a7;
+    --brand:#81e2bd; --mint:#1a4239; --track:#587d7b; --muted:#88a8a7; --gap:var(--track);
     --warn:#ffd79a; --focus:#91cdff; --control:#648984;
   }
   .mark::after { background:var(--line) }
@@ -313,6 +323,51 @@ noscript { display:block; text-align:center; padding:20px }
   .graph::after,.graphNote span:last-child::before { border-color:#ffc766 }
   dialog { background:var(--surface); box-shadow:0 0 0 1px var(--control),0 18px 48px #0005 }
   dialog::backdrop { background:#020e12b8 }
+}
+#signals { color:var(--brand); min-height:36px; padding-inline:8px; gap:6px; font-size:14px }
+#signals svg { width:16px; height:16px; stroke-width:2.3 }
+#signalsDialog { width:min(94%,584px); padding:14px 22px 20px; background:var(--surface); gap:10px }
+#signalsClose { flex:none; width:42px; color:var(--sub); margin-right:-5px; border:1px solid var(--line) }
+#signalBody { overflow:auto; overscroll-behavior:contain; padding:4px; margin:-4px; min-height:0 }
+#signalBody:focus-visible { outline-offset:-3px }
+#signalsDialog .ruleSwitch { flex-wrap:wrap; padding:8px 10px; background:var(--paper); border-radius:10px }
+#signalInfo { color:var(--brand); font-size:15px; font-weight:650 }
+#signalRules { display:flex; padding:3px; border-radius:9px; background:var(--track) }
+#signalRules button { padding:4px 13px; min-height:36px; font-size:14px }
+#signalRules [aria-pressed=true] { text-decoration:underline 2px; text-underline-offset:3px; color:var(--brand); background:var(--surface); box-shadow:0 1px 4px #193d3720 }
+#signalRows { list-style:none; padding:0; margin:4px 0 12px }
+#signalRows li { display:grid; grid-template-columns:minmax(0,1fr) 35% minmax(0,1fr); align-items:center;
+  column-gap:14px; padding:14px 1px; border-bottom:1px solid var(--line) }
+#signalRows .graph { height:34px; margin:0; gap:2px }
+#signalRows .graph i { border-radius:2px 2px 0 0 }
+#signalRows .limit { display:block; color:var(--sub); font-size:13px; font-weight:400 }
+#signalRows .outcome { text-align:right; color:var(--brand); font-size:15px; font-weight:650 }
+#signalRows .outcome.short { color:var(--warn) }
+@media(max-width:540px) {
+  #signalsDialog { padding:10px 15px 15px }
+  #signalRows li { grid-template-columns:1fr auto; padding:10px 1px; gap:4px 8px }
+  #signalRows .graph { order:1; grid-column:1/-1; height:22px; gap:3px }
+  #signalRows .outcome { max-width:7em }
+  #signalsDialog .ruleSwitch { gap:6px; padding:6px 8px }
+  #signalRules button { padding-inline:8px }
+}
+@media(max-width:380px) {
+  #signalsDialog { padding-inline:12px; gap:6px }
+  #signalsDialog .ruleSwitch { padding:4px 6px; gap:4px }
+  #signalInfo { font-size:14px }
+  #signalRows li { padding-block:7px }
+  #signalRows .graph { height:18px; gap:2px }
+}
+@media(max-height:425px) {
+  #signalsDialog { padding-block:7px 12px; gap:4px }
+  #signalRows li { padding-block:8px }
+}
+@media(prefers-color-scheme:dark) and (forced-colors:none) {
+  #signalRules { background:var(--line) }
+}
+@media(forced-colors:active) {
+  dialog { border:2px solid CanvasText }
+  #signalsClose,#signalRules button { border:1px solid ButtonText }
 }
 </style>
 </head>
@@ -342,15 +397,15 @@ noscript { display:block; text-align:center; padding:20px }
   <section aria-label="作品试玩" id="play">
     <div class="row bar">
       <div class="tabs" role="group" aria-label="选择模板">
-        <button data-game="lighthouse" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7 4-4 4 4H8Zm1 0v5l-2 9m8-14v5l2 9m-9-9h8m-8 5 8-2M4 21h16M2 7l3 1m-3 3 3-1m14-2 3-1m-3 3 3 1"/></svg>星港灯塔</button>
-        <button data-game="racer" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v-6l3-5h12l3 5v6H3Zm0-6h18M6 14h2m8 0h2M5 17v2m14-2v2"/></svg>逐光飞车</button>
+        <button data-game="lighthouse" aria-pressed="true"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7 4-4 4 4H8Zm1 0v5l-2 9m8-14v5l2 9m-9-9h8m-8 5 8-2M4 21h16M2 7l3 1m-3 3 3-1m14-2 3-1m-3 3 3 1"/></svg></span>星港灯塔</button>
+        <button data-game="racer" aria-pressed="false"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v-6l3-5h12l3 5v6H3Zm0-6h18M6 14h2m8 0h2M5 17v2m14-2v2"/></svg></span>逐光飞车</button>
       </div>
       <p class="hint"><kbd>←</kbd><kbd>→</kbd><span id="steer">转动灯光</span></p>
       <a class="mobile" href="#edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m5 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>改设置</a>
     </div>
     <p class="mobile origin">合成信号 · 离线运行</p>
     <!-- The lighthouse instructions use a dialog form. CSP still forbids submissions. -->
-    <div class="screen"><iframe id="game" title="作品试玩" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe></div>
+    <div class="screen"><span class="loading" aria-hidden="true">正在准备试玩…</span><iframe id="game" title="作品试玩" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe></div>
     <div class="forecast">
       <div class="row">
         <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m5 10V4m6 15v-6m5 6V7"/></svg><b id="scenarioName">综合演示</b> <span>· 36 秒合成信号</span></h2>
@@ -391,7 +446,13 @@ noscript { display:block; text-align:center; padding:20px }
       <div>
         <div class="row"><label class="field" for="threshold">得星门槛</label><output id="percent" for="threshold"></output></div>
         <input id="threshold" autocomplete="off" type="range" min="0" max="100" step="1" value="60" aria-describedby="advice rule">
-        <div class="row fine endpoints"><span>0%</span><span>100%</span></div>
+        <div class="row fine endpoints">
+          <span>0%</span>
+          <button id="signals" type="button" aria-haspopup="dialog" aria-controls="signalsDialog" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h12M3 10h18M3 15h9M3 20h15"/></svg>对照四种信号
+          </button>
+          <span>100%</span>
+        </div>
         <p id="compactPrediction" aria-hidden="true"></p>
         <p id="compactChange" class="change" aria-hidden="true" hidden><span><i></i> <b></b></span> <span><i></i> <b></b></span></p>
         <p id="advice" class="explain"></p>
@@ -400,11 +461,30 @@ noscript { display:block; text-align:center; padding:20px }
       <a class="mobile" id="back" href="#play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V3M5 10l7-7 7 7"/></svg>返回试玩</a>
       <div class="foot">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18m0 8v5m0-9v.5"/></svg>
-        <p>改设置会重新开局。点「打开作品」可选下载的游戏或项目里的 index.html。草稿不会自动保存。刷新或离开前，请分别下载改过的游戏，并在下载列表确认完成。</p>
+        <p>改设置会重新开局。点「打开作品」可选下载的游戏或项目里的 index.html。「已改」表示设置有变化，下载后仍会显示。草稿不会自动保存，请分别下载改过的游戏，并在下载列表确认完成。</p>
       </div>
     </div>
   </section>
 </main>
+<dialog id="signalsDialog" aria-labelledby="signalsTitle" aria-describedby="signalInfo">
+  <div class="row">
+    <h2 id="signalsTitle">四种信号对照</h2>
+    <button id="signalsClose" type="button" aria-label="关闭对照" autofocus>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+    </button>
+  </div>
+  <div id="signalBody" tabindex="-1">
+    <div class="row ruleSwitch">
+      <p id="signalInfo" role="status"></p>
+      <div id="signalRules" role="group" aria-label="选择要对照的设置">
+        <button type="button" id="beforeRules">原来</button>
+        <button type="button" id="currentRules">现在</button>
+      </div>
+    </div>
+    <ul id="signalRows"></ul>
+    <p class="fine">每段 36 秒。虚线是所选门槛，最高门槛是能集齐目标的最大整数百分比。关闭后，选同名信号试玩「现在」的设置。游戏看星数，这里看预计秒数。</p>
+  </div>
+</dialog>
 <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="question">
   <h2 id="confirm-title">替换这份草稿？</h2>
   <div id="question">
@@ -643,6 +723,66 @@ noscript { display:block; text-align:center; padding:20px }
     if (compact.dataset.short !== prediction.dataset.short) compact.dataset.short = prediction.dataset.short;
   }
 
+  // Compare rules on known samples without reloading the game or editing its draft.
+  const signals = byId('signals'), dialog = byId('signalsDialog'), signalBody = byId('signalBody');
+  function fitSignals() {
+    if (dialog.open) signalBody.tabIndex = signalBody.scrollHeight > signalBody.clientHeight ? 0 : -1;
+  }
+  function compareSignals(before) {
+    const {original, draft, data} = games[key];
+    const config = before ? original : draft;
+    const {threshold, goal} = config;
+    const changed = original.goal !== draft.goal || original.threshold !== draft.threshold;
+    byId('signalRules').hidden = !changed;
+    byId('beforeRules').setAttribute('aria-pressed', String(before));
+    byId('currentRules').setAttribute('aria-pressed', String(!before));
+    setText(byId('signalInfo'), '门槛 ' + Math.round(threshold * 100) + '% · 目标 ' + goal + ' 星');
+    const rows = byId('signalRows');
+    rows.replaceChildren();
+    for (const [id, label] of Object.entries(scenarioNames[key])) {
+      const frames = data.scenarios[id];
+      const {at, stars, hits} = forecast(frames, threshold, goal);
+      const level = sliderLimit(frames, goal);
+      const row = document.createElement('li'), title = document.createElement('strong');
+      row.dataset.scenario = id;
+      title.textContent = label;
+      const limit = document.createElement('span');
+      limit.className = 'limit';
+      limit.textContent = level === null ? '请减少目标星数' : '最高门槛 ' + level + '%';
+      title.append(limit);
+      const chart = document.createElement('div');
+      chart.className = 'graph';
+      chart.setAttribute('aria-hidden', 'true');
+      chart.style.setProperty('--cut', Math.round(threshold * 100) + '%');
+      for (const frame of frames) {
+        const bar = document.createElement('i');
+        bar.style.setProperty('--level', (frame.score * 100) + '%');
+        bar.className = hits.includes(frame) ? 'hit' : frame.score === null ? 'gap' : '';
+        chart.append(bar);
+      }
+      const result = document.createElement('span');
+      result.className = at ? 'outcome' : 'outcome short';
+      result.textContent = at ? '第 ' + at + ' 秒集齐' : '最多 ' + stars + ' 星';
+      row.append(title, chart, result);
+      rows.append(row);
+    }
+    fitSignals();
+  }
+  signals.hidden = typeof dialog.showModal !== 'function';
+  signals.onclick = () => {
+    // A slow file read must not replace the draft under an open comparison.
+    ++openRequest;
+    cancelTrack();
+    compareSignals(false);
+    dialog.showModal();
+    signalBody.scrollTop = 0;
+    fitSignals();
+  };
+  byId('beforeRules').onclick = () => compareSignals(true);
+  byId('currentRules').onclick = () => compareSignals(false);
+  byId('signalsClose').onclick = () => dialog.close();
+  window.addEventListener('resize', fitSignals);
+
   // Starting a download cannot tell us whether the browser saved the file.
   let leaveGuard = false, composingTitle = false;
   function confirmLeave(event) {
@@ -651,15 +791,45 @@ noscript { display:block; text-align:center; padding:20px }
   }
 
   function updateLeaveGuard() {
-    const changed = composingTitle || Object.values(games).some(game => JSON.stringify(game.draft) !== JSON.stringify(game.original));
+    let changed = composingTitle;
+    for (const tab of tabs) {
+      const game = games[tab.dataset.game];
+      const edited = JSON.stringify(game.draft) !== JSON.stringify(game.original);
+      if (edited) changed = true;
+      if (edited === tab.hasAttribute('data-changed')) continue;
+      tab.toggleAttribute('data-changed', edited);
+      if (edited) {
+        tab.setAttribute('aria-label', tab.textContent + '，已改');
+      } else {
+        tab.removeAttribute('aria-label');
+      }
+    }
     if (changed === leaveGuard) return;
     if (changed) window.addEventListener('beforeunload', confirmLeave);
     else window.removeEventListener('beforeunload', confirmLeave);
     leaveGuard = changed;
   }
 
+  // Validate immediately, but avoid moving the pointer target halfway
+  // through a click that commits text from an input method.
+  let holdTitleError = false;
+  function showTitleError(value, valid) {
+    const error = byId('error');
+    if (error.hidden !== valid) error.hidden = valid;
+    setText(error, valid ? '' : titleProblem(value, Array.from(value).length) + '试玩暂用上一次有效标题。');
+  }
+  function releaseTitleError() {
+    if (!holdTitleError) return;
+    holdTitleError = false;
+    const value = games[key].draft.title;
+    showTitleError(value, validTitle(value));
+  }
+  document.addEventListener('mouseup', releaseTitleError, true);
+  document.addEventListener('pointercancel', releaseTitleError, true);
+  window.addEventListener('blur', releaseTitleError);
+
   const undoReset = byId('undoReset');
-  function refresh(delay = 0, adjustingRules = false) {
+  function refresh(delay = 0, keepNotice = false) {
     // Editing, changing templates or saving takes precedence over a slow file read.
     ++openRequest;
     clearTimeout(timer);
@@ -668,16 +838,15 @@ noscript { display:block; text-align:center; padding:20px }
     // A reset is reversible until this draft changes or is replaced.
     if (game.beforeReset && JSON.stringify(config) !== JSON.stringify(game.original)) game.beforeReset = null;
     undoReset.hidden = !game.beforeReset;
+    undoReset.disabled = composingTitle;
     const length = Array.from(config.title).length;
     const valid = validTitle(config.title);
     setText(byId('count'), length + ' / 32');
     if (title.getAttribute('aria-invalid') !== String(!valid)) title.setAttribute('aria-invalid', String(!valid));
-    const error = byId('error');
-    if (error.hidden !== valid) error.hidden = valid;
-    setText(error, valid ? '' : titleProblem(config.title, length) + '试玩暂用上一次有效标题。');
+    if (!holdTitleError) showTitleError(config.title, valid);
     download.disabled = composingTitle || !valid;
     // Keep the stepper and slider under the pointer across consecutive adjustments.
-    if (!adjustingRules) message('');
+    if (!keepNotice) message('');
     for (const button of palettes) button.setAttribute('aria-pressed', String(button.dataset.palette === config.palette));
     const goal = byId('goal');
     setText(goal, config.goal + ' 星');
@@ -732,6 +901,7 @@ noscript { display:block; text-align:center; padding:20px }
   document.addEventListener('mousedown', event => {
     if (!composingTitle || event.button !== 0 || !event.target.closest('button, a.mobile')) return;
     const {scrollX, scrollY} = window;
+    holdTitleError = true;
     title.blur();
     window.scrollTo(scrollX, scrollY);
   });
@@ -746,11 +916,12 @@ noscript { display:block; text-align:center; padding:20px }
     ++openRequest;
     clearTimeout(timer);
     download.disabled = true;
+    undoReset.disabled = true;
     updateLeaveGuard();
   });
-  function commitTitle() {
+  function commitTitle(keepNotice = false) {
     games[key].draft.title = title.value;
-    refresh(180);
+    refresh(180, keepNotice);
   }
   title.addEventListener('input', event => {
     if (!composingTitle && !event.isComposing) commitTitle();
@@ -758,10 +929,11 @@ noscript { display:block; text-align:center; padding:20px }
   title.addEventListener('compositionend', () => {
     if (!composingTitle) return;
     composingTitle = false;
-    commitTitle();
+    // Blurring the title may commit an IME between pressing and releasing a tab.
+    commitTitle(true);
   });
   title.addEventListener('change', () => {
-    if (!composingTitle) refresh();
+    if (!composingTitle) refresh(0, true);
   });
   byId('goal').addEventListener('keydown', event => {
     if (event.key === ' ' && !event.altKey && !event.ctrlKey && !event.metaKey) event.preventDefault();
@@ -806,6 +978,16 @@ noscript { display:block; text-align:center; padding:20px }
     });
   }
 
+  function gameName(id) {
+    return id === 'racer' ? '飞车' : '灯塔';
+  }
+  function describe(item) {
+    return [
+      validTitle(item.title) ? '「' + item.title + '」' : '标题需修改',
+      Math.round(item.threshold * 100) + '%', item.goal + ' 星', item.palette === 'aurora' ? '极光' : '晚霞'
+    ].join(' · ');
+  }
+
   function replaceDraft(next, config, {reset = false, project = false} = {}) {
     const game = games[next];
     const percent = nearestPercent(config.threshold);
@@ -829,17 +1011,13 @@ noscript { display:block; text-align:center; padding:20px }
       else if (convert) message('已复制「' + config.title + '」，门槛从 ' + precisePercent(originalLevel)
         + ' 取整为 ' + percent + '%。原项目不变。要保留副本，请下载作品。');
       else if (project) message('已复制「' + config.title + '」的设置。下载会生成新作品，原项目不变。');
-      else if (!reset) message('已打开「' + config.title + '」。继续修改后可下载新作品。');
+      else if (!reset) message('已打开' + gameName(next) + describe(config) + '。修改后可下载新作品。');
     };
     const draft = JSON.stringify(game.draft);
     const unsaved = draft !== JSON.stringify(game.original) && draft !== JSON.stringify(config);
     if (!convert && !unsaved) return apply();
-    const describe = item => [
-      validTitle(item.title) ? '「' + item.title + '」' : '标题需修改',
-      Math.round(item.threshold * 100) + '%', item.goal + ' 星', item.palette === 'aurora' ? '极光' : '晚霞'
-    ].join(' · ');
     // Both games can have the same title. Keep the destination above the scrolling details.
-    const target = key === next ? '' : next === 'racer' ? '飞车' : '灯塔';
+    const target = key === next ? '' : gameName(next);
     byId('confirm-title').textContent = convert
       ? '用 ' + percent + '% ' + (unsaved ? '替换' + target + '草稿？' : '继续编辑' + target + '？')
       : '替换' + (target || '这份') + '草稿？';
@@ -955,7 +1133,8 @@ noscript { display:block; text-align:center; padding:20px }
       link.remove();
     }
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    message('仅下载当前游戏，以点击下载时的设置为准。建议文件名 ' + link.download + '。请在下载列表按实际保存名确认完成。若已取消或被拦截，可重新下载，别覆盖原件。');
+    message('本次请求下载' + gameName(key) + describe(games[key].draft) + '。建议文件名 ' + link.download
+      + '。两款游戏需分别下载。请在下载列表按实际保存名确认完成。若取消或被拦截，可重新下载，别覆盖原件。');
   });
   select(key);
   if (lesson) message('课堂起点为 5 星、' + lesson[1] + '%。试试只改一个条件。');

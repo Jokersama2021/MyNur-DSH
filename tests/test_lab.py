@@ -195,8 +195,8 @@ for (const {key, config, page} of cases) {
 
     @unittest.skipUnless(shutil.which("node"), "Node.js needed for draft checks")
     def test_keep_draft_explains_when_the_title_needs_repair(self):
-        logic = re.findall(r"^  function (?:validTitle|nearestPercent|replaceDraft)\(.*?^  }", self.page, re.M | re.S)
-        self.assertEqual(len(logic), 3)
+        logic = re.findall(r"^  function (?:validTitle|nearestPercent|gameName|describe|replaceDraft)\(.*?^  }", self.page, re.M | re.S)
+        self.assertEqual(len(logic), 5)
         script = "\n".join(logic) + r"""
 const assert = require("node:assert/strict");
 const configs = JSON.parse(require("node:fs").readFileSync(0, "utf8"));

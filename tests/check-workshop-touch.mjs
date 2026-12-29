@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// node tests/touch-wip.mjs <unpacked classroom directory> <Chrome executable>
+// node tests/check-workshop-touch.mjs <unpacked classroom directory> <Chrome executable>
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
@@ -84,6 +84,17 @@ try {
     await check(moved);
     await range.press('ArrowRight');
     await check(moved+1);
+
+    // The comparison button must not steal taps inside the bottom of the slider.
+    await range.scrollIntoViewIfNeeded();
+    const edge = await range.boundingBox();
+    const x = edge.x + edge.width/2, y = edge.y + edge.height - 2;
+    assert(await page.locator('#signals').isVisible());
+    await page.touchscreen.tap(x,y);
+    assert(!(await page.locator('#signalsDialog').isVisible()), 'Slider tap opened the comparison');
+    const edgeValue = await value();
+    assert(Math.abs(edgeValue-50) <= 1);
+    await check(edgeValue);
     await page.close();
   }
   assert.deepEqual(errors, []);

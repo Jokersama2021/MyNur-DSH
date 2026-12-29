@@ -41,6 +41,14 @@ try {
       !window.dispatchEvent(new Event('beforeunload', {cancelable:true})));
     assert.equal(guarded, expected, 'beforeunload protection');
   };
+  const checkFileSummary = async ({buffer}) => {
+    const {template_id, config} = JSON.parse(buffer.toString().match(/id="mynur-data">([^<]+)<\/script>/)[1]);
+    const hint = await text('#notice');
+    assert(hint.includes(config.title));
+    const details = hint.replace(config.title, '');
+    for (const value of [template_id === 'racer' ? '飞车' : '灯塔', Math.round(config.threshold * 100) + '%',
+      config.goal + ' 星', config.palette === 'aurora' ? '极光' : '晚霞']) assert(details.includes(value), value);
+  };
   const download = async (game = 'lighthouse') => {
     const [item] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
     const name = item.suggestedFilename();
@@ -48,6 +56,7 @@ try {
     const hint = await text('#notice');
     assert(hint.includes(name));
     assert.match(hint, /实际保存名.*取消.*重新下载/);
+    assert.doesNotMatch(hint, /已保存|已下载成功|下载已完成/);
     return {name, mimeType:'text/html', buffer:readFileSync(await item.path())};
   };
 
@@ -172,6 +181,15 @@ try {
   assert.equal(await page.inputValue('#cursor'), '26');
   assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html');
 
+  const checkMarks = async (...changed) => {
+    for (const [game, label] of [['lighthouse','星港灯塔'], ['racer','逐光飞车']]) {
+      const button = page.locator('[data-game="' + game + '"]');
+      const marked = changed.includes(game);
+      assert.equal(await button.getAttribute('data-changed') !== null, marked, game + ' draft flag');
+      const name = label + (marked ? '，已改' : '');
+      assert(await button.and(page.getByRole('button', {name, exact:true})).count(), name);
+    }
+  };
   const checkChange = async (...lines) => {
     assert.equal(await page.locator('#compactChange').isVisible(), lines.length > 0);
     for (const selector of ['#change', '#compactChange']) {
@@ -183,6 +201,54 @@ try {
       }
     }
   };
+  // Committing an IME on blur must not move the requested tab before mouseup.
+  {
+    await page.goto(local('Lab.html') + '?lesson=81');
+    const racer = page.locator('[data-game="racer"]');
+    const original = await title.inputValue();
+    await title.focus();
+    await title.selectText();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', {text:'星光', selectionStart:2, selectionEnd:2});
+    await cdp.detach();
+    await checkMarks();
+    await checkLeaveGuard(true);
+    assert(await page.locator('#download').isDisabled());
+    await racer.evaluate(tab => tab.scrollIntoView({block:'center'}));
+    const {x,y,width,height} = await racer.boundingBox();
+    const point = [x + width / 2, y + height / 2];
+    await page.mouse.move(...point);
+    await page.mouse.down();
+    const stillOverTab = await racer.evaluate((tab, pos) => tab.contains(document.elementFromPoint(...pos)), point);
+    await page.mouse.up();
+    assert(stillOverTab, 'The first click must stay over the racer tab during IME commit');
+    assert(await racer.evaluate(tab => tab === document.activeElement && tab.getAttribute('aria-pressed') === 'true'));
+    await checkMarks('lighthouse');
+    await enter('[data-game="lighthouse"]');
+    assert.equal(await title.inputValue(), '星光');
+    await title.fill(original);
+    await checkLeaveGuard(false);
+
+    // The length warning appears on blur. It must not push the signal button away.
+    await title.fill('海'.repeat(31));
+    await title.press('End');
+    const ime = await context.newCDPSession(page);
+    await ime.send('Input.imeSetComposition', {text:'星光', selectionStart:2, selectionEnd:2});
+    await ime.detach();
+    assert(await page.locator('#error').isHidden());
+    const signals = page.locator('#signals');
+    await signals.evaluate(button => button.scrollIntoView({block:'center'}));
+    const rect = await signals.boundingBox();
+    await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    assert(await page.locator('#signalsDialog').isVisible(), 'One click opens the comparison on IME overflow');
+    assert.match(await text('#error'), /超出\s*1\s*个字符/);
+    assert(await page.locator('#download').isDisabled());
+    await page.keyboard.press('Escape');
+    await page.locator('#signalsDialog').waitFor({state:'hidden'});
+    assert(await signals.evaluate(button => button === document.activeElement));
+    await title.fill(original);
+    await checkLeaveGuard(false);
+  }
   for (const [step, value, second] of [[1,84,26], [2,81,22], [3,81,22]]) {
     await page.goto(local('00-Start.html'));
     assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html');
@@ -274,14 +340,17 @@ try {
       const sixStars = ['原来 84% · 5 星 第 26 秒集齐', '现在 84% · 6 星 最多 5 星'];
       await enter('#plus');
       await checkChange(...sixStars);
+      await checkMarks('lighthouse');
       await enter('#back');
       await enter('a[href="#edit"]');
       await enter('#reset');
       await enter('#replace');
       await checkChange();
+      await checkMarks();
       await checkResetFocus();
       await enter('#undoReset');
       await checkChange(...sixStars);
+      await checkMarks('lighthouse');
       await checkResetFocus();
       await checkLeaveGuard(true);
       await enter('#minus');
@@ -303,6 +372,7 @@ try {
   await page.locator('#download:enabled').waitFor();
   assert.equal(await text('#percent'), '81%');
   const work = await download();
+  await checkFileSummary(work);
   // Follow the lesson's final suggestion: change only the goal, then undo it.
   await page.locator('#minus').press('Tab');
   await page.keyboard.press('Enter');
@@ -318,6 +388,7 @@ try {
   assert.equal(await text('#percent'), '81%');
   await checkLeaveGuard(true);
   const six = await download();
+  await checkFileSummary(six);
   const moreStars = ['原来 81% · 5 星 第 22 秒集齐', '现在 81% · 6 星 第 23 秒集齐'];
   await checkChange(...moreStars); // A download does not reset the comparison.
   await checkLeaveGuard(true);
@@ -326,6 +397,7 @@ try {
   assert.equal(payload.config.threshold, 0.81);
   assert.equal(payload.scenarios.mixed.filter(f => f.score >= payload.config.threshold)[5].tick, 23);
   await enter('#minus');
+  await checkFileSummary(six); // The filename still refers to the six-star download.
   assert.equal(await text('#prediction'), '预计第 22 秒集齐 5 星');
   await checkChange();
   await checkLeaveGuard(false);
@@ -393,19 +465,33 @@ try {
   await page.waitForFunction(() => location.hash === '#edit');
   assert.equal(await text('#percent'), '81%');
   await checkLeaveGuard(false);
+  // Badges must not move either template button or the edit shortcut at 320px.
+  const tabLayout = () => page.locator('[data-game], a[href="#edit"]').evaluateAll(items =>
+    items.map(el => {
+      const {left,width,height} = el.getBoundingClientRect();
+      return [left,width,height];
+    }));
+  const cleanTabs = await tabLayout();
+  await checkMarks();
   const originalTitle = await title.inputValue();
   await checkLeaveGuard(false);
   await title.fill('');
+  await checkMarks('lighthouse');
   await checkLeaveGuard(true); // Still focused, even though the title is invalid.
   await enter('[data-game="racer"]');
   await checkLeaveGuard(true);
   await page.locator('#threshold').press('ArrowRight');
+  await checkMarks('lighthouse','racer');
+  assert.deepEqual(await tabLayout(), cleanTabs);
   await enter('[data-game="lighthouse"]');
   await title.fill(originalTitle);
+  await checkMarks('racer');
   await checkLeaveGuard(true); // Only the other template is still dirty.
   await enter('[data-game="racer"]');
   await page.locator('#threshold').press('ArrowLeft');
   await checkLeaveGuard(false);
+
+  await checkMarks();
 
   const checkDraft = async (game, label, percent) => {
     assert.equal(await page.locator('[data-game][aria-pressed="true"]').getAttribute('data-game'), game);
@@ -415,7 +501,7 @@ try {
   };
   const lighthouse = ['lighthouse', '保留我的草稿', 80];
   const racer = ['racer', '飞车练习', 82];
-  let racerFile;
+  let racerFile, lighthouseFile;
   for (const [game, label, percent] of [lighthouse, racer]) {
     await enter(`[data-game="${game}"]`);
     await page.locator('#threshold').press(percent < 81 ? 'ArrowLeft' : 'ArrowRight');
@@ -439,8 +525,13 @@ try {
     assert.equal(await page.locator('a[download]').count(), 0);
     await checkLeaveGuard(true);
     await checkDraft(game, label, percent);
+    const marked = game === 'racer' ? ['lighthouse','racer'] : ['lighthouse'];
+    await checkMarks(...marked);
     const exported = await download(game);
+    await checkMarks(...marked);
     if (game === 'racer') racerFile = exported;
+    else lighthouseFile = exported;
+    await checkFileSummary(exported);
     const {buffer} = exported;
     await checkLeaveGuard(true);
     const payload = buffer.toString().match(/<script[^>]* id="mynur-data"[^>]*>([^<]+)<\/script>/);
@@ -451,6 +542,22 @@ try {
     assert.equal(config.threshold, percent / 100);
   }
 
+  // Cancel the link's default action. The page cannot infer that a file was saved.
+  assert(await page.evaluate(() => {
+    let blocked = false;
+    const cancel = event => {
+      if (!event.target.matches('a[download]')) return;
+      event.preventDefault();
+      blocked = event.defaultPrevented;
+    };
+    document.addEventListener('click', cancel);
+    try { document.querySelector('#download').click(); }
+    finally { document.removeEventListener('click', cancel); }
+    return blocked;
+  }));
+  assert.match(await text('#notice'), /取消.*重新下载/);
+  await checkMarks('lighthouse','racer');
+  await checkLeaveGuard(true);
   await enter('[data-game="lighthouse"]');
   await checkDraft(...lighthouse);
   await enter('[data-game="racer"]');
@@ -496,6 +603,7 @@ try {
     await dialog.waitFor({state:'hidden'});
     await checkLeaveGuard(true);
     await checkNotice();
+    await checkMarks('lighthouse','racer');
     await checkDraft(...racer);
     await enter('[data-game="lighthouse"]');
     await checkDraft(...lighthouse);
@@ -505,6 +613,8 @@ try {
   // Identical draft titles must not obscure which game an import will replace.
   const sameName = [racer[0], lighthouse[1], racer[2]];
   await title.fill(sameName[1]);
+  const sameNameFile = await download('racer');
+  await checkFileSummary(sameNameFile);
   await enter('[data-game="lighthouse"]');
   await file.setInputFiles(racerFile);
   await dialog.waitFor();
@@ -525,6 +635,7 @@ try {
   assert.match(await text('#notice'), /已打开/);
   await checkDraft('lighthouse', originalTitle, 81);
   await checkChange();
+  await checkMarks('racer');
   await checkLeaveGuard(true); // Replacing the lighthouse did not save the racer.
   assert.deepEqual((await download()).buffer, work.buffer);
   await enter('[data-game="racer"]');
@@ -652,6 +763,19 @@ try {
       return bytes;
     };
   });
+  // A late import must not stack a replacement prompt on the signal comparison.
+  await file.setInputFiles(work);
+  await page.waitForFunction(() => !!window.finishRead);
+  await enter('#signals');
+  await page.locator('#signalsDialog').waitFor();
+  await page.evaluate(() => window.finishRead());
+  await page.waitForFunction(() => window.readDone);
+  assert.deepEqual(await page.locator('dialog[open]').evaluateAll(items => items.map(d => d.id)), ['signalsDialog']);
+  assert.equal(await title.inputValue(), longName);
+  assert.equal(await text('#percent'), '77%');
+  await enter('#signalsClose');
+  await page.evaluate(() => { delete window.finishRead; delete window.readDone; });
+
   await file.setInputFiles(copy);
   await page.waitForFunction(() => !!window.finishRead);
   await enter('[data-game="racer"]');
@@ -672,6 +796,14 @@ try {
   await page.locator('#question').waitFor();
   await page.goto(local('Lab.html'));
   assert(await page.evaluate(() => !window.finishRead && !window.ResizeObserver));
+  // Two games with the same title need distinct summaries after reopening.
+  for (const copy of [lighthouseFile, sameNameFile]) {
+    await file.setInputFiles(copy);
+    await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
+    await checkFileSummary(copy);
+    await checkLeaveGuard(false);
+    await enter('[data-game="lighthouse"]'); // Clear the notice before waiting for the next file.
+  }
   // Back may restore the imported work or start fresh. Never mix the two.
   await file.setInputFiles(work);
   await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
@@ -713,11 +845,13 @@ try {
   assert.equal(await title.getAttribute('aria-invalid'), 'false');
   assert(await page.locator('#error').isHidden());
   assert(await page.locator('#download').isEnabled());
+  await checkMarks('lighthouse');
   const fixed = await download();
   const corrected = JSON.parse(fixed.buffer.toString().match(/id="mynur-data">([^<]+)<\/script>/)[1]);
   assert.equal(corrected.config.title, repaired);
   await checkLeaveGuard(true);
   await title.fill(baselineTitle);
+  await checkMarks();
   await checkLeaveGuard(false);
   await title.fill('将被替换的草稿');
   await file.setInputFiles(fractional);
@@ -725,6 +859,7 @@ try {
   await enter('#replace');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await text('#percent'), '77%');
+  await checkMarks();
   await checkLeaveGuard(false); // The accepted, rounded copy is the new baseline.
 
   // Cancel pinyin while the field is empty. Neither the candidate nor the
