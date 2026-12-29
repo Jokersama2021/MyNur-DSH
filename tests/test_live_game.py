@@ -64,6 +64,30 @@ class ProjectTests(unittest.TestCase):
                 projects.validated_page(self.folder)
             self.assertEqual(exc.exception.code, "unsafe_file")
 
+    def test_partial_install_verifies_remaining_game_and_reports_missing_template(self):
+        import connect
+
+        self.create()
+        projects.run_tool(self.root, "create_project", {"project_id": "speed", "template_id": "racer"})
+        games = {"lighthouse": self.page, "racer": self.root / "speed/index.html"}
+        for present, missing in (("lighthouse", "racer"), ("racer", "lighthouse")):
+            templates = self.root / present
+            templates.mkdir()
+            name = present + ".html"
+            (templates / name).write_bytes((PLUGIN / "templates" / name).read_bytes())
+            with self.subTest(present=present), patch.object(projects, "_TEMPLATES", templates):
+                self.assertEqual(projects.validated_page(games[present]), games[present].read_bytes())
+                with self.assertRaises(projects.ToolError) as exc:
+                    projects.load_game(games[missing].parent)
+                self.assertEqual(exc.exception.code, "template_unavailable")
+                with self.assertRaises(connect.Notice) as notice:
+                    connect.inspect_game(games[missing])
+                self.assertEqual(str(notice.exception), connect.INCOMPLETE)
+                changed = templates / "changed.html"
+                changed.write_bytes(games[present].read_bytes() + b"<!-- changed -->")
+                with self.assertRaises(projects.ToolError):
+                    projects.validated_page(changed)
+
     def test_missing_templates_and_modified_game_are_distinct(self):
         self.create()
         with patch.object(projects, "_TEMPLATES", self.root / "missing"):
@@ -75,6 +99,52 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaises(projects.ToolError) as exc:
             GameServer(self.folder, "demo", "CH1")
         self.assertEqual(exc.exception.code, "invalid_project")
+
+    def test_installation_lost_after_selection_does_not_blame_the_game(self):
+        import connect
+        import play_live
+
+        self.create()
+        game = connect.inspect_game(self.page)
+        source = {"source_id": "private-id", "channels": ["CH1"]}
+
+        def check_failure(message):
+            with self.assertRaises(connect.InvalidGame) as verify:
+                game.verify()
+            self.assertEqual(str(verify.exception), message)
+            with self.assertRaises(connect.InvalidGame) as launch:
+                with game.open(source, "CH1"):
+                    self.fail("A failed check must not start the game")
+            self.assertEqual(str(launch.exception), message)
+
+        with patch.object(play_live.ThreadingHTTPServer, "__init__", side_effect=AssertionError) as bind:
+            with patch.object(projects, "_TEMPLATES", self.root / "missing"):
+                check_failure(connect.INCOMPLETE)
+            with patch.object(play_live, "__file__", str(self.root / "play_live.py")):
+                check_failure(connect.INCOMPLETE)
+                with patch.object(connect, "discover") as discover, patch.object(connect, "_prompt", return_value="1"), \
+                        patch("builtins.print"), self.assertRaises(connect.InvalidGame) as failure:
+                    connect.text_mode(self.page)
+                self.assertEqual(str(failure.exception), connect.INCOMPLETE)
+                discover.assert_not_called()
+                bridge = (PLUGIN / "live.js").read_bytes().replace(b"\r\n", b"\n")
+                path = self.root / "live.js"
+                for name in ("connect_ui.py", "requirements-live.txt"):
+                    (self.root / name).write_bytes((PLUGIN / name).read_bytes())
+                for broken in (b"", bridge.split(b"function close()")[0],
+                               bridge.replace(b"window.MyNurLive", b"window.MyNurLost")):
+                    with self.subTest(length=len(broken)), patch.object(connect, "ROOT", self.root):
+                        path.write_bytes(broken)
+                        check_failure(connect.INCOMPLETE)
+                        with patch("builtins.print"):
+                            self.assertEqual(connect.main(["--check"]), 1)
+                path.write_bytes(bridge.replace(b"\n", b"\r\n"))
+                game.verify()
+            with patch.object(Path, "read_bytes", side_effect=PermissionError("private-path")):
+                check_failure(connect.INCOMPLETE)
+            self.page.write_bytes(game.page + b"<!-- modified -->")
+            check_failure(connect.CHANGED_GAME)
+            bind.assert_not_called()
 
     @unittest.skipUnless(os.name == "nt", "Windows path normalization")
     def test_windows_aliases_are_rejected(self):
@@ -160,6 +230,35 @@ class ProjectTests(unittest.TestCase):
                     dict(score=float("nan")), dict(state="poor_quality", valid=0)):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _wire_frame(dict(ready, **bad), 5)
+
+
+class LauncherTests(unittest.TestCase):
+    def test_browser_failure_keeps_the_local_url_available_until_ctrl_c(self):
+        from io import StringIO
+        import play_live
+
+        args = ["play_live.py", "demo", "--source-id", "private-id", "--channel", "private-label"]
+        for result in (False, OSError("private-error"), play_live.webbrowser.Error("private-error"),
+                       True, None):
+            argv = args + (["--no-browser"] if result is None else [])
+            out, err = StringIO(), StringIO()
+            with self.subTest(result=result), patch.multiple(sys, argv=argv, stdout=out, stderr=err), \
+                    patch.object(play_live, "GameServer") as server, \
+                    patch.object(play_live.webbrowser, "open", side_effect=[result]) as browser:
+                game = server.return_value.__enter__.return_value
+                game.url = "http://127.0.0.1:12345/demo/"
+                game.serve_forever.side_effect = KeyboardInterrupt
+                play_live.main()
+                game.serve_forever.assert_called_once()
+                server.return_value.__exit__.assert_called_once()
+                if result is None:
+                    browser.assert_not_called()
+                else:
+                    browser.assert_called_once_with(game.url)
+                self.assertEqual("manually" in err.getvalue(), result is not None and result is not True)
+                self.assertIn(game.url, out.getvalue())
+                self.assertNotIn(game.url, err.getvalue())
+                self.assertNotIn("private-", out.getvalue() + err.getvalue())
 
 
 if __name__ == "__main__":

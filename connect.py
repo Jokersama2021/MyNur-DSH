@@ -2,6 +2,7 @@
 """Choose a downloaded MyNur game and a local input without typing a source ID."""
 
 import argparse
+import ast
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -22,7 +23,7 @@ if __name__ == "__main__":
 INCOMPLETE = "连接器文件不完整，请把整个 MyNur-Connect 压缩包解压到新目录后重试。"
 try:
     from mynur_signal import list_sources
-    from play_live import GameServer
+    from play_live import GameServer, read_bridge
     import projects
     from signals import simulate
 except (ImportError, SyntaxError, OSError):
@@ -51,6 +52,12 @@ class InvalidGame(Notice):
     """Choose a game again before attempting a connection."""
 
 
+def _selection_error(exc):
+    if exc.code in ("template_unavailable", "bridge_unavailable"):
+        return InvalidGame(INCOMPLETE)
+    return InvalidGame(CHANGED_GAME)
+
+
 @dataclass(frozen=True)
 class Game:
     path: Path = field(repr=False)
@@ -63,8 +70,11 @@ class Game:
         """Check before discovery. GameServer also checks before binding."""
         try:
             if projects.validated_page(self.path) == self.page:
+                read_bridge()
                 return
-        except (projects.ToolError, OSError, ValueError):
+        except projects.ToolError as exc:
+            raise _selection_error(exc) from None
+        except (OSError, ValueError):
             pass
         raise InvalidGame(CHANGED_GAME)
 
@@ -75,7 +85,9 @@ class Game:
             raise Notice("该通道不在所选来源中，请重新查找。")
         try:
             host = GameServer(self.path, source["source_id"], channel, expected_page=self.page)
-        except (projects.ToolError, FileNotFoundError, NotADirectoryError):
+        except projects.ToolError as exc:
+            raise _selection_error(exc) from None
+        except (FileNotFoundError, NotADirectoryError):
             raise InvalidGame(CHANGED_GAME) from None
         except (ValueError, OSError):
             raise Notice("无法打开本机游戏，请检查文件及回环连接后重试。") from None
@@ -102,7 +114,7 @@ def _game_hint(path):
     if name in ("00-start.html", "replay.html"):
         return "这是课堂页面。请打开 Lab.html，点「下载作品」，再选游戏。"
     if path.suffix.lower() != ".html":
-        return "请选择下载的游戏 HTML 或含 index.html 的原版作品目录。课堂包请先打开 Lab.html 下载作品。"
+        return "请选择下载的游戏 HTML。若选的是项目目录，请直接选择其中的原版 index.html。课堂包请先打开 Lab.html 下载作品。"
     return BAD_GAME
 
 
@@ -115,6 +127,8 @@ def inspect_game(path):
     except projects.ToolError as exc:
         if exc.code == "template_unavailable":
             raise Notice(INCOMPLETE) from None
+        if exc.code == "unsafe_path":
+            raise InvalidGame("请检查文件夹名称，使用不含「..」的完整本地路径。请选择普通目录，避开链接和网络位置。") from None
         raise InvalidGame(_game_hint(path)) from None
     except (FileNotFoundError, NotADirectoryError):
         raise InvalidGame(MISSING_GAME if path.suffix.lower() == ".html" else _game_hint(path)) from None
@@ -162,9 +176,11 @@ def check():
     """Exercise both installed templates without loading pylsl or starting a listener."""
     # Check the optional GUI syntax even on machines without Tk or a display.
     try:
-        ui = (ROOT / "connect_ui.py").read_bytes()
+        ui = ast.parse((ROOT / "connect_ui.py").read_bytes(), "connect_ui.py")
         compile(ui, "connect_ui.py", "exec")
-        if not ui.strip() or not (ROOT / "requirements-live.txt").read_bytes().strip():
+        if not any(isinstance(node, ast.FunctionDef) and node.name == "run" for node in ui.body):
+            raise Notice(INCOMPLETE)
+        if not (ROOT / "requirements-live.txt").read_bytes().strip():
             raise Notice(INCOMPLETE)
     except (SyntaxError, ValueError, OSError):
         raise Notice(INCOMPLETE) from None
@@ -177,8 +193,7 @@ def check():
             game = inspect_game(directory / "index.html")
             if game.page != projects.validated_page(directory) or game.page.count(b"</head>") != 1:
                 raise Notice("模板核对未通过，请重新解压完整的连接包。")
-    if b"new EventSource" not in (ROOT / "live.js").read_bytes():
-        raise Notice("缺少本机游戏接收器，请重新解压。")
+    read_bridge(ROOT)
     print("MyNur Connect OK · 2 款游戏 · 4 种合成场景 · 未查找设备或启动连接。")
 
 
@@ -298,23 +313,30 @@ def main(argv=None):
         parser.exit(2, "--inspect 需要游戏 HTML 或项目目录。\n")
     if args.check and args.game:
         parser.exit(2, "--check 用于自检，核对游戏请改用 --inspect。\n")
+    # pythonw.exe has no standard streams. Automation may close just stdin.
+    no_streams = sys.stdin is None and sys.stdout is None and sys.stderr is None
     try:
         if args.check:
             check()
         elif args.inspect:
             show_report(inspect_game(args.game))
-        elif not args.gui and not args.text and (sys.stdin is None or not sys.stdin.isatty()):
-            parser.print_help()
+        elif (not args.gui and not args.text and not no_streams
+              and (sys.stdin is None or not sys.stdin.isatty())):
+            parser.print_help(file=sys.stdout if sys.stdout is not None else sys.stderr)
         else:
             if not args.text:
                 try:
                     import connect_ui
                 except (ImportError, SyntaxError, OSError):
                     connect_ui = None
+                if connect_ui and not callable(getattr(connect_ui, "run", None)):
+                    raise Notice(INCOMPLETE)
                 if connect_ui and connect_ui.run(args.game):
                     return 0
-                if args.gui:
+                if args.gui or sys.stdin is None:
                     raise Notice("当前无法打开选择窗口。请改用 python connect.py --text。")
+            if sys.stdin is None:
+                raise Notice("当前没有输入流。请在终端运行 python connect.py --text。")
             text_mode(args.game)
     except (KeyboardInterrupt, Cancelled):
         print("已退出。若已开启共享，请在 Studio 关闭。")

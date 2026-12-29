@@ -6,6 +6,7 @@ not subscribe. Press Start in the game to begin a new five-second window.
 """
 
 import argparse
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
@@ -69,6 +70,24 @@ class _Subscription(threading.Event):
         return self.is_set()
 
 
+# A partially copied bridge can leave an offline game running in simulated
+# mode. Pin the complete receiver and accept Windows checkout line endings.
+_BRIDGE_SHA256 = "b2cdca8a224255e971b2f13a607efa5c68e73e10ecd24a610fc88c8a2a9d4b4c"
+
+
+def read_bridge(root=None):
+    """Check the packaged receiver before discovery and again before binding."""
+    if root is None:
+        root = Path(__file__).parent
+    try:
+        bridge = (root / "live.js").read_bytes().replace(b"\r\n", b"\n")
+        if sha256(bridge).hexdigest() == _BRIDGE_SHA256:
+            return bridge
+    except OSError:
+        pass
+    raise ToolError("bridge_unavailable", "游戏接收器缺失或与当前版本不符，请重新解压完整的连接包。")
+
+
 class GameServer(ThreadingHTTPServer):
     """One loopback page, one player and no directory or device API."""
 
@@ -78,7 +97,7 @@ class GameServer(ThreadingHTTPServer):
             raise ToolError("game_changed", "确认后游戏内容已改变，请重新选择作品。")
         if html.count(b"</head>") != 1:
             raise ValueError("The installed game has no unique header.")
-        bridge = Path(__file__).with_name("live.js").read_bytes()
+        bridge = read_bridge()
         self.page = html.replace(b"</head>", b"<script>" + bridge + b"</script></head>", 1)
         self.producer = producer
         self.source_id = source_id
@@ -167,7 +186,13 @@ def main():
             print("Stop before impedance tests. Test waves can trigger actions.", file=sys.stderr, flush=True)
             print(game.url, flush=True)
             if not args.no_browser:
-                webbrowser.open(game.url)
+                try:
+                    opened = webbrowser.open(game.url)
+                except (webbrowser.Error, OSError):
+                    opened = False
+                if not opened:
+                    print("Open the URL above manually in a browser on this computer.",
+                          file=sys.stderr, flush=True)
             game.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:
         pass

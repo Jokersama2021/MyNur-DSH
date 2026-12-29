@@ -11,7 +11,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,6 +112,29 @@ class ConnectTest(unittest.TestCase):
                     self.assertNotIn("private-marker", log)
             probe.assert_not_called()
             host.assert_not_called()
+
+    def test_parent_paths_and_renamed_directories_offer_a_safe_retry(self):
+        folder = (self.root / "speed").rename(self.root / "renamed")
+        page = folder / "index.html"
+        parent_path = folder / ".." / folder.name / page.name
+        paths = [parent_path, parent_path.parent]
+        if sys.platform == "win32":
+            paths.extend(self.root / name / "index.html" for name in ("bad?", "bad.", "NUL"))
+        for path in paths:
+            code, log = self.run_cli("--inspect", str(path))
+            self.assertEqual(code, 1)
+            self.assertIn("完整本地路径", log)
+            self.assertNotIn(connect.BAD_GAME, log)
+        code, log = self.run_cli("--inspect", str(folder))
+        self.assertEqual(code, 1)
+        self.assertIn("直接选择其中的原版 index.html", log)
+        self.assertNotIn("完整本地路径", log)
+        with patch.object(connect, "list_sources") as probe:
+            code, log = self.run_cli("--text", answers=[str(parent_path), str(folder), str(page), ""])
+            self.assertEqual(code, 0)
+            for phrase in ("完整本地路径", "index.html", "河湾赛车"):
+                self.assertIn(phrase, log)
+            probe.assert_not_called()
 
     def test_download_names_only_affect_hints_after_validation(self):
         for template in ("lighthouse", "racer"):
@@ -282,6 +305,89 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             self.assertEqual(frames, timeline("dropout"))
             self.assertEqual(seen, [("local-mock", "CH5")])
         self.assertEqual(self.file.read_bytes(), game.page)
+
+    def test_lab_open_failure_offers_manual_retry_without_exposing_a_path(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        lab = self.root / "MyNur-Lab-private-marker.html"
+        lab.write_text("offline", encoding="utf-8")
+        picker = connect_ui.Picker.__new__(connect_ui.Picker)
+        picker.game = None
+        picker.session, picker.reset, picker.label, picker.actions = Mock(), Mock(), Mock(), Mock()
+        picker.heading = None
+        with patch.object(connect_ui, "__file__", str(self.root / "connect_ui.py")), \
+                patch.object(connect_ui.webbrowser, "open") as browser:
+            picker.review()
+            for result in (False, OSError("private-marker"), connect_ui.webbrowser.Error("private-marker"), True):
+                picker.reset.reset_mock()
+                self.assertEqual(picker.actions.call_args.args[2], "打开作品工坊")
+                browser.side_effect = [result]
+                picker.actions.call_args.args[3]()
+                browser.assert_called_once_with(lab.as_uri())
+                browser.reset_mock()
+                if result is True:
+                    picker.reset.assert_not_called()
+                else:
+                    note = picker.reset.call_args.kwargs["note"]
+                    self.assertIn("双击 MyNur-Lab-*.html", note)
+                    self.assertNotIn("private-marker", note)
+                    self.assertNotIn(str(self.root), note)
+
+    def test_windowless_python_tries_the_gui_without_falling_back_to_input(self):
+        gui = Mock()
+        with patch.multiple(sys, stdin=None, stdout=None, stderr=None), \
+                patch.dict(sys.modules, {"connect_ui": gui}), patch.object(connect, "text_mode") as text:
+            gui.run.return_value = True
+            self.assertEqual(connect.main([]), 0)
+            gui.run.assert_called_once_with(None)
+            gui.run.reset_mock()
+            gui.run.return_value = False
+            self.assertEqual(connect.main([str(self.file)]), 1)
+            gui.run.assert_called_once_with(str(self.file))
+            self.assertEqual(connect.main(["--text"]), 1)
+            gui.run.assert_called_once_with(str(self.file))
+            sys.modules["connect_ui"] = None
+            self.assertEqual(connect.main([]), 1)
+            text.assert_not_called()
+
+    def test_closed_stdin_with_an_output_stream_needs_explicit_gui(self):
+        gui = Mock()
+        with patch.dict(sys.modules, {"connect_ui": gui}), patch.object(connect, "text_mode") as text:
+            for out, err in ((StringIO(), StringIO()), (StringIO(), None), (None, StringIO())):
+                with patch.multiple(sys, stdin=None, stdout=out, stderr=err):
+                    self.assertEqual(connect.main([]), 0)
+                    self.assertIn("--inspect", (out or err).getvalue())
+                    self.assertEqual(connect.main(["--text"]), 1)
+            gui.run.assert_not_called()
+            with patch.object(sys, "stdin", None):
+                self.assertEqual(connect.main(["--gui"]), 0)
+            gui.run.assert_called_once_with(None)
+            text.assert_not_called()
+
+    def test_interactive_stdin_still_tries_the_gui(self):
+        gui = Mock()
+        with patch.dict(sys.modules, {"connect_ui": gui}), patch.object(sys, "stdin") as stream:
+            stream.isatty.return_value = True
+            self.assertEqual(connect.main([]), 0)
+            gui.run.assert_called_once_with(None)
+
+    def test_redirected_stdin_without_a_mode_prints_help_without_opening_a_window(self):
+        gui = Mock()
+        with patch.dict(sys.modules, {"connect_ui": gui}), patch.object(connect, "text_mode") as text:
+            code, log = self.run_cli()
+            self.assertEqual(code, 0)
+            self.assertIn("--inspect", log)
+            gui.run.assert_not_called()
+            text.assert_not_called()
+
+    def test_missing_gui_entry_point_is_reported_without_opening_a_window(self):
+        (self.root / "connect_ui.py").write_bytes(b"def other(): pass\n")
+        for name in ("requirements-live.txt", "live.js"):
+            shutil.copy(ROOT / name, self.root)
+        with patch.object(connect, "ROOT", self.root), patch.dict(sys.modules, {"connect_ui": object()}):
+            for mode in ("--check", "--gui"):
+                self.assertEqual(self.run_cli(mode), (1, connect.INCOMPLETE + "\n"))
 
     def test_missing_or_unreadable_files_show_a_path_free_message(self):
         for name in ("connect", "connect_ui", "play_live", "projects", "signals", "mynur_signal"):

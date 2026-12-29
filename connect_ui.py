@@ -170,7 +170,7 @@ class Picker:
                     if p.is_file() and not p.is_symlink()]
             if len(labs) == 1:
                 self.actions("选择游戏 HTML", self.browse, "打开作品工坊",
-                             lambda: self.open_url(labs[0].absolute().as_uri()))
+                             lambda: self.open_lab(labs[0]))
             else:
                 self.actions("选择游戏 HTML", self.browse)
             return
@@ -306,12 +306,16 @@ class Picker:
         self.actions("停止连接", self.review, "重新打开", lambda: self.open_url(url))
         self.open_url(url)
 
+    def open_lab(self, path):
+        if not self.open_url(path.absolute().as_uri()):
+            self.review("未能打开工坊。请在连接包解压目录中双击 MyNur-Lab-*.html。")
+
     @staticmethod
     def open_url(url):
         try:
-            webbrowser.open(url)
+            return webbrowser.open(url)
         except (webbrowser.Error, OSError):
-            pass
+            return False
 
     def close(self):
         self.session.close()
