@@ -73,6 +73,44 @@ try {
       await lesson.keyboard.press('Enter');
       assert(await lesson.locator('#question:focus').count());
     }
+    if (viewport.width===1024) {
+      await lesson.setViewportSize({width:1024,height:768});
+      await lesson.addStyleTag({content:'html{font-size:125%}'});
+      await lesson.locator('#no').press('Enter');
+      assert.equal(await lesson.textContent('#caption'),'三题全部完成');
+      for (const selector of ['#question','#reading','#feedback','#workshop']) {
+        const box = await lesson.locator(selector).boundingBox();
+        assert(box && box.y>=0 && box.y+box.height<=768,selector+' outside the large-text projection');
+      }
+      // A slightly taller viewport must not push the focused restart action off screen.
+      await lesson.keyboard.press('Tab');
+      assert(await lesson.locator('#workshop:focus').count());
+      await lesson.keyboard.press('Tab');
+      for (const [width,height] of [[1024,800],[1024,801],[1000,768]]) {
+        await lesson.setViewportSize({width,height});
+        assert(await lesson.locator('#next:focus').evaluate(e=>{
+          const r=e.getBoundingClientRect();
+          return r.top>=0 && r.bottom<=innerHeight;
+        }), 'Restart focus outside '+width+'×'+height);
+      }
+      // Selection must stay distinct from the keyboard focus after Tab.
+      for (const colorScheme of ['light','dark']) {
+        await lesson.emulateMedia({forcedColors:'active',colorScheme});
+        assert(await lesson.locator('#minus:disabled').evaluate(e=>getComputedStyle(e).borderStyle==='dashed'));
+        await lesson.locator('#yes').press('Enter');
+        for (const focus of ['yes','no']) {
+          if (focus==='no') await lesson.keyboard.press('Tab');
+          assert(await lesson.locator('#'+focus+':focus-visible').count());
+          assert(await lesson.locator('#yes[aria-pressed=true]').evaluate(e=>
+            getComputedStyle(e).textDecorationLine==='underline'));
+          assert.deepEqual(await lesson.locator('.choices button').evaluateAll(buttons=>
+            buttons.filter(e=>getComputedStyle(e).outlineStyle!=='none').map(e=>e.id)),[focus]);
+        }
+      }
+      await lesson.locator('#reset').press('Enter');
+      assert(await lesson.locator('.steps button:disabled').first().evaluate(e=>
+        getComputedStyle(e,'::before').borderStyle==='dashed'));
+    }
     await lesson.close();
   }
   console.log('Projected lesson, chart and keyboard progression passed.');

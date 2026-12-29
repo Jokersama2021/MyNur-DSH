@@ -340,8 +340,21 @@ figure{grid-area:chart;display:flex;flex-direction:column;padding:20px clamp(18p
   #rule,.legend span:nth-child(4) i{border-color:Highlight}
   .star{stroke:CanvasText}
   .star.won{fill:CanvasText}
-  .choices button[aria-pressed=true]{outline:3px double Highlight}
+  .choices button[aria-pressed=true]{text-decoration:underline 2px;text-underline-offset:.18em}
+  .stepper button:disabled,.steps button:disabled::before{border-style:dashed}
   .stepper button:disabled{opacity:1;color:GrayText}
+}
+/* Keep the five-star result and the next action together when the text
+   grows relative to the available width on a projector. */
+@media(min-width:806px) and (orientation:landscape){
+  main.wrap{container-type:inline-size}
+  @container (max-width:58em){
+    .brief{padding-block:10px}
+    .deck{grid-template-columns:40% minmax(0,1fr);margin-top:12px}
+    .summary{padding-block:12px}
+    .stepper,.meter,.choices{margin-top:9px}
+    .coach{padding-block:10px;gap:8px}
+  }
 }
 /* Keep the active challenge and feedback together on low-height projectors. */
 @media(min-width:806px) and (orientation:landscape) and (max-height:41em){
