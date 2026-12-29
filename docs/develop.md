@@ -158,6 +158,8 @@ python -IBS tools/build_classroom.py --students ./dist/class
 
 教师保留 `MyNur-Classroom-*.zip`，把 `MyNur-Students-*.zip` 发给学生。学生包省去教师讲义，三个互动页面和教师包一致。完整解压后，用浏览器打开 `00-Start.html`。两份压缩包都可离线使用，构建时遇到同名文件会停止。
 
+课堂回放先用完整精度做出判定，再把合成得分保留到小数点后 10 位，按这些分数计算展示用的分差。这样可以消除不同平台数学库带来的末位差异。单独生成同一回放页可运行 `python -IBS tools/replay_frames.py --html --portable > Replay.html`。需要和示例的 `main.py --jsonl` 逐帧核对时，省略 `--portable`，保留原始分数。
+
 开发者可选做浏览器回归。测试机需已装 Chrome，Node.js 能加载 `playwright-core`。将下面的两个参数分别换成解压后的文件夹和浏览器程序路径。
 
 ```sh

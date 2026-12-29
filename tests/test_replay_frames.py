@@ -11,6 +11,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools.replay_frames import _portable_scores
 
 
 class ReplayFramesTests(unittest.TestCase):
@@ -55,6 +57,38 @@ class ReplayFramesTests(unittest.TestCase):
                         raw = self.launch(cwd, project / "main.py", "--scenario", scenario, "--jsonl")
                         self.assertTrue(frames)
                         self.assertEqual(frames, [json.loads(line) for line in raw.splitlines()])
+
+    def test_classroom_replay_preserves_decisions_and_visible_numbers(self):
+        tool = ROOT / "tools" / "replay_frames.py"
+        with tempfile.TemporaryDirectory() as temp:
+            raw = json.loads(self.launch(temp, tool))
+            html = self.launch(temp, tool, "--html", "--portable")
+            payload, = re.findall(r'<script id="replay" type="application/json">([^<]+)</script>', html)
+            portable = json.loads(payload)
+            self.assertEqual(portable, json.loads(self.launch(temp, tool, "--portable")))
+        for name, template in raw["templates"].items():
+            for scenario, frames in template["scenarios"].items():
+                copy = portable["templates"][name]["scenarios"][scenario]
+                self.assertEqual(len(copy), len(frames))
+                for frame, shown in zip(frames, copy):
+                    if not frame["scores"]:
+                        self.assertEqual(frame, shown)
+                        continue
+                    self.assertEqual(shown["scores"], [round(v, 10) for v in frame["scores"]])
+                    self.assertEqual(shown["score"], max(shown["scores"]))
+                    self.assertAlmostEqual(shown["margin"], frame["margin"], delta=1e-10)
+                    displayed = [*frame["scores"], frame["score"], frame["margin"]]
+                    adjusted = [*shown["scores"], shown["score"], shown["margin"]]
+                    self.assertEqual([f"{v:.3f}" for v in displayed], [f"{v:.3f}" for v in adjusted])
+                    for key in ("score", "scores", "margin"):
+                        frame[key] = shown[key]
+        self.assertEqual(raw, portable)
+
+    def test_classroom_rounding_cannot_create_a_pass_or_an_extra_winner(self):
+        config = {"min_score": 0.55, "min_margin": 0.1}
+        for scores in ([0.55 - 1e-14, 0.2], [0.8, 0.7 + 1e-14], [0.5, 0.5 - 1e-14]):
+            with self.subTest(scores=scores), self.assertRaises(ValueError):
+                _portable_scores({"scores": scores, "score": max(scores), "candidate": None}, config)
 
 
 if __name__ == "__main__":

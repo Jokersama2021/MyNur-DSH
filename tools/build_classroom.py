@@ -44,7 +44,7 @@ def build(output, *, students=False):
     members = {
         "00-Start.html": lesson(),
         "Lab.html": build_lab().encode("utf-8"),
-        "Replay.html": render_replay(html=True),
+        "Replay.html": render_replay(html=True, portable=True),
         "LICENSE": _read("LICENSE"),
         "NOTICE": _read("NOTICE"),
     }

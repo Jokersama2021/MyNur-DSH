@@ -52,7 +52,7 @@ class ClassroomTests(unittest.TestCase):
                 self.assertEqual(sorted(z.namelist()),
                                  ["00-Start.html", "LICENSE", "Lab.html", "NOTICE", "Replay.html", "Teacher.txt"])
                 self.assertEqual(z.read("Lab.html"), build_lab().encode("utf-8"))
-                self.assertEqual(z.read("Replay.html"), render_replay(html=True))
+                self.assertEqual(z.read("Replay.html"), render_replay(html=True, portable=True))
                 self.assertEqual(z.read("00-Start.html"), lesson())
                 guide = z.read("Teacher.txt").decode("utf-8")
                 self.assertIn("00-Start.html", guide)

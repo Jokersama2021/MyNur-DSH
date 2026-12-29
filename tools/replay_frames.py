@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Export synthetic decisions with python tools/replay_frames.py > replay.json.
 
-Frame i is the original main.py --jsonl object. Its window ends at
+By default frame i is the original main.py --jsonl object. Its window ends at
 (i + 1) * config["step_s"] seconds, including gaps. The scores array follows
 config["frequencies_hz"] and config["commands"] in the same order.
 """
@@ -31,8 +31,32 @@ def build_replay():
     return {"schema": 1, "version": version, "origin": "synthetic", "templates": templates}
 
 
-def render_replay(*, html=False):
-    payload = json.dumps(build_replay(), allow_nan=False, separators=(",", ":"))
+def _portable_scores(frame, config):
+    """Remove platform-dependent last digits from an already decided demo."""
+    from ssvep.decision import confidence_gate
+
+    original = frame["scores"]
+    if not original:
+        return
+    scores = [round(value, 10) for value in original]
+    best, second = sorted(scores, reverse=True)[:2]
+    accepted, margin = confidence_gate(best, second, config)
+    # Never publish a replay whose displayed evidence contradicts its action.
+    if (accepted != (frame["candidate"] is not None)
+            or (best >= config["min_score"]) != (frame["score"] >= config["min_score"])
+            or [v == best for v in scores] != [v == frame["score"] for v in original]):
+        raise ValueError("Rounding would change a synthetic replay decision")
+    frame.update(scores=scores, score=best, margin=margin)
+
+
+def render_replay(*, html=False, portable=False):
+    replay = build_replay()
+    if portable:
+        for template in replay["templates"].values():
+            for frames in template["scenarios"].values():
+                for frame in frames:
+                    _portable_scores(frame, template["config"])
+    payload = json.dumps(replay, allow_nan=False, separators=(",", ":"))
     if html:
         template = (ROOT / "examples" / "replay.html").read_text(encoding="utf-8")
         key = "__MYNUR_REPLAY__"
@@ -47,5 +71,6 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--html", action="store_true", help="emit the interactive, self-contained offline player")
+    cli.add_argument("--portable", action="store_true", help="use classroom precision for synthetic replay scores")
     args = cli.parse_args()
-    sys.stdout.buffer.write(render_replay(html=args.html))
+    sys.stdout.buffer.write(render_replay(html=args.html, portable=args.portable))
