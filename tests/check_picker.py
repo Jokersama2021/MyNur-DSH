@@ -194,6 +194,28 @@ class PickerTest(unittest.TestCase):
         self.assertLess(picker.filename.winfo_rooty(), board.winfo_rooty())
         self.assertNotIn("Page Down", picker.header.cget("text"))
 
+    def test_short_review_distinguishes_same_title_and_rules_with_a_long_project_id(self):
+        picker = self.picker
+        path = picker.game.path.with_name("同名.html")
+        width, _ = self.root.minsize()
+        self.root.geometry(f"{width}x{self.root.winfo_pixels('2.6i')}")
+        for template, palette, theme in (("racer", "aurora", "极光"), ("racer", "sunset", "晚霞"),
+                                         ("lighthouse", "sunset", "晚霞")):
+            path.write_bytes(projects._render("workshop-summer-school-simulation-team-1", template,
+                projects._config(template, {"title": "同名作品", "threshold": .8400000000000001,
+                                            "goal": 6, "palette": palette})))
+            picker.select(path)
+            self.root.update()
+            board = next(w for w in picker.frame.winfo_children() if w.grid_slaves())
+            mixed = board.winfo_children()[0]
+            top = picker.view.winfo_rooty()
+            self.assertLessEqual(mixed.winfo_rooty() + mixed.winfo_reqheight(), top + picker.view.winfo_height())
+            visible = " ".join(w.cget("text") for w in picker.frame.winfo_children()
+                               if isinstance(w, tk.Label) and top <= w.winfo_rooty()
+                               and w.winfo_rooty() + w.winfo_reqheight() <= mixed.winfo_rooty())
+            for text in (projects.TITLES[template], theme, "84.00000000000001%", "6 星", "合成"):
+                self.assertIn(text, visible)
+
     def test_wrapped_filename_preserves_the_extension_and_keeps_the_actions_clear(self):
         picker = self.picker
         path = picker.game.path.with_name("SpringStudyExperimental" * 3 + ".HTML")
@@ -308,6 +330,31 @@ class PickerTest(unittest.TestCase):
         self.assertEqual(picker.source.current(), -1)
         self.assertTrue(picker.go.instate(["disabled"]))
 
+    def test_channel_field_distinguishes_unavailable_available_and_focused(self):
+        picker = self.picker
+        picker.choose([dict(name="Demo", source_id="first", rate_hz=500, channels=["CH1"])])
+        picker.source.focus_force()
+        self.root.update()
+        box = picker.channel
+        style = connect_ui.ttk.Style(self.root)
+
+        def color(option):
+            name = box.cget("style") or box.winfo_class()
+            value = style.lookup(name, option, box.state())
+            self.assertTrue(value, (name, option, box.state()))
+            return box.winfo_rgb(value)
+
+        self.assertTrue(box.instate(["disabled"]))
+        unavailable = color("fieldbackground")
+        self.choose(picker.source, 0)
+        self.assertTrue(box.instate(["readonly", "!disabled", "!focus"]))
+        self.assertNotEqual(color("fieldbackground"), unavailable)
+        border = color("bordercolor")
+        box.focus_set()
+        self.root.update()
+        self.assertTrue(box.instate(["focus"]))
+        self.assertNotEqual(color("bordercolor"), border)
+
     def test_same_name_new_id_requires_fresh_channel_and_stops_on_return(self):
         calls = []
 
@@ -404,6 +451,22 @@ class PickerTest(unittest.TestCase):
             self.assertEqual(picker.go.cget("text"), "完成并关闭")
             self.assertEqual(worker.call_count, 2)
             launch.assert_not_called()
+
+    def test_held_enter_does_not_also_cancel_search(self):
+        picker = self.picker
+        with patch.object(connect_ui, "Thread") as worker, patch.object(self.root, "after"):
+            self.scan_button().focus_force()
+            self.root.update()
+            for _ in range(2):
+                self.root.focus_get().event_generate("<KeyPress-Return>")
+                self.root.update()
+                self.assertEqual(picker.go.cget("text"), "取消")
+                self.assertIs(self.root.focus_get(), picker.go)
+            picker.go.event_generate("<KeyRelease-Return>")
+            picker.go.event_generate("<KeyPress-Return>")
+            self.root.update()
+            self.assertEqual(picker.go.cget("text"), "完成并关闭")
+            worker.return_value.start.assert_called_once_with()
 
     def test_enter_on_optional_search_then_escape_keeps_the_game(self):
         picker = self.picker

@@ -9,10 +9,13 @@ import tkinter as tk
 from tkinter import filedialog, font, ttk
 import webbrowser
 
-from connect import InvalidGame, Notice, PRECAUTIONS, SCENES, describe, discover, inspect_game
+from connect import (
+    InvalidGame, Notice, PALETTE_LABELS, PRECAUTIONS, SCENES, describe, discover, inspect_game,
+)
 
 
 PAPER, INK, TEAL = "#f8faf7", "#102e2b", "#145649"
+CONTROL = "#72867e"
 SUBTLE, HAIRLINE, WARNING = "#49645e", "#d5e1dc", "#9d3c20"
 
 
@@ -23,7 +26,7 @@ def _game_filename(path):
 
 
 def _review_summary(game):
-    theme = {"aurora": "极光", "sunset": "晚霞"}.get(getattr(game, "palette", ""))
+    theme = PALETTE_LABELS.get(getattr(game, "palette", ""))
     return f"{game.summary} · {theme}" if theme else game.summary
 
 
@@ -54,6 +57,10 @@ class Picker:
         root.configure(bg=PAPER)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.escape = self.close
+        self.enter_down = False
+        root.bind("<KeyRelease-Return>", self._release_enter)
+        root.bind("<KeyRelease-KP_Enter>", self._release_enter)
+        root.bind("<FocusOut>", self._release_enter)
         root.bind("<Escape>", lambda event: self.escape())
         default = font.nametofont("TkDefaultFont")
         families = set(font.families())
@@ -69,15 +76,16 @@ class Picker:
         if "clam" in style.theme_names():
             style.theme_use("clam")
         style.configure("TButton", background=PAPER, foreground=TEAL, font=self.body,
-                        bordercolor=HAIRLINE, lightcolor=PAPER, darkcolor=PAPER, padding=(12, 7))
+                        bordercolor=CONTROL, lightcolor=PAPER, darkcolor=PAPER, padding=(12, 7))
         style.map("TButton", background=[("active", "#e4f0ea")], bordercolor=[("focus", TEAL)])
         style.configure("Go.TButton", font=self.emphasis, foreground="white", background=TEAL, bordercolor=TEAL,
                         lightcolor=TEAL, darkcolor=TEAL, focuscolor="white")
         style.configure("Optional.TButton", font=self.small, padding=(8, 4), foreground=SUBTLE)
         style.map("Go.TButton", background=[("disabled", "#cfdbd6"), ("active", "#0a4036")],
-                  foreground=[("disabled", "#506760")])
-        style.configure("TCombobox", padding=5, bordercolor=HAIRLINE, arrowsize=14)
-        style.map("TCombobox", fieldbackground=[("readonly", "white")],
+                  foreground=[("disabled", SUBTLE)])
+        style.configure("TCombobox", padding=5, bordercolor=CONTROL, arrowsize=14)
+        style.map("TCombobox", fieldbackground=[("disabled", "#cfdbd6"), ("readonly", "white")],
+                  bordercolor=[("disabled", HAIRLINE), ("focus", INK)],
                   foreground=[("readonly", INK)], selectbackground=[("readonly", "white")],
                   selectforeground=[("readonly", INK)])
         root.option_add("*TCombobox*Listbox.font", self.body)
@@ -112,25 +120,29 @@ class Picker:
 
     def _review_hint(self, event):
         if self.details is not None:
-            title, subtitle, board = self.details
+            title, subtitle, board, caption = self.details
             # Measure the first outcome in the normal order. A long title or a
             # copied filename can use several lines, even on a tall display.
             below = self.compact
             needed = board.winfo_y() + board.winfo_children()[0].winfo_reqheight()
             if below:
                 needed += title.winfo_reqheight() + self.filename.winfo_reqheight() + 6
+                needed += caption.winfo_reqheight() + self.pad // 3
             hidden = needed > self.view.winfo_height()
             if hidden != below:
                 self.compact = hidden
                 if hidden:
-                    title.pack_configure(after=board, pady=(self.pad // 2, 0))
+                    caption.pack_configure(after=board)
+                    title.pack_configure(after=caption, pady=(self.pad // 2, 0))
                 else:
+                    caption.pack_configure(before=board)
                     title.pack_configure(before=subtitle, pady=0)
                 self.filename.pack_configure(after=title)
             # Keep the hint on the same line to avoid another reflow.
             text = "MyNur   /   离线核对完成"
             if hidden:
-                hint = "离线核对完成 · Page Down 查看详情"
+                text = "离线核对完成 · 合成试跑"
+                hint = "离线核对完成 · 合成试跑 · Page Down"
                 if self.root.tk.call("font", "measure", self.header.cget("font"), hint) <= self.width:
                     text = hint
             if self.header.cget("text") != text:
@@ -288,9 +300,15 @@ class Picker:
             button.bind("<KP_Enter>", self._activate)
         self.go.focus_set()
 
-    @staticmethod
-    def _activate(event):
-        event.widget.invoke()
+    def _release_enter(self, event):
+        if event.type != tk.EventType.FocusOut or self.root.focus_displayof() is None:
+            self.enter_down = False
+
+    def _activate(self, event):
+        # A held Enter must not cancel a search or close the next page.
+        if not self.enter_down:
+            self.enter_down = True
+            event.widget.invoke()
         return "break"
 
     def select(self, path=None, note=""):
@@ -356,7 +374,7 @@ class Picker:
         self._wrap_filename()
         subtitle = self.label(_review_summary(self.game), SUBTLE, face=self.small, space=4)
         action = "36 秒合成试跑 · 双击游戏 HTML 试玩" if not note else "36 秒合成试跑 · 未连接设备"
-        self.label(action, TEAL, face=self.emphasis, space=self.pad // 3)
+        caption = self.label(action, TEAL, face=self.emphasis, space=self.pad // 3)
         board = tk.Frame(self.frame, bg=PAPER)
         board.pack(fill="x", pady=(6, 0))
         for key, name, outcome in _review_forecast(self.game):
@@ -370,7 +388,7 @@ class Picker:
         self._forecast(board, self.width)
         if not note:
             self.compact = False
-            self.details = title, subtitle, board
+            self.details = title, subtitle, board, caption
             board.bind("<Configure>", self._review_hint, add="+")
             self.label("改作请回工坊点「打开作品」。旧工坊用「重新编辑」打开下载件。",
                        SUBTLE, face=self.small, space=self.pad // 2)
@@ -408,6 +426,9 @@ class Picker:
         except (tk.TclError, OSError):
             self._keep_selection("文件选择窗口暂时不可用，请重试或用 --inspect 离线核对。")
             return
+        finally:
+            # A native file dialog can receive the matching key release.
+            self.enter_down = False
         if path:
             self.select(path)
         else:

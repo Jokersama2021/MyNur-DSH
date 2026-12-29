@@ -60,6 +60,29 @@ class ConnectTest(unittest.TestCase):
             probe.assert_not_called()
             host.assert_not_called()
 
+    def test_inspect_reports_the_selected_file_even_when_a_project_shares_its_id(self):
+        # The adjacent speed project is a racer. Both files share its title and ID.
+        for template, palette, expected in (
+            ("racer", "aurora", "模板 逐光飞车（racer） · 配色 极光（aurora）"),
+            ("lighthouse", "sunset", "模板 星港灯塔（lighthouse） · 配色 晚霞（sunset）"),
+        ):
+            with self.subTest(template=template):
+                config = projects._config(template, {"title": "河湾赛车", "palette": palette,
+                                                     "threshold": 0.83, "goal": 6})
+                page = projects._render("speed", template, config)
+                self.file.write_bytes(page)
+                proc = subprocess.run([sys.executable, "-IBS", ROOT / "connect.py", "--inspect", self.file, "--show-settings"],
+                                      cwd=self.root, input=b"", capture_output=True, timeout=10)
+                self.assertEqual((proc.returncode, proc.stderr), (0, b""))
+                lines = proc.stdout.decode("utf-8").splitlines()
+                self.assertEqual(lines[0], "河湾赛车")
+                self.assertIn("speed · 门槛 83% · 目标 6 星", lines[1])
+                self.assertEqual(lines[-1], expected + " · 短名取自文件")
+                code, plain = self.run_cli("--inspect", str(self.file))
+                self.assertEqual((code, len(plain.splitlines())), (0, 7))
+                self.assertEqual(plain.splitlines(), lines[:-1])
+                self.assertEqual(self.file.read_bytes(), page)
+
     def test_preview_keeps_saved_forecast_and_matches_project_simulation(self):
         with patch.object(connect, "list_sources") as probe, patch.object(connect, "GameServer") as host:
             for template in projects.TITLES:
@@ -92,6 +115,11 @@ class ConnectTest(unittest.TestCase):
                 code, original = self.run_cli(*args)
                 self.assertEqual(code, 0)
                 self.assertNotIn("临时试算", original)
+                self.assertEqual(len(original.splitlines()), 7)
+                code, settings = self.run_cli(*args, "--show-settings", "--preview-threshold", "0.84")
+                self.assertEqual(code, 0)
+                self.assertTrue(settings.startswith(original))
+                self.assertIn("原作门槛（threshold） 0.8400001", settings.splitlines())
                 code, both = self.run_cli(*args, "--preview-threshold", "0.84", "--preview-goal", "5")
                 self.assertEqual(code, 0)
                 self.assertTrue(both.startswith(original))
@@ -104,6 +132,17 @@ class ConnectTest(unittest.TestCase):
                 self.assertEqual((self.file.read_bytes(), self.file.stat().st_mtime_ns), before)
             probe.assert_not_called()
             host.assert_not_called()
+
+    def test_show_settings_requires_offline_inspection(self):
+        with patch.object(connect, "inspect_game") as read, patch.object(connect, "list_sources") as probe:
+            for extra in ([], ["--check"], ["--text"], ["--gui"]):
+                with self.subTest(extra=extra), redirect_stderr(StringIO()) as err:
+                    with self.assertRaises(SystemExit) as caught:
+                        connect.main([*extra, "--show-settings"])
+                    self.assertEqual(caught.exception.code, 2)
+                    self.assertIn('--inspect "我的游戏.html" --show-settings', err.getvalue())
+            read.assert_not_called()
+            probe.assert_not_called()
 
     def test_invalid_preview_never_opens_a_file_or_starts_a_session(self):
         for change in ([], {"goal": True}, {"threshold": float("nan")}, {"title": "other"}):
@@ -156,6 +195,11 @@ class ConnectTest(unittest.TestCase):
                         game = connect.inspect_game(self.file)
                         self.assertIn("门槛 " + text + " ·", game.summary)
                         self.assertEqual(game.title, "percent(threshold)")
+                        with redirect_stdout(StringIO()) as log:
+                            connect.show_report(game, show_settings=True)
+                        values = [line.removeprefix("原作门槛（threshold） ") for line in log.getvalue().splitlines()
+                                  if line.startswith("原作门槛（threshold） ")]
+                        self.assertEqual(values, [] if level == 0.84 else [str(level)])
                         self.assertEqual(game.page, current)
                         self.assertEqual(self.file.read_bytes(), page)
                         game.verify()
@@ -323,6 +367,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                 report = proc.stdout.decode("utf-8")
                 self.assertIn("河湾赛车", report)
                 self.assertIn("已退出", report)
+                self.assertNotIn("配色", report)
                 self.assertNotIn(name, report)
         bad = subprocess.run(cmd, cwd=self.root, input=b"private-marker-\x81.html\n",
                              capture_output=True, timeout=10)

@@ -33,6 +33,7 @@ except (ImportError, SyntaxError, OSError):
     raise SystemExit(INCOMPLETE) from None
 
 
+PALETTE_LABELS = {"aurora": "极光", "sunset": "晚霞"}
 SCENES = {"steady": "稳定", "mixed": "综合", "poor_quality": "质量异常", "dropout": "断流"}
 PRECAUTIONS = ("先在 Studio 检查信号质量。经授权后在可信网络上共享正常采集的 LSL。"
                "测阻抗前先停止连接，结束后关闭共享。")
@@ -76,6 +77,7 @@ class Game:
     preview_forecast: tuple[tuple[str, str], ...] = ()
     palette: str = ""
     template: str = ""
+    threshold: float | None = None
 
     def verify(self):
         """Check before discovery. GameServer also checks before binding."""
@@ -190,10 +192,10 @@ def inspect_game(path, *, preview=None):
         run = simulate("all", level, goal, preview=preview)
         report = _forecast(run["results"])
         if not preview:
-            return Game(path, page, title, summary, report, palette=config["palette"], template=template)
+            return Game(path, page, title, summary, report, palette=config["palette"], template=template, threshold=level)
         trial = run["preview"]
         return Game(path, page, title, summary, report, _settings(trial["threshold"], trial["goal"]),
-                    _forecast(trial["results"]), palette=config["palette"], template=template)
+                    _forecast(trial["results"]), palette=config["palette"], template=template, threshold=level)
     except (KeyError, TypeError):
         # A partial update may leave an older signals module without previews.
         raise Notice(INCOMPLETE) from None
@@ -285,12 +287,18 @@ def choose(options, label):
         print("请输入上方的编号，或按回车退出。")
 
 
-def show_report(game):
+def show_report(game, *, show_settings=False):
     print(game.title)
     print(game.summary)
     print("36 秒合成试跑 · 不代表真实信号表现")
     for label, outcome in game.forecast:
         print(label, outcome, sep="  ")
+    if show_settings:
+        theme = PALETTE_LABELS[game.palette]
+        print(f"模板 {projects.TITLES[game.template]}（{game.template}） · 配色 {theme}（{game.palette}） · 短名取自文件")
+        # Whole percentages already map directly to the workshop slider.
+        if game.threshold is not None and game.threshold != round(game.threshold, 2):
+            print(f"原作门槛（threshold） {game.threshold}")
     if game.preview_summary:
         print(f"\n临时试算 · {game.preview_summary} · 原文件不变")
         saved = dict(game.forecast)
@@ -386,12 +394,16 @@ def main(argv=None):
     mode.add_argument("--inspect", action="store_true", help="只核对游戏并试跑合成输入")
     mode.add_argument("--text", action="store_true", help="在交互式终端核对游戏，按需选择 LSL 来源")
     mode.add_argument("--gui", action="store_true", help="打开本机选择窗口")
+    parser.add_argument("--show-settings", action="store_true",
+                        help="仅限 --inspect，附上原作模板、配色及非整数百分比的原始门槛")
     parser.add_argument("--preview-threshold", action="append", metavar="LEVEL",
                         help="仅限 --inspect，临时得星门槛 0 到 1，例如 0.84")
     parser.add_argument("--preview-goal", action="append", metavar="STARS",
                         help="仅限 --inspect，临时目标 1 到 20 星，未指定的设置沿用原作")
     parser.add_argument("game", nargs="?", metavar="GAME", help="工坊下载的游戏、项目的 index.html 或游戏目录")
     args = parser.parse_args(argv)
+    if args.show_settings and not args.inspect:
+        parser.exit(2, '--show-settings 只用于离线核对。示例：python connect.py --inspect "我的游戏.html" --show-settings\n')
     preview = _preview_args(parser, args)
     if args.inspect and not args.game:
         parser.exit(2, "--inspect 需要游戏 HTML 或项目目录。\n")
@@ -403,7 +415,7 @@ def main(argv=None):
         if args.check:
             check()
         elif args.inspect:
-            show_report(inspect_game(args.game, preview=preview))
+            show_report(inspect_game(args.game, preview=preview), show_settings=args.show_settings)
         elif (not args.gui and not args.text and not no_streams
               and (sys.stdin is None or not sys.stdin.isatty())):
             parser.print_help(file=sys.stdout if sys.stdout is not None else sys.stderr)

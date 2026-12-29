@@ -55,6 +55,8 @@ python -I -B -X utf8 server.py --print-config json
 
 先让客户端调用 `list_templates`。旧版可能不检查输出目录，未返回 `output_root_error` 也不能保证目录可写。若返回这个字段，即使能看到模板，也先别新建。按提示修正输出根目录，重启客户端后再查一次。
 
+作品在 `Projects/harbor/index.html` 时，输出根目录填 `Projects` 的完整路径。只有工坊下载的 HTML，可以双击试玩或用 Connect 离线核对。拿到课堂 ZIP，请完整解压后打开 `00-Start.html`。这两种文件都不用填进输出目录设置。
+
 **忘了短名？** 在本机打开当前 `outputRoot` 或 `--output-root` 指定的文件夹。只告诉助手选中作品的文件夹短名和类型即可。不要发送路径或目录清单。`list_templates` 列出的是示例，无法查找已保存的作品。
 
 **核对的是哪一份？** 不同输出目录下可能有同名作品。请对照原作的标题、门槛和目标星数，或翻页器的参数。若试跑返回的原作设置与上次核对不同，先确认目录和作品，再重新核对。
@@ -83,7 +85,11 @@ python -I -B -X utf8 server.py --print-config json
 | `mynur_game` | 做一款灯塔游戏，比较综合演示（`mixed`）和中途断流（`dropout`）等场景的星数和通关时间 |
 | `mynur_experiment` | 用合成数据对照有无标记，查看按轮验证和离线拟合条件 |
 
-下文用默认灯塔项目 `harbor` 举例。复测已有游戏时，把每处 `harbor` 换成实际短名，不要重新创建。若只有工坊下载的单个 HTML，请用 Connect 的 `--inspect` 直接核对文件。不要从文件名猜短名，以免试跑同名旧项目。
+**只有工坊下载的 HTML？** 保留原件，用 Connect 的 `--inspect` 核对。不要按文件名或报告里的短名查项目，以免选错同名旧作。若 `python connect.py --help` 列出 `--show-settings`，可用 `python connect.py --inspect "游戏.html" --show-settings` 查看模板和配色。旧版没有此选项时，在工坊点「打开作品」（0.3.2 点「重新编辑」）确认极光（`aurora`）或晚霞（`sunset`）。核对失败或设置不明时先停下。
+
+想在 DSH 或 MCP 继续，先在本机确认输出根目录、新短名和设置，再请助手用 `create_project` 另建副本。指定 `template_id`（灯塔 `lighthouse`、飞车 `racer`），在 `config` 中填原 `title`、`palette`、`threshold` 和 `goal`（83% 和 6 星填 `0.83` 和 `6`）。若报告另列原作的 `threshold`，请直接复制该数值，避免从百分数换算时损失精度。重名时停下，确认另一个短名再试。创建后用 `validate_project` 按新短名逐项核对。
+
+下文用默认灯塔项目 `harbor` 举例。复测已有游戏时，把每处 `harbor` 换成实际短名，不要重新创建。
 
 > 先核对游戏 harbor，再比较综合演示、稳定信号、质量较差和中途断流。每种合成场景拿了几颗星？第几秒通关？没通关就写未通关。
 
@@ -166,6 +172,8 @@ To configure the client, run `python -I -B -X utf8 server.py --print-config code
 
 Ask the client to call `list_templates`. Older versions may skip the output check. An absent `output_root_error` does not guarantee write access. If it appears, even alongside a list of templates, correct the output root, restart the client and check again before creating anything.
 
+For `Projects/harbor/index.html`, set the output root to the full path of `Projects`. A downloaded workshop game or a classroom ZIP needs no output folder. Double-click the game to play or check it offline with Connect. For the classroom ZIP, extract all files and open `00-Start.html`.
+
 **Forgot the project ID?** Open the configured `outputRoot` or `--output-root` locally. Share only the folder name and type of the project you want to open. Keep paths and directory listings private. `list_templates` shows examples and cannot find saved work.
 
 If you get `not_found`, avoid creating another project with the same name. For `Projects/book/main.py`, set the output root to `Projects`, one level above `book`. Update the root after a move, too. Restart the client and check the original ID (`book`). Use `validate_ssvep_project` for Python projects and `validate_project` for `index.html` games. Keep each game folder’s original name.
@@ -191,7 +199,11 @@ For a new browser game, use `python create.py harbor` in the same folder. Creati
 - **Keep the exact threshold.** Validate the project and create a copy with a new ID, keeping the template and other settings.
 - **Save a standalone HTML file.** Open `MyNur-Lab-*.html` from the candidate Connect ZIP or `Lab.html` from the candidate classroom kit. Click 打开作品 and select the project’s `index.html`. In narrow windows the buttons read 打开 (Open) and 下载 (Download). If prompted, review the rounded threshold before accepting. Edit the title and click 下载作品. The 0.3.2 editor only reopens editor exports.
 
-The example below uses a default lighthouse game named `harbor`. To retest a saved game, replace every `harbor` with its ID and skip creation. If you only have a downloaded HTML file, check it directly with Connect’s `--inspect`. Guessing an ID from the filename could simulate an older project instead.
+**Only have a workshop HTML download?** Keep it and check it with Connect’s `--inspect`. Looking up the filename or reported ID may select another project. If `python connect.py --help` lists `--show-settings`, run `python connect.py --inspect "your-game.html" --show-settings` to see the template and palette. On older versions without this option, use 打开作品 (重新编辑 in 0.3.2) in the workshop to confirm 极光 (`aurora`) or 晚霞 (`sunset`). Stop if verification fails or any setting is unclear.
+
+To continue in DSH or MCP, confirm the local output root, a new ID and the settings before asking the assistant to make a copy with `create_project`. Specify `template_id` (`lighthouse` or `racer`) and the original `config` fields `title`, `palette`, `threshold` and `goal` (use `0.83` and `6` for 83% and six stars). If the report shows the original `threshold`, copy it directly to preserve its precision. If the ID is taken, stop and confirm a different one. Check every setting with `validate_project` on the new ID.
+
+The example below uses a default lighthouse game named `harbor`. To retest a saved game, replace every `harbor` with its ID and skip creation.
 
 > Validate the game harbor, then compare mixed, steady, poor quality and dropout simulations. Report stars and the first winning second for each, or say the goal was missed.
 

@@ -66,7 +66,9 @@ python connect.py --inspect "我的游戏.html"
 
 把第二行引号里的文件名换成**游戏**路径。跨目录时请用完整的本地路径，避免使用 `..`。也可以传入原项目目录。如果改过目录名，直接选择其中的 `index.html`。第一行只检查安装，第二行才会显示所选游戏的标题、门槛、目标和四组 36 秒合成结果。两步均不连接设备。在断流场景里，恢复后需要重新攒满五秒有效输入。
 
-**离线试算。** 先运行 `python connect.py --help`，确认列出下面两个选项。固定源码 `a036811` 支持这两个选项，正式版 0.3.2 和早期候选版不支持。把 `作品.html` 换成游戏文件路径。文件里的短名不能自动定位 MCP 项目。
+**查看副本所需的设置。** 若 `python connect.py --help` 列出 `--show-settings`，可用 `python connect.py --inspect "我的游戏.html" --show-settings`。该选项在默认报告后列出模板和配色，括号内是参数值。若原作门槛不是整数百分比，还会列出可直接复制的 `threshold`。旧版没有此选项时，可在工坊重新打开下载的作品确认配色。短名只取自文件，不能据此认定 MCP 或 DSH 中有对应项目。要另建副本，请看同版源码构建的 MCP 包的 `README.md` 中「只有工坊下载的 HTML」。
+
+**离线试算。** 先运行 `python connect.py --help`，确认列出下面两个选项。固定源码 `a036811` 支持这两个选项，正式版 0.3.2 和早期候选版不支持。把 `作品.html` 换成游戏文件路径。
 
 ```sh
 python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goal 5
@@ -142,7 +144,9 @@ In MyNur Connect, click 选择游戏 HTML and check the game title, threshold an
 
 With Python 3.10+, run `python connect.py --check` to test the installation and `python connect.py --inspect "your-game.html"` to check your own game offline. Standalone games use simulated input.
 
-**Offline preview.** Run `python connect.py --help` first and check for both options below. The pinned source `a036811` supports both options. Version 0.3.2 and early candidate builds lack them. Replace `作品.html` with the path to your game. The ID inside the file cannot locate an MCP project automatically.
+**Check settings for a copy.** If `python connect.py --help` lists `--show-settings`, run `python connect.py --inspect "your-game.html" --show-settings`. This adds the template and palette to the default report, with parameter values in parentheses. For fractional percentages it also shows the original `threshold` to copy. On older versions without this option, reopen the downloaded game in the workshop to check its palette. The ID comes from the file alone. It cannot identify a matching MCP or DSH project. To make a copy, see “Only have a workshop HTML download?” in the matching MCP package’s `README.md`.
+
+**Offline preview.** Run `python connect.py --help` first and check for both options below. The pinned source `a036811` supports both options. Version 0.3.2 and early candidate builds lack them. Replace `作品.html` with the path to your game.
 
 ```sh
 python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goal 5
