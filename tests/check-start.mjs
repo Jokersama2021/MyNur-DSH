@@ -123,6 +123,47 @@ try {
     if (viewport.width===390) assert(await answer.evaluate(e=>
       e.offsetHeight<1.5*parseFloat(getComputedStyle(e).lineHeight)), 'The 83% result should fit one line');
   }
+  // The English guide must also work in a local viewer with scripts disabled.
+  const plain = await browser.newPage({offline:true, javaScriptEnabled:false, colorScheme:'dark',
+    viewport:{width:320,height:568}});
+  await plain.goto(pathToFileURL(join(folder,'从这里开始.html')).href);
+  const english = plain.locator('details[lang=en]>summary');
+  assert.equal((await english.innerText()).trim(),'English');
+  const top = (await plain.locator('.scene').boundingBox()).y;
+  await english.press('Enter');
+  assert(await plain.locator('details[lang=en][open]').isVisible());
+  const answers = plain.locator('.answers');
+  const hint = plain.locator('.guide noscript p');
+  assert(await hint.isVisible());
+  assert.match(await hint.innerText(),/Enable JavaScript/);
+  assert(await answers.locator('ol').isHidden());
+  assert(!/81%|84%|不能得星/.test(await plain.locator('.guide').innerText()));
+  await plain.keyboard.press('Tab');
+  assert(await answers.locator('summary:focus').count());
+  await plain.keyboard.press('Enter');
+  assert.equal(await answers.locator('li:visible').count(),3);
+  assert.match(await answers.innerText(),/不能得星/);
+  await plain.keyboard.press('Space');
+  assert(await answers.locator('ol').isHidden());
+  await plain.keyboard.press('Shift+Tab');
+  assert(await plain.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await plain.keyboard.press('Space');
+  assert.equal((await plain.locator('.scene').boundingBox()).y,top);
+  // Simulate the header text enlarged independently of rem-based layout.
+  await plain.locator('.brand small, .status, nav a, .quick-en>summary').evaluateAll(els=>{
+    for (const el of els) el.style.fontSize='24px';
+  });
+  for (const width of [320,390,741,1280]) {
+    await plain.setViewportSize({width,height:720});
+    assert(await english.evaluate(el=>{
+      const a=el.getBoundingClientRect();
+      return [...document.querySelectorAll('.mark, .brand small, nav')].every(node=>{
+        const b=node.getBoundingClientRect();
+        return a.left>=b.right || a.right<=b.left || a.top>=b.bottom || a.bottom<=b.top;
+      });
+    }), width+'px: English must not cover the brand or navigation');
+  }
+  await plain.close();
   assert.deepEqual(errors,[]);
   console.log('Start navigation, history, trial and forced colors OK');
 } finally {

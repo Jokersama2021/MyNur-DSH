@@ -88,7 +88,7 @@ try {
     await p.close();
   }
 
-  for (const action of ['another','select','close','switch']) {
+  for (const action of ['another','select','close','switch','pending','reopen']) {
     const p = await open('late');
     const group = p.locator('#tools details').first();
     await group.locator('.copy').press('Enter');
@@ -99,6 +99,15 @@ try {
       await group.locator('p').first().evaluate(e=>getSelection().selectAllChildren(e));
     } else if (action==='close') {
       await group.locator('summary').press('Space');
+    } else if (action==='reopen') {
+      await group.evaluate(el=>{el.open=false;el.open=true});
+    } else if (action==='pending') {
+      // Settle the request between popstate and the later hashchange.
+      await p.evaluate(()=>{
+        history.pushState(null,'','#teach');
+        dispatchEvent(new PopStateEvent('popstate'));
+      });
+      assert(await p.locator('#teach').isVisible());
     } else {
       await p.locator('nav a[href="#teach"]').press('Enter');
       await p.locator('#teach').waitFor();
@@ -112,7 +121,7 @@ try {
       assert(await p.locator('button.copy').nth(1).evaluate(e=>document.activeElement===e));
       assert.match(await p.locator('#tools').innerText(),/已复制/);
     }
-    if (action!=='select') assert.equal(await group.locator('[role=status]').textContent(),'');
+    if (action!=='select') assert.equal(await group.locator('[role=status]').textContent(),'',action);
     await p.close();
   }
   await open('off');

@@ -233,6 +233,66 @@ p,li,small,code { overflow-wrap:anywhere }
 .copy::before { content:""; flex:none; height:12px; width:10px; margin:2px 0 0 3px; border:1.5px solid currentColor;
   border-radius:2px; box-shadow:-3px -3px var(--mint),-4.5px -4.5px currentColor }
 .copy:hover { border-color:currentColor }
+
+.wrap { position:relative }
+.quick-en:first-of-type { margin:0;padding:0;border:0 }
+.quick-en>summary { min-height:44px;line-height:24px;
+  padding:10px 9px;font-size:.93rem;border-radius:10px;background:var(--mint) }
+.quick-en>summary:hover { text-decoration:underline }
+.quick-en .guide { margin-bottom:18px;padding:12px 18px;background:var(--surface);
+  border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere }
+.guide p { margin:6px 0;max-width:78ch }
+.guide .answers { margin:8px 0;padding:0;border-block:1px solid var(--line) }
+.answers summary { font-size:1rem;padding:10px 0 }
+.answers ol { margin:0 0 12px;padding-inline-start:1.5em }
+.answers li+li { margin-top:5px }
+.guide [lang=zh-CN] { font-weight:600;color:var(--accent) }
+@supports selector(:has(*)) {
+  .quick-en>summary { position:absolute;right:0;top:23px }
+  .wrap:has(#play:not([hidden])) .status { visibility:hidden;flex:none;min-width:max(5.5rem,5em) }
+}
+@media(min-width:741px) and (max-width:980px) {
+  header { gap:10px }
+  nav a { padding-inline:6px }
+  .status { display:flex;min-width:6rem }
+}
+@media(max-width:740px) {
+  .quick-en>summary { top:12px }
+  .wrap:has(#play:not([hidden])) .brand { min-width:0;flex-wrap:wrap }
+}
+@media(max-width:360px) {
+  .quick-en>summary { padding-inline:5px;font-size:.86rem }
+  .wrap:has(#play:not([hidden])) .status { min-width:max(4.6rem,4.6em) }
+}
+@media print {
+  @page { margin:12mm }
+  :focus-visible { outline:none!important }
+  .guide .answers:not([open]) { display:none }
+  .guide .answers summary { padding-block:4px }
+  main>section:not([hidden])+section:not([hidden]) { break-before:page }
+  :root { font-size:11pt;line-height:1.45 }
+  .wrap { width:100% }
+  header,footer { padding:6px 0;margin:0 }
+  nav,.status,footer div,.copy-row,.scene::before,.harbour,.tag::before,.quick-en>summary,.levels,.pict,svg.ic { display:none!important }
+  .scene,.sheet { padding:0;min-height:0;border:0;background:none }
+  .scene,.scene p,.tag,.actions .strong { color:var(--ink) }
+  .sheet,.sheet+section,.actions { margin:0 }
+  /* Keep relative filenames without embedding local file URLs as PDF links. */
+  a[href] { display:contents!important;text-decoration:none }
+  .actions,.tiles,.links li { display:block;padding:6px 0 }
+  .links strong,.links span { display:block }
+  .tiles small { display:inline;margin-left:1em }
+  .actions a::after,.links a::after,.cta::after,.tiles a::after { content:" · " attr(href) "\A";white-space:pre-line;font-weight:400 }
+  .try { display:block;padding:10px 0 }
+  .outcome { margin-block:10px }
+  .bars { print-color-adjust:exact }
+  .sheet details { break-inside:avoid;margin-top:6px;padding:0 }
+  .sheet details::details-content { content-visibility:visible;display:block }
+  .sheet summary { display:block;padding:5px 0 }
+  #tools summary { padding-block:2px }
+  .sheet p,pre { margin:4px 0 }
+  pre { border-left:2px solid var(--line);padding:6px 10px;font-size:10pt }
+}
 </style>
 </head>
 <body>
@@ -248,6 +308,23 @@ p,li,small,code { overflow-wrap:anywhere }
 </header>
 <main>
 <section id="play" aria-labelledby="welcome">
+  <details class="quick-en" lang="en">
+    <summary>English</summary>
+    <div class="guide">
+      <p><strong>Play offline.</strong> Select <span lang="zh-CN">开始三道挑战</span> below. Use − and + to change the threshold, then select a bar to inspect that second. The lesson asks for five stars. The six-star chart here is a separate preview.</p>
+      <noscript><p>Enable JavaScript in your browser for the interactive lesson and six-star preview.</p></noscript>
+      <details class="answers">
+        <summary>Lesson answers <span lang="zh-CN">· 含答案</span></summary>
+        <ol>
+          <li>Press − once to lower the threshold to 84%. The fifth star arrives at second 26.</li>
+          <li>Choose <span lang="zh-CN">挑战更早通关</span> and set 81% to finish at second 22. At 82%, the score of 81.8% falls just short.</li>
+          <li>Choose <span lang="zh-CN">最后一题</span>. The signal drops out at second 15. Select <span lang="zh-CN">不能得星</span> (no star). A missing score earns nothing, even at 0%.</li>
+        </ol>
+      </details>
+      <p><strong>Make a game.</strong> Choose <span lang="zh-CN">作品工坊</span> on this page. Edit <span lang="zh-CN">作品标题</span> (title) and select <span lang="zh-CN">下载作品</span> (<span lang="zh-CN">下载</span> on small screens). Open the saved HTML to play. No account, Python or device required.</p>
+      <p><strong>Optional tools.</strong> Under <span lang="zh-CN">开发工具</span>, extract Connect to check a downloaded game or MCP to work with project folders. Each ZIP has English instructions in README.md. Both need Python 3.10+. The DSH plugin is separate.</p>
+    </div>
+  </details>
   <div class="scene">__HARBOUR__
     <div>
       <div class="tag">信号体验课　·　约 8 分钟</div>
@@ -414,7 +491,6 @@ function clearCopy() {
   ++copyRequest;
   if (lastStatus) lastStatus.textContent = '';
 }
-window.addEventListener('hashchange', clearCopy);
 window.addEventListener('pagehide', clearCopy);
 for (const sample of document.querySelectorAll('#tools pre')) {
   const bar = document.createElement('div');
@@ -429,9 +505,6 @@ for (const sample of document.querySelectorAll('#tools pre')) {
   bar.append(button, status);
   sample.before(bar);
   const group = sample.closest('details');
-  group.addEventListener('toggle', () => {
-    if (!group.open && lastStatus === status) clearCopy();
-  });
   button.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.repeat) event.preventDefault();
   });
@@ -522,13 +595,20 @@ document.addEventListener('click',event=>{
   remember(direct);
 });
 window.addEventListener('pagehide',()=>clearTimeout(focusTimer));
-const disclosures=new MutationObserver(remember);
+const disclosures=new MutationObserver(changes=>{
+  // A quick close and reopen can coalesce into one toggle event.
+  if(lastStatus&&changes.some(({target})=>target.contains(lastStatus)))clearCopy();
+  // Reopening the guide for practice should not reveal the last lesson's answers.
+  document.querySelector('.quick-en:not([open]) .answers[open]')?.removeAttribute('open');
+  remember();
+});
 for(const section of sections)disclosures.observe(section,{attributeFilter:['open']});
 // Tab or reload can arrive before hashchange. Commit the panel on popstate
 // and keep hashchange as a fallback for viewers that only signal a new hash.
 function changePage() {
   const previousFocus=document.activeElement;
   if(!selectPage())return;
+  clearCopy();
   clearTimeout(focusTimer);
   if(!restore(previousFocus)){
     window.scrollTo(0,0);

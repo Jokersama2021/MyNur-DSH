@@ -49,6 +49,21 @@ try {
     assert.match(await page.innerText('#sample'),/26.*84%.*6/);
     assert(await page.locator('.bars i:nth-child(26).marked').count());
   };
+  const english = page.locator('.quick-en>summary');
+  const answers = page.locator('.answers>summary');
+  await english.press('Enter');
+  await key('Tab');
+  assert(await answers.evaluate(el=>el.matches(':focus')));
+  await key('Enter');
+  await page.reload();
+  assert(await answers.evaluate(el=>el.matches(':focus') && el.parentElement.open));
+  await key('Shift+Tab');
+  await key('Enter');
+  await page.reload();
+  assert(await english.evaluate(el=>el.matches(':focus') && !el.parentElement.open));
+  await key('Enter');
+  assert(await page.locator('.answers ol').isHidden(), 'Reopening English should start in practice mode');
+  await key('Enter');
   await level.press('Enter');
   await page.reload(); // No intervening focus change after selecting the level.
   await checkLevel();
