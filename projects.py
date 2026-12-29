@@ -1,5 +1,6 @@
 """Render a fixed, local HTML template. Never execute or import project files."""
 
+import argparse
 import errno
 import json
 import os
@@ -167,6 +168,15 @@ def check_windows_parts(parts):
         if (part.endswith((" ", ".")) or re.search(r'[<>:"|?*\x00-\x1f]', part)
                 or _WINDOWS_DEVICE.fullmatch(part.partition(".")[0].rstrip(" "))):
             raise ToolError("unsafe_path", "请使用有效的 Windows 目录名，避开非法字符、末尾空格或句点和设备保留名。")
+
+
+class CreationParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse includes unrecognized tokens, often fragments of a local path.
+        self.fail('请核对选项及取值，含空格的路径请加双引号，例如 --output-root "my games"。')
+
+    def fail(self, safe_message):
+        super().error(safe_message)
 
 
 def creation_root(argument):

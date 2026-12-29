@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Create and validate an offline MyNur project without an AI host or account."""
 
-import argparse
 from pathlib import Path
 import sys
 
@@ -9,7 +8,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
-    from projects import TITLES, PALETTES, ToolError, creation_root, project_io_message, run_tool
+    from projects import CreationParser, TITLES, PALETTES, ToolError, creation_root, project_io_message, run_tool
 except (ImportError, SyntaxError, OSError):
     if __name__ != "__main__":
         raise
@@ -19,7 +18,9 @@ except (ImportError, SyntaxError, OSError):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = CreationParser(description=__doc__)
+    if sys.stdout is None:
+        parser.fail("请在终端用 python.exe 运行，以便显示新作品的保存位置。")
     parser.add_argument("project_id", help="lowercase project folder name, e.g. harbor")
     parser.add_argument("--template", choices=TITLES, default="lighthouse")
     parser.add_argument("--output-root",
@@ -39,13 +40,14 @@ def main():
         })
         result = run_tool(root, "validate_project", project)
     except ToolError as exc:
-        parser.error(str(exc))
+        parser.fail(str(exc))
     except OSError as exc:
-        parser.error(project_io_message(exc))
+        parser.fail(project_io_message(exc))
     print(root / result["entry"])
 
 
 if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+        if stream is not None:
+            stream.reconfigure(encoding="utf-8")
     main()

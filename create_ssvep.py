@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Create and check a standalone SSVEP project with no host, network or device."""
 
-import argparse
 from pathlib import Path
 import sys
 
@@ -9,7 +8,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
-    from projects import ToolError, parse_json, creation_root, project_io_message, _read_regular
+    from projects import CreationParser, ToolError, parse_json, creation_root, project_io_message, _read_regular
     from ssvep.settings import load_config
     from ssvep_projects import PRESETS, run_ssvep_tool
 except (ImportError, SyntaxError, OSError):
@@ -38,7 +37,9 @@ def _overrides(data):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = CreationParser(description=__doc__)
+    if sys.stdout is None:
+        parser.fail("请在终端用 python.exe 运行，以便显示新作品的保存位置。")
     parser.add_argument("project_id", help="new folder name, e.g. compass")
     parser.add_argument("--preset", choices=PRESETS, default="grid")
     parser.add_argument("--config", type=Path, help="UTF-8 JSON parameter overrides")
@@ -53,20 +54,21 @@ def main():
             try:
                 data = _read_regular(args.config, 16 * 1024, installed=True)
             except OSError as exc:
-                parser.error("无法读取 --config 配置文件。" + project_io_message(exc, reading_config=True))
+                parser.fail("无法读取 --config 配置文件。" + project_io_message(exc, reading_config=True))
             options = _overrides(data)
         run_ssvep_tool(root, "create_ssvep_project", {
             **project, "config": options, "preset": args.preset,
         })
         checked = run_ssvep_tool(root, "validate_ssvep_project", project)
     except ToolError as exc:
-        parser.error(str(exc))
+        parser.fail(str(exc))
     except OSError as exc:
-        parser.error(project_io_message(exc))
+        parser.fail(project_io_message(exc))
     print(root / checked["entry"])
 
 
 if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+        if stream is not None:
+            stream.reconfigure(encoding="utf-8")
     main()

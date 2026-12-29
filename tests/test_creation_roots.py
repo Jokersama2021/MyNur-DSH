@@ -52,18 +52,46 @@ class CreationRootTest(unittest.TestCase):
                         self.assertNotIn(private, message)
                     self.assertEqual(set(self.base.rglob("*")), before)
 
+    def check_rejection(self, result):
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
+        message = result.stderr.decode("utf-8")
+        self.assertTrue(message.strip())
+        for private in ("Traceback", "private-", str(self.base)):
+            self.assertNotIn(private, message)
+        self.assertEqual(set(self.base.rglob("*")), {self.home, self.cwd})
+        return message
+
     def rejected(self, *args, output=""):
         for script, _ in CREATORS:
             with self.subTest(script=script, args=args, output=output):
-                result = self.launch(script, *args, output=output)
-                self.assertEqual(result.returncode, 2)
-                self.assertEqual(result.stdout, b"")
-                self.assertNotIn(b"private-", result.stderr)
-                self.assertNotIn(b"Traceback", result.stderr)
+                self.check_rejection(self.launch(script, *args, output=output))
+
+    def test_argument_errors_hide_input_and_keep_project_guidance(self):
+        self.rejected("--output-root", str(self.cwd), "private-tail")
+        for script, _ in CREATORS:
+            with self.subTest(script=script, error="choice"):
+                option = "--template" if script == "create.py" else "--preset"
+                self.check_rejection(self.launch(script, option, "private-choice"))
+            with self.subTest(script=script, error="empty root"):
+                message = self.check_rejection(self.launch(script, "--output-root="))
+                self.assertIn("不能为空", message)
+
+    def test_missing_standard_streams(self):
+        def missing(stream):
+            return ("-X", "utf8=0", "-c", f"import runpy, sys; sys.{stream} = None; "
+                    "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+
+        for script, _ in CREATORS:
+            with self.subTest(script=script, missing="stdout"):
+                self.check_rejection(self.launch(script, python_args=missing("stdout")))
+            with self.subTest(script=script, missing="stderr"):
+                result = self.launch(script, "--help", python_args=missing("stderr"))
+                self.assertEqual(result.returncode, 0)
+                self.assertIn(b"--output-root", result.stdout)
                 self.assertEqual(set(self.base.rglob("*")), {self.home, self.cwd})
 
     def test_blank_argument_and_relative_environment(self):
-        self.rejected("--output-root=")
         self.rejected("--output-root", "")
         self.rejected("--output-root", " \t\u3000")
         self.rejected(output="private-games")
