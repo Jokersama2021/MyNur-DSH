@@ -101,7 +101,7 @@ class StarterTests(unittest.TestCase):
         self.assertNotIn("@", text)
         self.configure(min_score=1)
         self.assertIn("共发出 0 条命令", self.launch().stdout)
-        self.assertIn("当前配置的合成结果", self.launch(entry="selftest.py").stdout)
+        self.assertIn("当前配置的合成结果", self.launch(entry="selftest.py", expected=1).stdout)
 
     def test_near_threshold_output_names_failed_checks(self):
         def status(state, score, margin):

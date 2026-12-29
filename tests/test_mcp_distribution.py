@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Build and run the standalone MCP archive offline in an unrelated directory."""
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+EXPECTED = {
+    "LICENSE", "NOTICE", "README.md", "mynur_signal.py", "projects.py", "requirements-live.txt",
+    "server.py", "signals.py", "ssvep_projects.py",
+    "templates/lighthouse.html", "templates/racer.html",
+    "examples/reader/config.json", "examples/reader/controls.py",
+    "starter/README.md", "starter/controls.py", "starter/experiment.py", "starter/main.py", "starter/selftest.py",
+    *(f"ssvep/{module}.py" for module in ("__init__", "collection", "decision", "engine", "live",
+                                         "paradigm", "preflight", "settings", "synthetic", "training")),
+}
+TOOLS = {"list_templates", "create_project", "validate_project", "simulate_project",
+         "create_ssvep_project", "validate_ssvep_project", "simulate_ssvep_project", "rehearse_experiment"}
+
+
+class MCPDistributionTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.source = self.base / "公开 源码"
+        self.output = self.base / "构建 输出"
+        self.members = {name: "docs/mcp.md" if name == "README.md" else name for name in EXPECTED}
+        for name in [*self.members.values(), "package.json", "tools/build_mcp.py"]:
+            target = self.source / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
+        self.version = json.loads((self.source / "package.json").read_bytes())["version"]
+        self.filename = f"MyNur-MCP-{self.version}.zip"
+        for name in ("README.md", ".git/HEAD", "index.js", "ssvep/local.py", "templates/draft.html",
+                     "starter/history.json", "examples/reader/extra.py"):
+            path = self.source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"not for distribution")
+
+    def build(self, output=None, *, fail=False):
+        output = output or self.output
+        proc = subprocess.run(
+            [sys.executable, "-I", "-B", "-S", "-X", "utf8", str(self.source / "tools/build_mcp.py"), str(output)],
+            cwd=self.base, capture_output=True, timeout=15,
+        )
+        if fail:
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertNotIn(b"Traceback", proc.stderr)
+        else:
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+        return output / self.filename
+
+    def test_exact_sources_and_reproducible_archive(self):
+        original = self.build()
+        with ZipFile(original) as bundle:
+            self.assertEqual(bundle.namelist(), sorted(EXPECTED))
+            for info in bundle.infolist():
+                source = ROOT / self.members[info.filename]
+                self.assertEqual(bundle.read(info), source.read_bytes().replace(b"\r\n", b"\n"), info.filename)
+                self.assertEqual(info.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual(info.external_attr >> 16, 0o100644)
+        for relative in self.members.values():
+            path = self.source / relative
+            path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        self.assertEqual(self.build(self.base / "第二次").read_bytes(), original.read_bytes())
+
+    def test_version_and_exclusive_output(self):
+        self.output.mkdir()
+        manifest = self.source / "package.json"
+        manifest.write_text('{"version":"1.2.3"}', encoding="utf-8")
+        self.filename = "MyNur-MCP-1.2.3.zip"
+        path = self.build()
+        path.write_bytes(b"keep the existing artifact")
+        self.build(fail=True)
+        self.assertEqual(path.read_bytes(), b"keep the existing artifact")
+        manifest.write_text('{"version":"../../invalid"}', encoding="utf-8")
+        self.build(fail=True)
+        self.assertEqual(list(self.output.iterdir()), [path])
+
+    def test_missing_input_leaves_no_partial_archive(self):
+        (self.source / "templates/racer.html").unlink()
+        self.assertFalse(self.build(fail=True).exists())
+
+    def test_reject_linked_files_directories_and_destination(self):
+        for name in ("server.py", "package.json", "docs/mcp.md", "ssvep", "examples/reader"):
+            with self.subTest(name=name):
+                path = self.source / name
+                actual = path.rename(self.base / "real")
+                try:
+                    path.symlink_to(actual, target_is_directory=actual.is_dir())
+                except (NotImplementedError, OSError) as exc:
+                    self.skipTest(f"Symlink creation unavailable: {exc}")
+                self.assertFalse(self.build(fail=True).exists())
+                path.unlink()
+                actual.rename(path)
+        actual = self.base / "outside"
+        actual.mkdir()
+        self.output.symlink_to(actual, target_is_directory=True)
+        self.build(self.output / "nested", fail=True)
+        self.assertEqual(list(actual.iterdir()), [])
+        self.output.unlink()
+        self.output.mkdir()
+        target = actual / "keep"
+        target.write_bytes(b"original")
+        (self.output / self.filename).symlink_to(target)
+        self.build(fail=True)
+        self.assertEqual(target.read_bytes(), b"original")
+
+    def serve(self, calls):
+        folder = self.base / "解压 项目"
+        with ZipFile(self.build()) as bundle:
+            self.assertEqual(bundle.namelist(), sorted(EXPECTED))
+            bundle.extractall(folder)
+        shutil.rmtree(self.source)
+        (self.base / "projects.py").write_text("raise RuntimeError('wrong import')", encoding="utf-8")
+        requests = [
+            {"method": "initialize", "id": 1, "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                                                         "clientInfo": {"name": "distribution", "version": "1"}}},
+            {"method": "notifications/initialized"},
+            {"method": "tools/list", "id": 2},
+        ]
+        for i, (name, args) in enumerate(calls, 3):
+            requests.append({"method": "tools/call", "id": i, "params": {"name": name, "arguments": args}})
+        wire = "".join(json.dumps({"jsonrpc": "2.0", **request}) + "\n" for request in requests)
+        proc = subprocess.run(
+            [sys.executable, "-I", "-B", "-S", "-X", "utf8", str(folder / "server.py"),
+             "--output-root", str(self.base / "作品")],
+            cwd=self.base, capture_output=True, timeout=30, input=wire.encode(),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stderr, b"")
+        replies = [json.loads(line) for line in proc.stdout.splitlines()]
+        self.assertEqual([reply["id"] for reply in replies], list(range(1, len(calls) + 3)))
+        self.assertEqual(replies[0]["result"]["serverInfo"]["version"], self.version)
+        self.assertCountEqual([tool["name"] for tool in replies[1]["result"]["tools"]], TOOLS)
+        results = []
+        for reply in replies[2:]:
+            result = reply["result"]
+            self.assertFalse(result["isError"], result)
+            data = result["structuredContent"]
+            self.assertIs(data["ok"], True)
+            self.assertEqual(json.loads(result["content"][0]["text"]), data)
+            results.append(data)
+        return results
+
+    def test_extracted_server_has_all_tools_and_both_pairs_of_templates(self):
+        calls = [("list_templates", {})]
+        for name in ("lighthouse", "racer"):
+            selection = {"project_id": name}
+            calls.extend([("create_project", {**selection, "template_id": name}),
+                          ("validate_project", selection), ("simulate_project", selection)])
+        for name in ("grid", "reader"):
+            selection = {"project_id": name}
+            calls.extend([("create_ssvep_project", {**selection, "preset": name}),
+                          ("validate_ssvep_project", selection), ("simulate_ssvep_project", selection),
+                          ("rehearse_experiment", selection)])
+        for (name, args), result in zip(calls, self.serve(calls)):
+            if name.startswith("create_"):
+                self.assertTrue((self.base / "作品" / result["entry"]).is_file())
+            if name == "create_ssvep_project":
+                self.assertEqual(result["controller"], args["preset"])
+            if name == "simulate_ssvep_project":
+                self.assertEqual(result["scenario"], "sequence")
+                self.assertFalse(result["controller_executed"])
+
+    def test_explicit_all_assesses_both_presets(self):
+        calls = []
+        for name in ("grid", "reader"):
+            calls.extend([("create_ssvep_project", {"project_id": name, "preset": name}),
+                          ("simulate_ssvep_project", {"project_id": name, "scenario": "all"})])
+        for result in self.serve(calls)[1::2]:
+            self.assertIs(result["assessment"]["passed"], True)
+            self.assertIs(result["controller_executed"], False)
+
+
+if __name__ == "__main__":
+    unittest.main()

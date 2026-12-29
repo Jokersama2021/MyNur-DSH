@@ -2,7 +2,9 @@
 
 Build standalone SSVEP control apps or two offline signal games. This community plugin uses synthetic input by default.
 
-[Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/dsh-mynur-0.2.1.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-Games-0.2.1.zip) · [中文](../README.md)
+[Offline game editor](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-Lab-0.3.0.html) · [MCP for Codex and other clients](mcp.md#quick-start) · [Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/dsh-mynur-0.3.0.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-Games-0.3.0.zip) · [中文](../README.md)
+
+Open the downloaded editor in your browser. Choose a game, change the title and threshold, then download a playable HTML file. The editor is in Chinese and uses simulated input. No Python installation or hardware is required.
 
 ## Play or generate
 
@@ -10,16 +12,16 @@ Extract the games ZIP and open either `index.html`. In the lighthouse game, move
 
 To use the plugin, install Python 3.10+ and [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Tested with DSH 0.4.0-rc.1.
 
-Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.2.1.
+Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.3.0.
 
 ```text
-https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.1/index.json
+https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.0/index.json
 ```
 
 For a local install, run this command from the download directory and restart the same profile. Substitute `sdk` for `web` if needed.
 
 ```sh
-dsh plugin --profile web add ./dsh-mynur-0.2.1.tgz
+dsh plugin --profile web add ./dsh-mynur-0.3.0.tgz
 ```
 
 Try asking DSH to do the following.
@@ -36,7 +38,7 @@ Try this in DSH.
 
 > Make a MyNur two-target reader in a folder named book. Use 10 Hz for previous and 12 Hz for next. Check the project, try normal input and a dropout, then rehearse a marked experiment.
 
-Alternatively, [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-SSVEP-0.2.1.zip) and open the `book` directory, or run the first two lines from a source checkout. All scripts use UTF-8. The terminal interface is in Chinese.
+Alternatively, [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-SSVEP-0.3.0.zip) and open the `book` directory, or run the first two lines from a source checkout. All scripts use UTF-8. The terminal interface is in Chinese.
 
 ```sh
 python create_ssvep.py book --preset reader --output-root ./games
@@ -51,11 +53,13 @@ python experiment.py fit --data synthetic.json --report report.json --out model.
 python experiment.py predict --model model.json --scores 0.1 0.8
 ```
 
-Change target frequencies and channel labels in `config.json`. Replace the callbacks in `controls.py` to implement different actions. Use `--preset grid` for four directions. The four new MCP tools are `create_ssvep_project`, `validate_ssvep_project`, `simulate_ssvep_project` and `rehearse_experiment`. They use installed code only. They never execute edited controls or read recordings.
+Change target frequencies and channel labels in `config.json`. Replace the callbacks in `controls.py` to implement different actions. Use `--preset grid` for four directions. The four SSVEP tools are `create_ssvep_project`, `validate_ssvep_project`, `simulate_ssvep_project` and `rehearse_experiment`. They use installed code only. They never execute edited controls or read recordings.
+
+Run `python selftest.py` after editing a configuration. It checks the current settings against four synthetic scenarios and exits with code 1 if any check fails. Use `--json` to inspect expected and actual commands. For the same check over MCP, pass `scenario=all` to `simulate_ssvep_project` and inspect `assessment.passed`. A successful tool call alone tells you only that the check ran.
 
 The baseline uses training-free canonical correlation analysis. A separate nearest-centroid example requires marked trials from at least three runs. Each fold holds out an entire run. Abstentions count as errors. The demo requires 70% overall accuracy and at least 50% recall per class. A matching passing report is required to fit on all trials. The model is for offline predictions only. Synthetic scores do not establish real performance. A plan made with `--unmarked` cannot be used for supervised learning.
 
-For optional live input, verify the connection and signal quality in Studio before sharing. With permission on a trusted network, enable LSL and select the exact source on your own machine. Use `python main.py --list-sources` followed by `python experiment.py check --source-id "SOURCE_ID"`. This checks one received window, not electrode contact. Use `python main.py --live "SOURCE_ID"` to run the training-free controller, or `python experiment.py collect --plan plan.json --source-id "SOURCE_ID" --out local.json` to collect scores. Trial prompts request operator confirmation and reopen the subscription. Labels represent planned targets. No stimulus is displayed and no onset is measured. For previously synchronized windows see `ssvep.collection.scores_from_epochs`. Turn off sharing afterwards. Keep IDs, trial features and models local.
+For optional live input, verify the connection and signal quality in Studio before sharing. With permission on a trusted network, enable LSL and select the exact source on your own machine. Use `python main.py --list-sources` followed by `python experiment.py check --source-id "SOURCE_ID"`. This checks one received window, not electrode contact. Use `python main.py --live "SOURCE_ID"` to run the training-free controller, or `python experiment.py collect --plan plan.json --source-id "SOURCE_ID" --out local.json` to collect scores. If the rate or channels do not match, review the local suggestions and rerun the check after editing your configuration. Trial prompts request operator confirmation and reopen the subscription. Collection rejects samples predating the request, allowing for clock rounding of at most one microsecond. Labels represent planned targets. No stimulus is displayed and no onset is measured. For previously synchronized windows see `ssvep.collection.scores_from_epochs`. Turn off sharing afterwards. Keep IDs, trial features and models local.
 
 ## Build an amplitude-based app
 
@@ -85,9 +89,9 @@ A [guided example](stage.md) in Chinese turns the grid into a classroom prompt d
 
 The offline classifier can learn reversed labels. Compare the single-window CCA mapping with the planned targets separately, including abstentions. For the reader, swap `frequencies_hz` to `[12, 10]` to reverse the mapping. Keep `commands` in the order `previous`, `next`.
 
-The [offline replay](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-Replay-0.2.1.html) shows the synthetic decisions step by step. Download and open it locally. It does not read EEG or send commands.
+The [offline replay](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-Replay-0.3.0.html) shows the synthetic decisions step by step. Download and open it locally. It does not read EEG or send commands.
 
-The plugin can check an intact 0.2.0 project. Rehearsals use the current plugin with your saved configuration. To update the standalone code, create a separate project and transfer your configuration and reviewed controller.
+The plugin can check intact 0.2.0 and 0.2.1 projects. Rehearsals use the current plugin with your saved configuration. To update the standalone code, create a separate project and transfer your configuration and reviewed controller.
 
 ## Optional live input
 

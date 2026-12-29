@@ -63,6 +63,30 @@ class WideLayoutTests(unittest.TestCase):
             self.assertEqual(inlet.close_stream.call_count, lsl.StreamInlet.call_count)
         return found
 
+    def test_repeated_scalar_fields_cannot_change_meaning_by_xml_order(self):
+        for key, value in (("type", "IMU"), ("unit", "mV"), ("label", "IMU1")):
+            for first in (False, True):
+                with self.subTest(field=key, first=first):
+                    info = source(eeg(2))
+                    xml = ET.fromstring(info.as_xml())
+                    node = xml.find("desc/channels/channel")
+                    extra = ET.Element(key)
+                    extra.text = value
+                    node.insert(0 if first else len(node), extra)
+                    info.as_xml.return_value = ET.tostring(xml, encoding="unicode")
+                    with self.assertRaisesRegex(ValueError, "Ambiguous"):
+                        sdk._channels(info)
+
+    def test_duplicate_manufacturer_cannot_select_an_ambiguous_legacy_stream(self):
+        info = source(eeg(1))
+        info.name.return_value = "EEG_Stream"
+        xml = ET.fromstring(info.as_xml())
+        for maker in ["EEG_Stdio", "unknown"]:
+            ET.SubElement(xml.find("desc"), "manufacturer").text = maker
+        info.as_xml.return_value = ET.tostring(xml, encoding="unicode")
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            sdk._channels(info)
+
     def test_64_eeg_with_optional_imu_and_trigger(self):
         for extras in ([TRIGGER], imu(12), imu(12) + [TRIGGER]):
             with self.subTest(extra_columns=len(extras)):

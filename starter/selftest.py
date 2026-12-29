@@ -1,58 +1,53 @@
 # SPDX-License-Identifier: Apache-2.0
-"""用合成数据检查判定流程，不加载 controls.py 或连接 LSL。"""
+"""用当前配置和合成数据检查判定流程，不加载 controls.py 或连接 LSL。"""
 
-from math import ceil
+import argparse
+import json
 from pathlib import Path
 import sys
 
 
 ROOT = Path(__file__).resolve().parent
+LABELS = {"sequence": "依次选中", "idle": "空闲", "dropout": "断流恢复", "ambiguous": "双目标"}
 
 
-def _check_defaults(config):
-    from ssvep.synthetic import run_demo
-
-    commands = config["commands"]
-    expected = {"sequence": commands, "idle": [], "ambiguous": [], "dropout": commands[:2]}
-    for scenario, wanted in expected.items():
-        frames = run_demo(config, scenario)
-        actions = [f["command"] for f in frames if f["command"] is not None]
-        states = [f["state"] for f in frames]
-        if actions != wanted or any((f["state"] == "active") != (f["command"] is not None) for f in frames):
-            raise ValueError(f"{scenario} 的触发顺序异常。")
-        if not wanted and "uncertain" not in states:
-            raise ValueError(f"{scenario} 未完成判定。")
-        if scenario == "sequence" and "held" not in states:
-            raise ValueError("未观察到持续选中。")
-        if scenario == "dropout":
-            if "dropout" not in states:
-                raise ValueError("未观察到断流。")
-            last_gap = max(i for i, state in enumerate(states) if state == "dropout")
-            warmup = ceil(config["window_s"] / config["step_s"]) - 1
-            fresh = ["warming"] * warmup + ["confirming"] * (config["confirm_windows"] - 1) + ["active"]
-            if states[last_gap + 1:last_gap + 1 + len(fresh)] != fresh:
-                raise ValueError("断流后没有重新积累和确认。")
-        print(f"  通过   {scenario:<10}   " + (" → ".join(actions) or "无动作"))
+def _show(result):
+    print("MyNur SSVEP  |  当前配置的合成结果")
+    for name, check in result["scenarios"].items():
+        status = "通过" if check["passed"] else "未通过"
+        actual = " → ".join(check["commands"]) or "无动作"
+        print(f"  {status}   {name:<10}   {LABELS[name]}   {actual}")
+        if not check["passed"]:
+            print("    预期   " + (" → ".join(check["expected"]) or "无动作"))
+            for issue in check["issues"]:
+                print("    " + issue)
+    if result["passed"]:
+        print("自检通过。仅验证合成输入下的判定流程，未运行控制端或检查设备。")
+    else:
+        print("自检未通过。请核对 config.json 和上述场景后再试。", file=sys.stderr)
 
 
-def main():
-    from ssvep.settings import load_config, normalize
-    from ssvep.synthetic import run_demo
+def main(argv=None):
+    from ssvep.settings import load_config
+    from ssvep.synthetic import assess_controls
 
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--json", action="store_true", help="只输出一份 JSON 自检结果")
+    args = parser.parse_args(argv)
     try:
         config = load_config((ROOT / "config.json").read_text(encoding="utf-8"))
-        defaults = normalize({})
-        print("MyNur SSVEP  |  默认参数 · 合成自检")
-        _check_defaults(defaults)
-        if config != defaults:
-            # A deliberately high threshold may suppress every custom target.
-            actions = [f["command"] for f in run_demo(config) if f["command"] is not None]
-            print("当前配置的合成结果   " + (" → ".join(actions) or "无动作，请检查阈值和领先要求。"))
-    except (OSError, ValueError) as exc:
-        print(f"自检未通过。{exc}", file=sys.stderr)
-        return 1
-    print("自检通过。仅验证软件流程，不评估真实信号或控制效果。")
-    return 0
+        result = assess_controls(config)
+    except (OSError, UnicodeError, ValueError):
+        result = dict(passed=False, synthetic=True, scenarios={},
+                      error="请检查 config.json 是否存在、使用 UTF-8 编码且参数有效。")
+
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+    elif "error" in result:
+        print("自检未通过。" + result["error"], file=sys.stderr)
+    else:
+        _show(result)
+    return 0 if result["passed"] else 1
 
 
 if __name__ == "__main__":

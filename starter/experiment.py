@@ -39,7 +39,7 @@ def _parse(argv):
     descriptions = {
         "plan": "生成随机顺序的试次计划，不呈现刺激",
         "simulate": "按计划生成合成信号，保存每个试次的 CCA 分数",
-        "check": "明确允许连接指定 LSL 来源，检查一个完整窗口",
+        "check": "明确允许连接指定 LSL 来源，检查一窗数据。配置不匹配时仅显示本地建议",
         "collect": "人工逐试次确认后，从本地 LSL 输入计算分数",
         "validate": "每次留出一整组试次，验证带标记数据",
         "fit": "复核验证报告并拟合离线模型",
@@ -136,9 +136,13 @@ def _collect(plan, config, source_id):
 def _run(args, config):
     step = args.step
     if step == "check":
-        from ssvep.preflight import check_source
+        try:
+            from ssvep.preflight import check_source
 
-        summary = check_source(config, args.source_id)
+            summary = check_source(config, args.source_id, local_advice=True)
+        except (ImportError, TypeError):
+            print("预检接口不兼容，请用同一版本的模板重新生成完整项目。", file=sys.stderr)
+            return 1
         if summary["passed"] is not True:
             reason = summary["reason"]
             if args.source_id in reason:

@@ -2,6 +2,8 @@
 
 进入[生成项目](../starter/README.md)后，先运行 `python selftest.py` 和 `python main.py`。无硬件的开发者可以走完整个合成流程。设备连接、信号质量和外部实验时序需要另行确认。
 
+修改 `config.json` 后，运行 `python selftest.py --json`。总结果是 `passed`。分别查看 `scenarios` 下的 `expected`（预期动作）、`commands`（实际动作）和 `issues`（差异）。例如，空闲时程序就算没有报错，也不能发出翻页命令。这个检查不加载控制端代码。
+
 ## 先决定要改什么
 
 - 改参数只动 `config.json`。例如把两个频率映射为上一页和下一页，使用下面的配置，配合[阅读器控制端](../examples/reader/controls.py)。缺省字段会使用默认值。
@@ -95,7 +97,7 @@ python experiment.py validate --data local.json --out local-validation.json
 python experiment.py fit --data local.json --report local-validation.json --out local-model.json
 ```
 
-本地输入标为 `local`，它也可能来自模拟发布器。程序不能从传输状态证明设备真实性。`collect` 是操作者逐次确认后取窗，重新发现和订阅会引入延迟。一批样本只要起点早于本轮确认后的订阅请求，就停止本次采集。请检查来源的缓冲和校时，再按新计划重试。标签只表达计划目标，不能当作测得的刺激时间。
+本地输入标为 `local`，它也可能来自模拟发布器。程序不能从传输状态证明设备真实性。`collect` 是操作者逐次确认后取窗，重新发现和订阅会引入延迟。如果一批样本的起点早于本轮确认后的订阅请求，超出时钟舍入容差就停止采集。直接比较时间戳时允许一个浮点刻度，最多 1 微秒。涉及校时偏移时按原始读数的舍入误差计算。总刻度达到 1 微秒时，严格比较十进制读数。请检查来源的缓冲和校时，再按新计划重试。标签只表达计划目标，不能当作测得的刺激时间。
 
 对于已有事件时标的记录，先在本地按正确时钟对齐，由调用方检查事件顺序和采样连续性，然后使用 `ssvep.collection.scores_from_epochs(plan, config, epochs)`。每一项须是一个完整采样窗，顺序与 `plan["trials"]` 一致。请查看 [LSL 的时间同步说明](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)。
 

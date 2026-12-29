@@ -6,6 +6,7 @@ import json
 import os
 import stat
 import sys
+import tempfile
 from pathlib import Path
 
 # -I intentionally excludes the script directory. Trust only our installed
@@ -21,6 +22,32 @@ from ssvep_projects import PRESETS, VERSION, catalogue, run_ssvep_tool
 
 PROTOCOL = "2025-11-25"
 MAX_LINE = 64 * 1024
+INSTRUCTIONS = (
+    "MyNur creates local projects only when asked. Start with list_templates. Use reader for page turns, "
+    "grid for directions. Create once, validate, then simulate_ssvep_project with scenario=all. "
+    "Check assessment.passed, not just ok. For HTML games, validate_project then simulate_project. "
+    "Preserve existing work. Never run custom code or ask for recordings or device IDs. Results are "
+    "synthetic. Live setup needs separate local consent. Report failures and the next step in the user's language."
+)
+
+# Discovery returns text only. Creating anything still takes an explicit tool call.
+PROMPTS = {
+    "mynur_reader": (
+        "做一个双目标翻页器 · Build a page turner",
+        "用 MyNur 的 reader 模板做一个翻页器。先核对项目，再用 scenario=all 检查当前设置。"
+        "列出实际触发的动作，解释信号中断时会发生什么。只用合成数据，告诉我如何打开作品。",
+    ),
+    "mynur_game": (
+        "做一款可以带走的离线游戏 · Create a game",
+        "用 MyNur 做一款叫「晚潮」的星港灯塔游戏，点亮 5 颗星就过关。核对作品，"
+        "用 mixed 和 dropout 分别试跑。报告实际星数和结果，告诉我打开哪个文件、如何换个标题。",
+    ),
+    "mynur_experiment": (
+        "对照有无标记的实验 · Rehearse an experiment",
+        "用 MyNur 新建一个四向控制项目，核对后用 scenario=all 自检。通过后分别用有标记和无标记的"
+        "合成数据演练实验，告诉我哪些结果经过了按轮验证、目标与命令怎么对应，以及为什么有一组没有训练。",
+    ),
+}
 
 
 def fields(properties, required=()):
@@ -71,9 +98,9 @@ SSVEP_TOOLS = [
     tool("validate_ssvep_project", "比对核心文件和参数。控制端允许自定义，不执行或验证用户代码。", {
         "project_id": PROJECT_ID,
     }),
-    tool("simulate_ssvep_project", "用内置 CCA 试跑合成输入，返回触发的动作及各状态次数。不执行控制端。", {
+    tool("simulate_ssvep_project", "用合成输入检查项目。首次建议 scenario=all，核对 assessment.passed。单场景返回动作与状态次数。不执行控制端。", {
         "project_id": PROJECT_ID,
-        "scenario": {"type": "string", "enum": list(SSVEP_SCENARIOS), "default": "sequence"},
+        "scenario": {"type": "string", "enum": [*SSVEP_SCENARIOS, "all"], "default": "sequence"},
     }),
     tool("rehearse_experiment", "只用合成信号演练三轮采集。带标记时按轮验证，通过后仅在内存拟合。", {
         "project_id": PROJECT_ID,
@@ -160,19 +187,34 @@ class Session:
             self.phase = "negotiated"
             result = {
                 "protocolVersion": PROTOCOL,
-                "capabilities": {"tools": {"listChanged": False}},
+                "capabilities": {"tools": {"listChanged": False}, "prompts": {"listChanged": False}},
+                "instructions": INSTRUCTIONS,
                 "serverInfo": {"name": "mynur", "version": VERSION},
             }
         elif method == "ping":
             result = {}
-        elif method not in ("tools/list", "tools/call"):
+        elif method not in ("tools/list", "tools/call", "prompts/list", "prompts/get"):
             return error(request_id, -32601, "Method not found")
         elif self.phase != "ready":
             return error(request_id, -32002, "Complete initialize and notifications/initialized first")
-        elif method == "tools/list":
+        elif method in ("tools/list", "prompts/list"):
             if params.get("cursor") is not None:
                 return error(request_id, -32602, "Unknown cursor")
-            result = {"tools": TOOLS}
+            if method == "tools/list":
+                result = {"tools": TOOLS}
+            else:
+                result = {"prompts": [
+                    {"name": name, "description": item[0], "arguments": []}
+                    for name, item in PROMPTS.items()
+                ]}
+        elif method == "prompts/get":
+            name = params.get("name")
+            if not isinstance(name, str) or name not in PROMPTS or params.get("arguments", {}) != {}:
+                return error(request_id, -32602, "Choose a listed prompt without arguments")
+            description, text = PROMPTS[name]
+            result = {"description": description, "messages": [
+                {"role": "user", "content": {"type": "text", "text": text}},
+            ]}
         else:
             name = params.get("name")
             if not isinstance(name, str) or name not in SCHEMAS:
@@ -215,9 +257,78 @@ def serve(root, source, sink):
                 return
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-root", type=Path, required=True,
-                        help="Local absolute directory for new offline projects")
-    options = parser.parse_args()
+def _configuration(flavor, root):
+    """Render one local launch entry. Never read or edit a client's settings."""
+    from projects import _check_root
+
+    try:
+        _check_root(root, create=False)
+    except FileNotFoundError:
+        # Creation belongs to create_project, not to setup or discovery.
+        pass
+    command = sys.executable
+    args = ["-I", "-B", "-X", "utf8", str(Path(__file__).resolve()), "--output-root", str(root)]
+    if flavor == "codex":
+        # JSON-quoted strings and arrays work as TOML basic values here.
+        config = f"[mcp_servers.mynur]\ncommand = {encode(command)}\nargs = {encode(args)}"
+        return config.replace("\x7f", "\\u007f")
+    entry = {"command": command, "args": args}
+    return json.dumps({"mcpServers": {"mynur": entry}}, ensure_ascii=False, indent=2)
+
+
+def _check_install():
+    """Smoke-test the installed templates in a temporary folder, without a host."""
+    with tempfile.TemporaryDirectory(prefix="mynur-check-") as tmp:
+        root = Path(tmp).resolve() / "projects"
+
+        def check(name, **arguments):
+            result = call_tool(root, name, arguments)["structuredContent"]
+            if not result["ok"]:
+                raise ValueError(result["error"]["message"])
+            return result
+
+        check("list_templates")
+        for preset in PRESETS:
+            check("create_ssvep_project", project_id=preset, preset=preset)
+            check("validate_ssvep_project", project_id=preset)
+            run = check("simulate_ssvep_project", project_id=preset, scenario="all")
+            if not run["assessment"]["passed"]:
+                raise ValueError(f"{preset} 的合成动作检查未通过。")
+        for game in TITLES:
+            check("create_project", project_id=game, template_id=game)
+            check("validate_project", project_id=game)
+            check("simulate_project", project_id=game, scenario="mixed")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--output-root", type=Path, help="Absolute path for new local projects")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--print-config", choices=("codex", "json"),
+                      help="Print one configuration entry. No settings will be changed.")
+    mode.add_argument("--check", action="store_true",
+                      help="Test the installed templates with synthetic signals, then exit")
+    options = parser.parse_args(argv)
+    if options.check or options.print_config:
+        for stream in (sys.stdout, sys.stderr):
+            stream.reconfigure(encoding="utf-8")
+        try:
+            if options.check:
+                if options.output_root is not None:
+                    parser.error("--check uses temporary projects. Omit --output-root.")
+                _check_install()
+                print(f"MyNur {VERSION} OK · {len(TOOLS)} tools · {len(PROMPTS)} prompts\n"
+                      "翻页、棋盘和两款游戏的合成检查通过，未连接设备或 AI 客户端。")
+            else:
+                root = options.output_root or Path.home() / "MyNur" / "Projects"
+                print(_configuration(options.print_config, root))
+        except (OSError, ToolError, ValueError) as exc:
+            parser.error(str(exc))
+        return
+    if options.output_root is None:
+        parser.error("Provide --output-root to serve, --check to test or --print-config to set up.")
     serve(options.output_root, sys.stdin.buffer, sys.stdout.buffer)
+
+
+if __name__ == "__main__":
+    main()

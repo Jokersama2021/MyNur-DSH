@@ -35,6 +35,7 @@ class _CorrectedTime(float):
 
     def __new__(cls, local, correction):
         now = super().__new__(cls, float(local) - float(correction))
+        now.terms = (float(local), -float(correction))
         now.step = max(math.ulp(local), math.ulp(correction), math.ulp(now))
         return now
 
@@ -43,10 +44,33 @@ def _clock_step(value):
     return value.step if isinstance(value, _CorrectedTime) else math.ulp(value)
 
 
+def _clock_terms(value):
+    return value.terms if isinstance(value, _CorrectedTime) else (value,)
+
+
 def _within_interval(end, start, low, high):
     """Compare a time difference with inclusive limits at the clocks' precision."""
     if not _finite(end) or not _finite(start):
         return False
+    if isinstance(end, _CorrectedTime) or isinstance(start, _CorrectedTime):
+        # Subtract the original readings and offsets together. Subtracting
+        # two already rounded corrected clocks can lose a second clock tick.
+        terms = (*_clock_terms(end), *(-v for v in _clock_terms(start)))
+        resolution = math.fsum(math.ulp(v) for v in terms)
+        if resolution >= _MAX_CLOCK_STEP:
+            # The joint rounding interval is as wide as a microsecond.
+            # Require the reported decimal readings to agree without slack.
+            from fractions import Fraction
+            exact = sum(Fraction(str(v)) for v in terms)
+            return Fraction(str(low)) <= exact and (high == math.inf or exact <= Fraction(str(high)))
+        delta = math.fsum(terms)
+        if low <= delta <= high:
+            return True
+        # Each original reading and the limit may be rounded by half an
+        # ulp. Sum the residual directly to avoid rounding delta a second time.
+        limit = low if delta < low else high
+        budget = 0.5 * (resolution + math.ulp(limit))
+        return abs(math.fsum((*terms, -limit))) <= budget
     # At Unix epochs, subtracting two rounded readings can put an exact
     # 200 ms interval just above .2. Allow one clock step, at most 1 µs.
     tolerance = min(_MAX_CLOCK_STEP, max(_clock_step(end), _clock_step(start), math.ulp(1.0)))
@@ -214,6 +238,15 @@ def _clock_now(lsl, inlet, stamps, wall_clock=None, *, timeout=0.2, not_before=N
     return now, wall_clock
 
 
+def _metadata_text(node, path):
+    # A channel has one physical meaning. Never choose between competing
+    # declarations by their order in the XML document.
+    fields = node.findall(path)
+    if len(fields) > 1 or (fields and len(fields[0])):
+        raise ValueError("Ambiguous LSL channel description.")
+    return (fields[0].text or "").strip() if fields else ""
+
+
 def _channels(info):
     """Keep original column indices, including any intervening auxiliary channels."""
     try:
@@ -222,23 +255,23 @@ def _channels(info):
         raise ValueError("Invalid LSL channel description.") from None
     # The legacy name is generic. Older outlets may omit the manufacturer,
     # but a different declared manufacturer should never match by name alone.
-    maker = metadata.findtext("./desc/manufacturer", "").strip().casefold()
+    maker = _metadata_text(metadata, "./desc/manufacturer").casefold()
     if info.name() == "EEG_Stream" and maker and maker != "eeg_stdio":
         raise ValueError("The generic EEG stream declares a different manufacturer.")
     nodes = metadata.findall("./desc/channels/channel")
     if len(nodes) != info.channel_count():
         raise ValueError("Missing or incomplete LSL channel description.")
-    kinds = [node.findtext("type", "").strip().upper() for node in nodes]
+    kinds = [_metadata_text(node, "type").upper() for node in nodes]
     if len(nodes) > 64:
         declared = Counter(kinds)
         if (declared.keys() - {"EEG", "IMU", "TRIGGER"} or declared["EEG"] > 64
                 or declared["IMU"] > 12 or declared["TRIGGER"] > 1):
             raise ValueError("Expected up to 64 EEG channels, 12 IMU axes and one trigger.")
-    labels = [node.findtext("label", "").strip() for node in nodes]
+    labels = [_metadata_text(node, "label") for node in nodes]
     counts = Counter(labels)
     columns = {}
     for index, (node, label, kind) in enumerate(zip(nodes, labels, kinds)):
-        unit = node.findtext("unit", "").strip().casefold()
+        unit = _metadata_text(node, "unit").casefold()
         if not label or counts[label] != 1 or label.upper().startswith(("TRIG", "IMU")):
             continue
         if kind == "EEG" and unit in ("uv", "μv", "microvolt", "microvolts"):

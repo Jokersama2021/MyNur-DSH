@@ -1,38 +1,42 @@
 # MyNur for DeepSeek Harness
 
-从一个能跑的脑机项目开始。先用合成信号试玩，再改频率、通道和控制逻辑。需要设备时，可以在自己的电脑上接收 [MyNur Studio](https://mynur.tech/download/) 共享的 EEG。
+第一次做脑机游戏？先用合成信号试一局，再改成自己的作品。有设备时，Python 项目可以接收 [MyNur Studio](https://mynur.tech/download/) 共享的 EEG。
 
-[离线看一遍动作判定](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-Replay-0.2.1.html) · [安装插件](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/dsh-mynur-0.2.1.tgz) · [下载两个 Python 项目](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-SSVEP-0.2.1.zip) · [直接玩两款网页游戏](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/MyNur-Games-0.2.1.zip) · [English](docs/english.md)
+[下载离线作品工坊](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-Lab-0.3.0.html) · [安装 DSH 插件](#让-dsh-做一个翻页器) · [接入 Codex 等 MCP 客户端](docs/mcp.md) · [English](docs/english.md)
+
+**零基础也能改游戏。** 下载作品工坊，用浏览器打开。选「星港灯塔」或「逐光飞车」，给游戏起名，改得星门槛，再看看信号中断时会发生什么。点下载，把生成的 HTML 发给同学就能玩。全程不需要登录、安装 Python 或连接设备。
 
 ## 让 DSH 做一个翻页器
 
 安装 Python 3.10+ 和 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。运行下面的命令，再重启对应的 DSH 配置。SDK 用户将 `web` 换成 `sdk`。
 
 ```sh
-dsh plugin --profile web add -w "https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.2.1/dsh-mynur-0.2.1.tgz"
+dsh plugin --profile web add -w "https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/dsh-mynur-0.3.0.tgz"
 ```
 
-也可以先下载插件，再在下载目录运行 `dsh plugin --profile web add ./dsh-mynur-0.2.1.tgz`。升级会保留原作品。0.2.0 项目可直接核对，合成试跑使用新版插件和旧配置。要更新作品内核，请新建目录后迁移 `config.json` 和自己审阅过的 `controls.py`。
+也可以先下载插件，再在下载目录运行 `dsh plugin --profile web add ./dsh-mynur-0.3.0.tgz`。升级会保留原作品。0.2.0 和 0.2.1 的原版项目都可核对，合成试跑使用新版插件和旧配置。要更新作品内核，请新建目录后迁移 `config.json` 和自己审阅过的 `controls.py`。
 
 在新对话中试试这句话。
 
-> 用 MyNur 做一个双目标翻页器，目录名 book。10 Hz 上一页，12 Hz 下一页。先核对工程，再试正常输入、断流和两个目标同时出现，最后演练一次带标记的实验。
+> 用 MyNur 做一个双目标翻页器，目录名 book。10 Hz 上一页，12 Hz 下一页。先核对工程，再试正常输入、空闲、断流和两个目标同时出现，最后演练一次带标记的实验。
 
-进入生成目录，默认是主目录下的 `MyNur/Projects/book`。运行 `python main.py`，阅读器会从第 2 页翻到第 1 页，再返回第 2 页。所有示例默认只用合成信号。拿到工程后，离开 DSH 也能继续开发。
+进入生成目录，默认是主目录下的 `MyNur/Projects/book`。先运行 `python selftest.py`。四项通过后运行 `python main.py`，阅读器会从第 2 页翻到第 1 页，再返回第 2 页。所有示例默认只用合成信号。拿到工程后，离开 DSH 也能继续开发。
 
 ### 想从发现页安装
 
 在实验性插件设置启用「自定义插件索引」，到「发现 → 添加索引源」粘贴下面的地址，搜索 `MyNur`。这是项目维护的固定版本索引，需要 Git 和网络。和本地安装任选一种即可。
 
 ```text
-https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.1/index.json
+https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.0/index.json
 ```
 
 ## 先看一次断流
 
-下载页首的 HTML 文件并在浏览器打开。选「翻页器」和「中途断流」，用「下一步」看断流前后的变化。第 5 步翻回第一页，第 7 步丢失信号，页码保持不动。恢复后重新积满两秒窗口，再连续确认两次，第 14 步才翻到第二页。页面使用 Python 示例的合成判定，没有硬件连接。
+下载[离线动作回放](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-Replay-0.3.0.html)，用浏览器打开。选「翻页器」和「中途断流」，用「下一步」看断流前后的变化。第 5 步翻回第一页，第 7 步丢失信号，页码保持不动。恢复后重新积满两秒窗口，再连续确认两次，第 14 步才翻到第二页。页面使用 Python 示例的合成判定，没有硬件连接。
 
 ## 换个项目
+
+也可以直接解压[两个 Python 项目](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-SSVEP-0.3.0.zip)或[两款网页游戏](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-Games-0.3.0.zip)。
 
 | 想做的事 | 模板 | 从哪里改 |
 | --- | --- | --- |
@@ -49,7 +53,7 @@ https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.2.
 
 ## 直接用 Python
 
-也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.2.1.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。
+也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.3.0.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。
 
 ```sh
 python create_ssvep.py compass --output-root ./games

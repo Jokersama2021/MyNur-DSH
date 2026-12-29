@@ -8,10 +8,10 @@ from pathlib import Path
 
 from projects import ToolError, _check_directory, _check_root, _project_id, _read_regular
 from ssvep.settings import DEFAULTS, load_config, normalize
-from ssvep.synthetic import SCENARIOS, run_demo
+from ssvep.synthetic import SCENARIOS, assess_controls, run_demo
 
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 PRESETS = ("grid", "reader")
 _ROOT = Path(__file__).resolve().parent
 _LIMIT = 96 * 1024
@@ -33,7 +33,8 @@ def catalogue():
     return {
         "presets": list(PRESETS),
         "defaults": normalize({}),
-        "scenarios": list(SCENARIOS),
+        "scenarios": [*SCENARIOS, "all"],
+        "assessment": {"tool": "simulate_ssvep_project", "scenario": "all", "check": "assessment.passed"},
         "editable": ["config.json", "controls.py"],
         "experiments": ["unmarked", "marked"],
         "device_access": False,
@@ -103,6 +104,7 @@ def _create(root, project_id, config, preset):
 # One fingerprint per released core, never a union of individual file versions.
 # Configuration and the editable controller are checked separately.
 _PRIOR_CORES = {
+    "1f65df096146d72d235dc87fa9ccaf1f054d3e794c052dc165f0cf2147a7848a": "0.2.1",
     "4c72d8c8adbc91941d94331c21f793b66ba3af2f694e0e7b1498a264e03de617": "0.2.0",
 }
 
@@ -142,8 +144,14 @@ def _inspect(root, project_id):
 
 
 def _simulate(config, scenario):
+    if scenario == "all":
+        # A successful call can diagnose a configuration that fails the checks.
+        return {
+            "origin": "synthetic", "scenario": "all", "device_checked": False,
+            "assessment": assess_controls(config),
+        }
     if scenario not in SCENARIOS:
-        raise ToolError("invalid_scenario", "请选择 sequence、idle、dropout 或 ambiguous。")
+        raise ToolError("invalid_scenario", "请选择 all、sequence、idle、dropout 或 ambiguous。")
     frames = run_demo(config, scenario)
     return {
         "origin": "synthetic", "scenario": scenario, "steps": len(frames),

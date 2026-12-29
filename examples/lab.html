@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src __MYNUR_PROGRAMS__; style-src 'unsafe-inline'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>MyNur · 作品工坊</title>
+<style>
+:root {
+  color-scheme:light;
+  --paper:#f7f9f7; --surface:#fff; --ink:#172e2b; --sub:#516863; --line:#d5e0dc;
+  --brand:#11624f; --mint:#e1f2eb; --track:#d6e1de; --muted:#9cafa9;
+  --warn:#9b4714; --focus:#006ec7;
+  font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  color:var(--ink); background:var(--paper); font-variant-numeric:tabular-nums
+}
+* { box-sizing:border-box }
+body,h1,h2,p,fieldset { margin:0 }
+button,input { font:inherit; color:inherit; min-width:0 }
+button,a { touch-action:manipulation }
+button { background:none; border:0; cursor:pointer; padding:0; display:inline-flex; align-items:center;
+  justify-content:center; gap:7px; min-height:42px; font-weight:600; line-height:1.3; border-radius:8px }
+button:not(:disabled):active { translate:0 1px }
+button:disabled { cursor:default; opacity:.48 }
+button:not(:disabled):hover { background:var(--mint); color:var(--brand) }
+svg { width:20px; height:20px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round;
+  stroke-linejoin:round; fill:none; flex:none; vertical-align:middle }
+a { color:var(--brand); text-underline-offset:4px }
+:focus-visible { outline:3px solid var(--focus); outline-offset:3px }
+[hidden] { display:none!important }
+.wrap { width:min(1280px,92%); margin-inline:auto }
+.row { display:flex; align-items:center; justify-content:space-between; gap:10px }
+header { border-bottom:1px solid var(--line); background:var(--surface) }
+header .wrap { padding-block:18px }
+h1 { display:flex; align-items:center; gap:18px; font-size:19px; font-weight:660; white-space:nowrap }
+.mark { font:600 28px/1 Georgia,"Times New Roman",serif; letter-spacing:-1.25px;
+  display:inline-flex; align-items:center; gap:7px; color:var(--brand) }
+.mark svg { width:34px; height:34px }
+.actions { gap:22px }
+.origin,.hint { display:inline-flex; gap:7px; align-items:center; font-size:14px; color:var(--sub) }
+#download { background:var(--brand); color:white; padding:0 20px; min-height:45px; font-size:15px; border-radius:10px }
+#download:not(:disabled):hover { background:#084e40 }
+main { padding-block:clamp(18px,2.3vw,36px); display:grid; align-items:start;
+  grid-template-columns:minmax(0,1fr) clamp(290px,27vw,356px); gap:clamp(26px,3.2vw,48px) }
+main > * { min-width:0 }
+.bar { min-height:46px; margin-bottom:17px }
+.tabs { display:flex; align-items:center; gap:5px; padding:4px; border-radius:12px; background:#e6ede9 }
+.tabs button { color:var(--sub); padding-inline:17px; min-height:38px; font-size:15px }
+.tabs button[aria-pressed=true] { background:var(--surface); color:var(--brand); box-shadow:0 1px 5px #1132281c }
+.tabs svg { width:22px; height:22px }
+.hint { gap:4px }
+.hint kbd { display:inline-grid; place-items:center; font:600 15px system-ui; border:1px solid var(--line);
+  padding:0 5px 2px; line-height:1.1; border-radius:5px; background:var(--surface) }
+.hint span { margin-left:3px }
+.mobile { display:none }
+.screen { background:#092035; border-radius:18px; overflow:hidden; isolation:isolate }
+iframe { display:block; width:100%; height:clamp(478px,41vw,590px); border:0 }
+iframe:focus-visible { outline-offset:-4px }
+.forecast { margin-top:19px }
+.forecast .row { flex-wrap:wrap; gap:2px 8px }
+h2 { font-size:20px; font-weight:680 }
+.forecast h2 { font-size:15px; font-weight:600 }
+.forecast h2 span { color:var(--sub); font-weight:400 }
+#prediction { font-size:14px; font-weight:600; color:var(--brand) }
+#prediction[data-short=true],#error { color:var(--warn) }
+.graph { margin:12px 0 9px; display:flex; align-items:end; gap:clamp(2px,.35vw,5px);
+  position:relative; height:51px }
+.graph i { height:var(--level); flex:1; border-radius:3px 3px 1px 1px; background:var(--muted) }
+.graph i.hit { background:var(--brand) }
+.graph i.gap { height:3px; border-radius:3px; background:var(--track) }
+.graph::after { content:""; position:absolute; inset-inline:0; bottom:var(--cut); border-top:1px dashed #a7551d }
+.graphNote,.fine { font-size:13px; color:var(--sub) }
+.graphNote { display:flex; flex-wrap:wrap; gap:5px 16px; align-items:center }
+.graphNote span { display:inline-flex; align-items:center; gap:6px }
+.graphNote span::before { content:""; width:9px; height:9px; border-radius:2px; background:var(--brand) }
+.graphNote span:nth-child(2)::before { background:var(--muted) }
+.graphNote span:nth-child(3)::before { background:var(--track); height:3px }
+.graphNote span:last-child::before { background:none; border-top:1px dashed #a7551d; width:15px; height:0 }
+.side .bar { border-bottom:1px solid var(--line); margin-bottom:20px }
+#reset { color:var(--sub); font-size:14px; padding-inline:7px; margin-right:-7px; font-weight:500 }
+#reset svg { width:17px; height:17px }
+.settings { display:grid; gap:22px }
+.field,legend { font-size:15px; font-weight:600 }
+#title { display:block; width:100%; padding:11px 13px; font-size:17px;
+  border:1px solid #b8c9c3; border-radius:9px; background:var(--surface); margin-top:8px }
+#title[aria-invalid=true] { border-color:var(--warn) }
+#error { margin-top:7px; font-size:14px }
+fieldset,legend { padding:0; border:0; min-width:0 }
+.themes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:9px }
+.themes button { padding:6px 10px; min-height:61px; border:1px solid var(--line); background:var(--surface);
+  justify-content:start; font-size:15px; font-weight:540; gap:9px; border-radius:10px }
+.themes button[aria-pressed=true] { background:var(--mint); color:var(--brand); border:1px solid var(--brand) }
+.themes .check { width:16px; height:16px; margin-left:auto; stroke-width:2.5 }
+.themes button[aria-pressed=false] .check { visibility:hidden }
+.sample { width:35px; height:35px; border-radius:50%; flex:none; position:relative; overflow:hidden;
+  background:linear-gradient(148deg,#071d42 10%,#08788d 49%,#78e4bf 63%,#153250 86%) }
+.sample::before { content:""; position:absolute; width:9px; height:9px; border-radius:50%;
+  background:#fff9d3; top:7px; left:16px }
+.sample::after { content:""; position:absolute; inset:0; background:#113956;
+  clip-path:polygon(0 84%,30% 58%,46% 74%,75% 48%,100% 62%,100% 100%,0 100%) }
+.sample.dusk { background:linear-gradient(#573768,#ef827f 48%,#ffd798 72%) }
+.sample.dusk::after { background:#652f50 }
+.stepper { display:flex; align-items:center; border:1px solid var(--line);
+  border-radius:10px; background:var(--surface) }
+.stepper button { width:42px; color:var(--brand) }
+.stepper svg { width:17px; height:17px; stroke-width:2.2 }
+#goal { min-width:66px; text-align:center; font-weight:650; font-size:17px }
+#percent { font-size:19px; font-weight:680; color:var(--brand) }
+#threshold { display:block; margin:1px 0 0; width:100%; cursor:pointer; height:38px; accent-color:var(--brand) }
+.endpoints { margin-top:-5px }
+.explain { margin-top:6px; font-size:14px; line-height:1.65; color:var(--sub) }
+.foot { border-top:1px solid var(--line); padding-top:16px; color:var(--sub); font-size:14px; line-height:1.65 }
+#notice { overflow-wrap:anywhere; color:var(--brand); margin-top:6px }
+noscript { display:block; text-align:center; padding:20px }
+@media(max-width:1050px) {
+  .wrap { width:95% }
+  .tabs button { padding-inline:13px }
+  .hint { font-size:13px }
+  .settings { gap:18px }
+}
+@media(max-width:889px) {
+  :root { scroll-padding-top:77px }
+  header { position:sticky; top:0; z-index:2 }
+  .wrap { max-width:770px; width:92% }
+  main { grid-template-columns:minmax(0,1fr); gap:24px; padding-block:16px 26px }
+  .hint { display:none }
+  .mobile { display:inline-flex; min-height:42px; align-items:center; font-size:14px }
+  .settings { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px 24px }
+  .foot { grid-column:1/-1 }
+  .foot .mobile { font-weight:600; margin-top:6px }
+  .bar { margin-bottom:12px }
+  header .wrap { padding-block:13px }
+  .origin { font-size:13px }
+  .actions { gap:12px }
+  iframe { height:465px }
+  .forecast { margin-top:14px }
+  .graph { height:38px }
+  .side .bar { margin-bottom:16px }
+}
+@media(max-width:680px) {
+  .actions .origin { display:none }
+  h1 { font-size:17px; gap:10px }
+  .mark { font-size:23px; gap:4px }
+  .mark svg { width:27px; height:27px }
+  #download { padding-inline:12px; min-height:41px; font-size:14px }
+  #download svg { width:17px; height:17px }
+  .settings { grid-template-columns:minmax(0,1fr) }
+  .tabs button { min-height:37px; font-size:14px; padding-inline:10px }
+  .tabs svg { width:18px; height:18px }
+  .tabs { gap:2px; padding:3px }
+  .screen { border-radius:14px }
+  iframe { height:477px }
+  .forecast h2 { font-size:14px }
+  .graphNote { gap:5px 11px; font-size:12px }
+  .graph { height:34px }
+  .side .bar { min-height:42px }
+  .mobile.origin { display:flex; font-size:13px; justify-content:center; gap:6px; margin-bottom:8px; min-height:0 }
+  .mobile.origin svg { height:16px; width:16px }
+}
+@media(min-width:681px) { .mobile.origin { display:none } }
+@media(max-width:360px) {
+  .screen { margin-inline:-4.345%; border-radius:0 }
+  .tabs button { gap:5px; padding-inline:8px }
+  #download { padding-inline:10px; gap:5px }
+  .mark { font-size:21px }
+  h1 { gap:8px; font-size:15px }
+}
+@media(prefers-reduced-motion:reduce) { button:not(:disabled):active { translate:none } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap row">
+    <h1><span class="mark"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="27" r="2"/></svg>MyNur</span>作品工坊</h1>
+    <div class="row actions">
+      <span class="origin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2.4-7L13 20l2.8-11 2 5H22"/></svg>合成信号 · 离线运行</span>
+      <button id="download" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载作品</button>
+    </div>
+  </div>
+</header>
+<noscript>需要允许本地网页运行 JavaScript 才能编辑和试玩。</noscript>
+<main class="wrap">
+  <section aria-label="作品试玩" id="play">
+    <div class="row bar">
+      <div class="tabs" role="group" aria-label="选择模板">
+        <button data-game="lighthouse" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7 4-4 4 4H8Zm1 0v5l-2 9m8-14v5l2 9m-9-9h8m-8 5 8-2M4 21h16M2 7l3 1m-3 3 3-1m14-2 3-1m-3 3 3 1"/></svg>星港灯塔</button>
+        <button data-game="racer" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v-6l3-5h12l3 5v6H3Zm0-6h18M6 14h2m8 0h2M5 17v2m14-2v2"/></svg>逐光飞车</button>
+      </div>
+      <p class="hint"><kbd>←</kbd><kbd>→</kbd><span id="steer">转动灯光</span></p>
+      <a class="mobile" href="#edit">改设置</a>
+    </div>
+    <p class="mobile origin">合成信号 · 离线运行</p>
+    <!-- The lighthouse instructions use a dialog form. CSP still forbids submissions. -->
+    <div class="screen"><iframe id="game" title="作品试玩" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe></div>
+    <div class="forecast">
+      <div class="row">
+        <h2>综合演示 <span>· 36 秒合成信号</span></h2>
+        <p id="prediction" role="status"></p>
+      </div>
+      <div class="graph" id="graph" aria-hidden="true"></div>
+      <p class="graphNote"><span>达标</span><span>未达标</span><span>无分数</span><span>得星门槛</span></p>
+    </div>
+  </section>
+  <section class="side" aria-labelledby="settings" id="edit">
+    <div class="bar row">
+      <h2 id="settings">作品设置</h2>
+      <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>恢复默认</button>
+    </div>
+    <div class="settings">
+      <div>
+        <div class="row"><label class="field" for="title">作品标题</label><span class="fine" id="count">0 / 32</span></div>
+        <input id="title" type="text" autocomplete="off" spellcheck="false" placeholder="给作品起个名字" aria-describedby="count error">
+        <p id="error" role="alert" hidden></p>
+      </div>
+      <fieldset>
+        <legend>画面主题</legend>
+        <div class="themes">
+          <button data-palette="aurora" aria-pressed="true"><span class="sample" aria-hidden="true"></span>极光<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
+          <button data-palette="sunset" aria-pressed="false"><span class="sample dusk" aria-hidden="true"></span>晚霞<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
+        </div>
+      </fieldset>
+      <div class="row">
+        <span class="field" id="goalLabel">通关目标</span>
+        <div class="stepper" role="group" aria-labelledby="goalLabel">
+          <button id="minus" aria-label="少一颗星"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+          <output id="goal" aria-labelledby="goalLabel"></output>
+          <button id="plus" aria-label="多一颗星"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></button>
+        </div>
+      </div>
+      <div>
+        <div class="row"><label class="field" for="threshold">得星门槛</label><output id="percent" for="threshold"></output></div>
+        <input id="threshold" type="range" min="0" max="100" step="1" value="60" aria-describedby="rule">
+        <div class="row fine endpoints"><span>0%</span><span>100%</span></div>
+        <p id="rule" class="explain">每秒看一次合成分数，达到门槛就得 1 星。没有分数时不计星。</p>
+      </div>
+      <div class="foot">
+        <p>改设置会重新开局。下载后，打开 HTML 文件就能玩，无需联网或连接设备。</p>
+        <p id="notice" role="status"></p>
+        <a class="mobile" href="#play">返回试玩</a>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="application/json" id="lab-data">__MYNUR_LAB__</script>
+<script>
+'use strict';
+(() => {
+  const byId = id => document.getElementById(id);
+  const games = JSON.parse(byId('lab-data').textContent);
+  const tabs = document.querySelectorAll('[data-game]');
+  const palettes = document.querySelectorAll('[data-palette]');
+  const frame = byId('game'), title = byId('title'), threshold = byId('threshold');
+  const download = byId('download'), graph = byId('graph'), prediction = byId('prediction');
+  const decoder = new TextDecoder('utf-8', {fatal:true});
+  for (const game of Object.values(games)) {
+    game.parts = game.parts.map(text => decoder.decode(Uint8Array.from(atob(text), c => c.charCodeAt(0))));
+    game.draft = {...game.data.config};
+  }
+  let key = 'lighthouse', timer, current = '';
+  const tape = games[key].data.scenarios.mixed;
+  const bars = tape.map(step => {
+    const bar = document.createElement('i');
+    bar.style.setProperty('--level', (step.score * 100) + '%');
+    graph.append(bar);
+    return bar;
+  });
+
+  function compose(game, config) {
+    // Use the same JSON envelope, key order and escapes as projects._payload.
+    const data = JSON.stringify({...game.data, config}).replace(/[<>&\u2028\u2029]/g,
+      ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+    return game.parts[0] + data + game.parts[1];
+  }
+
+  function validTitle(value) {
+    return Boolean(value.trim()) && Array.from(value).length <= 32 && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value);
+  }
+
+  function predict(config) {
+    let stars = 0, at = 0;
+    tape.forEach(({score, tick}, index) => {
+      const hit = score !== null && score >= config.threshold;
+      bars[index].className = hit ? 'hit' : score === null ? 'gap' : '';
+      if (hit && ++stars === config.goal) at = tick;
+    });
+    graph.style.setProperty('--cut', Math.round(config.threshold * 100) + '%');
+    prediction.dataset.short = String(!at);
+    prediction.textContent = at ? '预计第 ' + at + ' 秒集齐 ' + config.goal + ' 星'
+      : stars ? '最多 ' + stars + ' 星，试试降低门槛或目标' : '本轮得不到星星，试试降低门槛';
+  }
+
+  function refresh(delay = 0) {
+    clearTimeout(timer);
+    const game = games[key], config = game.draft;
+    const length = Array.from(config.title).length;
+    const valid = validTitle(config.title);
+    byId('count').textContent = length + ' / 32';
+    title.setAttribute('aria-invalid', String(!valid));
+    byId('error').hidden = valid;
+    byId('error').textContent = valid ? '' : '请写 1–32 个可见字符。试玩暂用上一次有效标题。';
+    download.disabled = !valid;
+    byId('notice').textContent = '';
+    for (const button of palettes) button.setAttribute('aria-pressed', String(button.dataset.palette === config.palette));
+    byId('goal').textContent = config.goal + ' 星';
+    byId('minus').disabled = config.goal <= 1;
+    byId('plus').disabled = config.goal >= 20;
+    byId('percent').textContent = threshold.value + '%';
+    threshold.setAttribute('aria-valuetext', threshold.value + '%');
+    predict(config);
+    if (valid) game.lastTitle = config.title;
+    const shown = {...config, title:game.lastTitle ?? game.data.config.title};
+    const next = compose(game, shown);
+    const draw = () => {
+      if (next === current) return;
+      current = next;
+      frame.title = '试玩 · ' + shown.title;
+      // Sandboxed documents cannot autofocus the help heading. Preserve it in the download.
+      frame.srcdoc = next.replace('<h2 id="instructions" tabindex="-1" autofocus>',
+                                  '<h2 id="instructions" tabindex="-1">');
+    };
+    if (delay) timer = setTimeout(draw, delay);
+    else draw();
+  }
+
+  function select(next) {
+    key = next;
+    for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.game === key));
+    const config = games[key].draft;
+    title.value = config.title;
+    threshold.value = Math.round(config.threshold * 100);
+    byId('steer').textContent = key === 'racer' ? '左右变道' : '转动灯光';
+    refresh();
+  }
+
+  for (const button of tabs) button.addEventListener('click', () => select(button.dataset.game));
+  for (const button of palettes) button.addEventListener('click', () => {
+    games[key].draft.palette = button.dataset.palette;
+    refresh();
+  });
+  title.addEventListener('input', () => {
+    games[key].draft.title = title.value;
+    refresh(180);
+  });
+  title.addEventListener('change', () => refresh());
+  for (const [id, delta] of [['minus', -1], ['plus', 1]]) byId(id).addEventListener('click', () => {
+    const config = games[key].draft;
+    config.goal = Math.max(1, Math.min(20, config.goal + delta));
+    refresh();
+  });
+  threshold.addEventListener('input', () => {
+    games[key].draft.threshold = threshold.valueAsNumber / 100;
+    refresh(110);
+  });
+  threshold.addEventListener('change', () => refresh());
+  byId('reset').addEventListener('click', () => {
+    games[key].draft = {...games[key].data.config};
+    select(key);
+  });
+  download.addEventListener('click', () => {
+    refresh();
+    if (download.disabled) return;
+    const file = new Blob([current], {type:'text/html;charset=utf-8'});
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.download = games[key].data.project_id + '.html';
+    link.href = url;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    byId('notice').textContent = '请在浏览器下载列表查看 ' + link.download;
+  });
+  select(key);
+})();
+</script>
+</body>
+</html>

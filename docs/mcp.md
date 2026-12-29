@@ -1,0 +1,64 @@
+# 在现有 AI 客户端里用 MyNur
+
+[下载独立 MCP 包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-MCP-0.3.0.zip) · [English](#quick-start) · [示例与源码](https://github.com/Jokersama2021/MyNur-DSH)
+
+已经在 DeepSeek Harness 里装了 MyNur 插件就能使用全部八个工具。若要在 Codex 或其他支持本地 stdio 的客户端使用，请按下面的步骤接入。同一个客户端只需选一个入口。
+
+## 1. 确认能运行
+
+把 ZIP 解压到一个新的、打算保留的本机目录。在包含 `server.py` 的目录打开终端。请使用 Python 3.10 或更高版本。离线试跑只需 Python 标准库。
+
+```sh
+python -I -B -X utf8 server.py --check
+```
+
+在 macOS 或 Linux 上可以把 `python` 换成 `python3`。Windows 装了启动器时可用 `py -3`。看到 `OK · 8 tools · 3 prompts`，说明四种模板和合成输入可用。这一步只创建临时作品，还没有连接 AI 客户端或设备。
+
+## 2. 选择一个客户端
+
+**Codex** 用户在刚才的目录运行下列命令。
+
+```sh
+python -I -B -X utf8 server.py --print-config codex
+```
+
+把输出的 `[mcp_servers.mynur]` 一节加入 [Codex 配置文件](https://developers.openai.com/codex/mcp/)，默认位置是 `~/.codex/config.toml`。已有同名配置时只更新这一节。不要覆盖其他设置。重新打开客户端，在 MCP 列表里确认 `mynur` 有八个工具。
+
+**支持 mcpServers JSON 的客户端** 使用下面的命令。把输出里的 `mynur` 条目合入已有的 `mcpServers`。如果界面把命令和参数分开，请将 `command` 填入可执行文件栏，`args` 每项单独填入参数栏，保留带空格的路径为一项。
+
+```sh
+python -I -B -X utf8 server.py --print-config json
+```
+
+生成器只把配置打印到终端，不改任何文件。配置含本机绝对路径，请勿公开粘贴。默认作品目录是用户主目录中的 `MyNur/Projects`。可在上述命令末尾加 `--output-root "作品目录的绝对路径"`。选一个独立的普通目录。移动了解压目录或换了解释器，请重新生成配置。
+
+## 3. 说一句，试一次
+
+> 做个能前后翻页的小程序。先用模拟信号试一遍，断流时别翻页，并告诉我在哪里打开。
+
+支持 MCP 提示的客户端还可以直接选用以下例子。选中提示只会取回文字，待你发送请求后，客户端才可能调用创建工具。
+
+| 提示 | 能看到什么 |
+| --- | --- |
+| `mynur_reader` | 默认为 10 Hz 上一页、12 Hz 下一页。当前配置经过正常、空闲、断流、双目标四项检查 |
+| `mynur_game` | 做一款能直接在浏览器里玩的灯塔游戏，比较正常和断流时的进度 |
+| `mynur_experiment` | 用合成数据对照有无标记，查看按轮验证和离线拟合条件 |
+
+进入 AI 返回的相对目录。网页作品双击 `index.html`。Python 作品先运行 `python selftest.py`，再运行 `python main.py`。自己改过控制端时，先审阅 `controls.py`。自检只测试判定逻辑。需要更改参数时只改 `config.json`，换动作时改 `controls.py`。保留旧作，另起短名即可重做。
+
+## 工具的分工
+
+- `list_templates` 列出预设和合成场景。
+- `create_project`、`validate_project`、`simulate_project` 创建、核对和演练网页游戏。
+- `create_ssvep_project`、`validate_ssvep_project`、`simulate_ssvep_project` 创建和检查 Python 控制项目。`scenario=all` 时要看 `assessment.passed` 和每个场景的 `issues`，不能用调用成功代替自检通过。
+- `rehearse_experiment` 在内存中演练实验，无标记时不训练。合成的结果仅用于检查流程。
+
+服务通过标准输入输出与客户端通信，不监听网络端口。客户端启动服务后，等待请求时没有欢迎文字属于正常现象。MyNur 工具不读生理记录、不执行作品脚本、不连接设备。AI 客户端本身可能把对话、工具参数和返回值发往模型服务，请用不含个人资料的项目短名、标题和命令。不要把原始数据或设备标识交给模型。
+
+要接入自己的设备，请在本机按[采集与实验说明](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.0/docs/ssvep.md)单独确认。需要网页游戏实时接入时，请使用完整项目中的 `play_live.py`。若要停用 MCP，请关闭客户端的 `mynur` 服务并移除对应配置。作品保留在本机。
+
+## Quick start
+
+Extract the [standalone ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.0/MyNur-MCP-0.3.0.zip) and open a terminal next to `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. Merge the displayed server entry into the corresponding client configuration and restart the client. Neither command changes client settings. Keep the absolute paths private.
+
+Ask for a page turner and a synthetic check of idle, competing signals and connection loss. Expect eight tools and three starter prompts. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.0/docs/english.md) covers authoring and experiments.
