@@ -28,16 +28,27 @@ def _show(result):
 
 
 def main(argv=None):
+    # BEGIN starter only
+    if not (ROOT / "ssvep" / "__init__.py").is_file():
+        parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+        parser.add_argument("--json", action="store_true", help="只输出一份 JSON 自检结果")
+        args = parser.parse_args(argv)
+        note = ("请进入带有 config.json 和 ssvep 文件夹的完整项目。"
+                "如果你在 starter 模板中，请回到上一级运行 python create_ssvep.py compass。")
+        if args.json:
+            report = dict(passed=False, synthetic=True, scenarios={}, error=note)
+            print(json.dumps(report, ensure_ascii=False))
+        else:
+            print("自检未通过。" + note, file=sys.stderr)
+        return 1
+    # END starter only
+    from ssvep.settings import read_project_config
+    from ssvep.synthetic import assess_controls
+
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--json", action="store_true", help="只输出一份 JSON 自检结果")
     args = parser.parse_args(argv)
     try:
-        if not (ROOT / "ssvep" / "__init__.py").is_file():
-            raise ValueError("请进入带有 config.json 和 ssvep 文件夹的完整项目。"
-                             "如果你在 starter 模板中，请回到上一级运行 python create_ssvep.py compass。")
-        from ssvep.settings import read_project_config
-        from ssvep.synthetic import assess_controls
-
         config = read_project_config(ROOT)
     except ValueError as exc:
         result = dict(passed=False, synthetic=True, scenarios={}, error=str(exc))

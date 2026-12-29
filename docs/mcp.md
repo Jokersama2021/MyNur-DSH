@@ -23,6 +23,25 @@ python create.py harbor --template lighthouse
 
 第一条生成翻页器。进入输出的 `main.py` 所在目录，运行 `python selftest.py`，通过后运行 `python main.py`。第二条生成灯塔游戏，双击输出的 `index.html`。重做时换个项目名，旧文件会保留。
 
+### 兼容旧项目
+
+本版新建的棋盘和翻页器也能用正式版 0.3.2 核对。旧版报 `core_changed` 时，请保留原目录，用本版 MCP 再核对一次。若仍然未通过，请排查文件差异，避免混用脚本。
+
+如果核对通过并提示「过渡版项目」，可以继续用本版打开它。要给正式版 0.3.2 使用，请在含 `create_ssvep.py` 的目录打开 PowerShell，按实际路径和项目名修改下列命令。先设置作品根目录，再选翻页器或棋盘这一行。
+
+```powershell
+$root = "$HOME\MyNur\Projects"
+py -3 .\create_ssvep.py book_copy --preset reader --config "$root\book\config.json" --output-root "$root"
+py -3 .\create_ssvep.py compass_copy --preset grid --config "$root\compass\config.json" --output-root "$root"
+```
+
+副本使用原配置和随包提供的控制端。自定义的 `controls.py` 留在原目录，请先审阅再单独迁移。在新副本中运行 `py -3 selftest.py` 检查合成结果。macOS 和 Linux 可以用下面的命令创建翻页器副本。
+
+```sh
+root="$HOME/MyNur/Projects"
+python3 create_ssvep.py book_copy --preset reader --config "$root/book/config.json" --output-root "$root"
+```
+
 ## 2. 选择一个客户端
 
 **Codex** 用户请回到解压包中含 `server.py` 的目录，运行下列命令。
@@ -67,6 +86,8 @@ python -I -B -X utf8 server.py --print-config json
 要接入自己的设备，请在本机按[采集与实验说明](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/ssvep.md)单独确认。需要网页游戏实时接入时，另行下载 [MyNur Connect](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)，按[连接说明](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/connect.md)手动选择游戏、来源和通道。若要停用 MCP，请关闭客户端的 `mynur` 服务并移除对应配置。作品保留在本机。
 
 ## Quick start
+
+Stable 0.3.2 can check new grid and reader projects created by this build. If it returns `core_changed`, keep the project intact and validate it with this build. Only if it passes and identifies the interim template, create a separate copy for stable 0.3.2 using the original `config.json` and matching preset. The copy uses the supplied controller. Review custom `controls.py` changes before migrating them.
 
 Extract the [standalone ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-MCP-0.3.2.zip) and open a terminal next to `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. Merge the displayed server entry into the corresponding client configuration and restart the client. Neither command changes client settings. Keep the absolute paths private.
 

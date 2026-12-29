@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from examples.reader.controls import Control, PAGES
 from ssvep.settings import load_config, normalize
+from ssvep_projects import _CORE, _fingerprint
 
 
 def visible_pages(text):
@@ -43,8 +44,9 @@ class ReaderTests(unittest.TestCase):
         output = Path(temp).resolve() / "离线 读卡"
         self.launch(temp, ROOT / "create_ssvep.py", "my-reader", *args, "--output-root", str(output))
         project = output / "my-reader"
-        self.assertEqual((project / "main.py").read_text(encoding="utf-8"),
-                         (ROOT / "starter" / "main.py").read_text(encoding="utf-8"))
+        # The released 0.3.2 host checks every runtime file, including the three CLIs.
+        core = {name: (project / name).read_bytes() for name in _CORE}
+        self.assertEqual(_fingerprint(core), "d07341cf84671f6bc7ae585fdf4d41723dd3a3c0d3ff3ba6cd3513ee0f1964d4")
         return project
 
     def test_example_is_a_full_two_target_configuration(self):

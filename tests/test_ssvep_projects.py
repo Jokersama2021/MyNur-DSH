@@ -83,6 +83,59 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(data["parameters"]["adapter"], "console")
         self.assertEqual(data["parameters"]["frequencies_hz"], [12, 10])
 
+    def test_only_installed_entry_points_omit_the_starter_hint(self):
+        self.call("create_ssvep_project")
+        for filename in ("main.py", "experiment.py", "selftest.py"):
+            with self.subTest(filename=filename):
+                path = self.folder / filename
+                original = path.read_bytes()
+                template = (PLUGIN / "starter" / filename).read_bytes().replace(b"\r\n", b"\n")
+                self.assertIn(b"python create_ssvep.py compass", template)
+                self.assertNotIn(b"# BEGIN starter only", original)
+                path.write_bytes(template)
+                self.call("validate_ssvep_project", error="core_changed")
+                self.call("simulate_ssvep_project", error="core_changed")
+                self.assertEqual(path.read_bytes(), template)
+                path.write_bytes(original)
+        self.assertTrue(self.call("validate_ssvep_project")["valid"])
+
+    def test_malformed_starter_block_fails_before_creation(self):
+        read = ssvep_projects._read_regular
+        main = PLUGIN / "starter" / "main.py"
+        source = main.read_bytes().replace(b"\r\n", b"\n")
+        start, end = b"    # BEGIN starter only\n", b"    # END starter only\n"
+        for broken in (source.replace(start, b""), source.replace(end, b""),
+                       source + start, end + source, end + start + b"pass\n"):
+            def damaged(path, *args, **kwargs):
+                return broken if path == main else read(path, *args, **kwargs)
+
+            with patch.object(ssvep_projects, "_read_regular", damaged):
+                self.call("create_ssvep_project", error="template_unavailable")
+                self.assertFalse(self.root.exists())
+
+    def test_interim_project_guidance_and_copy_leave_a_custom_controller_alone(self):
+        self.call("create_ssvep_project", preset="reader", config={"sample_rate_hz": 500})
+        (self.folder / "controls.py").write_bytes(b"raise RuntimeError('never run the local controller')\n")
+        entry = self.folder / "main.py"
+        entry.write_bytes(entry.read_bytes() + b"# earlier entry\n")
+        original = {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
+        core = {name: original[self.folder / name] for name in ssvep_projects._CORE}
+        fingerprint = ssvep_projects._fingerprint(core)
+        with patch.dict(ssvep_projects._PRIOR_CORES, {fingerprint: ssvep_projects._INTERIM_TEMPLATE}):
+            checked = self.call("validate_ssvep_project")
+            self.assertEqual(checked["controller"], "custom")
+            self.assertIn("过渡版项目", checked["notice"])
+            self.assertIn("另建副本", checked["notice"])
+        self.call("validate_ssvep_project", error="core_changed")
+        subprocess.run([sys.executable, "-IBS", PLUGIN / "create_ssvep.py", "book_copy", "--preset", "reader",
+                        "--config", self.folder / "config.json", "--output-root", self.root],
+                       cwd=self.base, capture_output=True, timeout=15, check=True)
+        copy = self.root / "book_copy"
+        self.assertEqual((copy / "config.json").read_bytes(), original[self.folder / "config.json"])
+        self.assertEqual((copy / "controls.py").read_bytes(),
+                         (PLUGIN / "examples/reader/controls.py").read_bytes().replace(b"\r\n", b"\n"))
+        self.assertEqual(original, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})
+
     def test_legacy_templates_must_match_as_a_whole_and_never_run(self):
         created = self.call("create_ssvep_project")
         self.assertEqual(created["template_version"], ssvep_projects.VERSION)

@@ -16,13 +16,14 @@ PRESETS = ("grid", "reader")
 _ROOT = Path(__file__).resolve().parent
 _LIMIT = 96 * 1024
 _CONFIG_LIMIT = 16 * 1024
+_ENTRY_POINTS = {name: "starter/" + name for name in ("main.py", "selftest.py", "experiment.py")}
 # Ship the runtime, not the MCP host, test fixtures or local development files.
 _CORE = {
     **{f"ssvep/{name}.py": f"ssvep/{name}.py" for name in (
         "__init__", "settings", "engine", "decision", "live", "synthetic",
         "paradigm", "training", "preflight", "collection",
     )},
-    **{name: "starter/" + name for name in ("main.py", "selftest.py", "experiment.py")},
+    **_ENTRY_POINTS,
     **{name: name for name in ("mynur_signal.py", "requirements-live.txt")},
 }
 _GUIDES = {"README.md": "starter/README.md", "LICENSE": "LICENSE", "NOTICE": "NOTICE"}
@@ -41,6 +42,18 @@ def catalogue():
     }
 
 
+def _project_entry(data):
+    """Keep package-only guidance out of the standalone 0.3.2 entry points."""
+    begin = b"    # BEGIN starter only\n"
+    end = b"    # END starter only\n"
+    head, _, rest = data.partition(begin)
+    guide, _, body = rest.partition(end)
+    if (data.count(begin) != 1 or data.count(end) != 1 or not guide.strip()
+            or not head.endswith(b"def main(argv=None):\n") or not body.strip()):
+        raise ToolError("template_unavailable", "项目入口模板损坏，请检查插件安装目录。")
+    return head + body
+
+
 def _installed(relative):
     try:
         path = _ROOT / relative
@@ -49,7 +62,9 @@ def _installed(relative):
         data = _read_regular(path, _LIMIT, installed=True)
         data.decode("utf-8")
         if data.strip():
-            return data.replace(b"\r\n", b"\n")
+            data = data.replace(b"\r\n", b"\n")
+            # Only project the installed source. Inspect submitted files in full.
+            return _project_entry(data) if relative in _ENTRY_POINTS.values() else data
     except (OSError, UnicodeError, ToolError):
         pass
     raise ToolError("template_unavailable", "项目模板缺失或损坏，请检查插件安装目录。")
@@ -101,9 +116,13 @@ def _create(root, project_id, config, preset):
             output.write(payload)
 
 
-# One fingerprint per released core, never a union of individual file versions.
+# One fingerprint per known complete core, never a union of individual files.
 # Configuration and the editable controller are checked separately.
+_INTERIM_TEMPLATE = "0.3.2-preview"
 _PRIOR_CORES = {
+    # An untagged build copied three package-only hints. Stable 0.3.2
+    # cannot open that variant, so don't report it as the released template.
+    "5166c6d3bc0157d32c3d1f8c464412108d2e576c044539733ef5acf230c30b73": _INTERIM_TEMPLATE,
     "d07341cf84671f6bc7ae585fdf4d41723dd3a3c0d3ff3ba6cd3513ee0f1964d4": "0.3.2",
     "6d8a78352b2f0130529079b23d36b4187e8de79260bf3b82f1ca24ab3ad2650e": "0.3.1",
     "c045481993f5e1b823e96ab93b0d0681dd384266590cc2c2327d35368f391c8c": "0.3.0",
@@ -222,7 +241,9 @@ def run_ssvep_tool(root, name, args):
         result["simulation_version"] = VERSION
         if version != VERSION:
             notices.append(f"本次使用插件 {VERSION} 和旧项目配置演练，未执行旧版内核。")
-    if version != VERSION:
+    if version == _INTERIM_TEMPLATE:
+        notices.append("这是过渡版项目。若需交给正式版 0.3.2，请保留原件，用原配置另建副本。")
+    elif version != VERSION:
         notices.append(f"保留了 {version} 项目。升级请另建目录，再迁移配置和控制端。")
     if notices:
         result["notice"] = "".join(notices)

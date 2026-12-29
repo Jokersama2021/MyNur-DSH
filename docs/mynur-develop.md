@@ -21,6 +21,8 @@
 
 创建工具会保留同名目录。已有项目要改参数或动作，须在本地编辑 `config.json` 或 `controls.py`，再用原短名核对和合成试跑。要保留原版，可换短名新建并填写希望沿用的配置。新建不会复制原项目改过的控制端。
 
+`template_version` 表示当前工具匹配到的模板版本。多个版本可能共用一套内核，不可据此推断创建日期。若核对通过并提示过渡版，仅在用户需要兼容正式版 0.3.2 时才建议按原配置另建副本。
+
 1. 用户要求创建时，用 `mcp__mynur__create_ssvep_project`。翻页示例给 `{"project_id":"book","preset":"reader"}`。四向示例给 `{"project_id":"maze","preset":"grid","config":{"frequencies_hz":[8,10,12,15]}}`。默认窗口 2 秒，步长 0.5 秒，连续确认两次。优先调整参数或替换控制端，保留采集、识别、断流复位和验证流程。需要辨认新范式时先明确目标和标签，不虚构算法。
 2. 用 `mcp__mynur__validate_ssvep_project` 和 `{"project_id":"book"}` 核对参数与内核。若失败，解释错误并停止。`controller=custom` 表示控制端由用户修改，不能声称已验证其行为。对比 `template_version` 与试跑的 `simulation_version`。若版本不同，说明只使用旧配置和当前插件进行演练，不能声称验证了旧内核的运行结果。不得执行未知的控制端。不要把插件系统的命令或文件操作绑定给脑电动作。
 3. 用 `mcp__mynur__simulate_ssvep_project` 和 `{"project_id":"book","scenario":"all"}` 一次检查当前配置的 `sequence`、`idle`、`dropout` 和 `ambiguous`。必须读取 `assessment.passed`。`ok=true` 只说明工具运行完成。未通过时，查看 `assessment.scenarios` 中各项的 `expected`、`commands` 和 `issues`，说明哪一项的实际动作与预期不同，停在此处。需要细看时用单个场景查看 `actions` 和 `states`。只报告真实出现的动作。持续选中只触发一次，断流后必须重新积满窗口。请用户核对频率、门槛和领先分差，不要擅自降低阈值。
