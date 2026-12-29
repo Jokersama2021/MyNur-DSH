@@ -1,21 +1,22 @@
 // node --test tests/harness-paths.mjs (no DSH host or Python installation needed)
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
 import { apply } from '../index.js'
 
 const windows = process.platform === 'win32'
 const python = windows ? 'C:\\开发 工具\\python.exe' : '/开发 工具/python3'
 const outputRoot = windows ? 'D:/我的 作品 (2)' : '/我的 作品 (2)'
 
-function register(config, env = {}) {
+function register(config, env = {}, applyPlugin = apply) {
   const saved = process.env
   process.env = { MYNUR_HARNESS_PYTHON: python, MYNUR_HARNESS_OUTPUT: outputRoot, ...env }
   const registrations = []
   try {
-    apply({
+    applyPlugin({
       mcpManager: { register: (_, options) => registrations.push(options) },
       inject() {},
     }, config)
@@ -36,6 +37,29 @@ test('preserve paths as single arguments and prefer config over environment', ()
   ]) {
     assert.equal(server.command, python)
     assert.deepEqual(server.args.slice(-2), ['--output-root', outputRoot])
+  }
+})
+
+test('preserve literal punctuation outside complete DSH placeholders', () => {
+  const dir = join(outputRoot, "中文 #1 & A's (2) $ {SAMPLE} ${unfinished")
+  const command = join(dir, 'python')
+  const server = register({ python: command, outputRoot: dir })
+  assert.equal(server.command, command)
+  assert.equal(server.args.at(-1), dir)
+})
+
+test('reject DSH placeholders in the plugin installation path before registration', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'MyNur ${SAMPLE} '))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const file = join(dir, 'index.mjs')
+  copyFileSync(new URL('../index.js', import.meta.url), file)
+  const plugin = await import(pathToFileURL(file))
+  assert.throws(() => register({}, {}, plugin.apply),
+    error => error.message.includes('plugin') && !error.message.includes('SAMPLE'))
+  if (windows) {
+    writeFileSync(join(dir, 'py.exe'), '')
+    assert.throws(() => register({}, { MYNUR_HARNESS_PYTHON: '', PATH: dir }),
+      error => error.message.includes('python') && !error.message.includes('SAMPLE'))
   }
 })
 
@@ -65,7 +89,7 @@ test('skip current-drive paths when looking for py.exe', { skip: !windows }, t =
 
 for (const [setting, variable] of [['python', 'MYNUR_HARNESS_PYTHON'], ['outputRoot', 'MYNUR_HARNESS_OUTPUT']]) {
   test('reject invalid ' + setting + ' before registration without revealing the path', () => {
-    const invalid = ['private/path']
+    const invalid = ['private/path', join(outputRoot, '${private}'), join(outputRoot, 'private${}')]
     if (windows) {
       invalid.push('C:private', '\\private', '/private')
       if (setting === 'outputRoot') invalid.push('\\\\server\\private\\dir', '//server/private/dir')

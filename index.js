@@ -36,6 +36,13 @@ export function apply(ctx, config = {}) {
   const output = absolute(config.outputRoot || process.env.MYNUR_HARNESS_OUTPUT ||
     join(homedir(), 'MyNur', 'Projects'), 'outputRoot')
   const server = fileURLToPath(new URL('./server.py', import.meta.url))
+  // DSH expands templates in both command and args, even for local stdio.
+  const paths = { python: command, 'plugin installation': server, outputRoot: output }
+  for (const [setting, path] of Object.entries(paths)) {
+    if (/\$\{[^}]*\}/.test(path)) {
+      throw new Error(`MyNur: DSH treats \${…} as a template. Choose a path without this pattern for ${setting}.`)
+    }
+  }
   // The manager owns the subprocess and removes its tools on plugin disposal.
   ctx.mcpManager.register('mynur', {
     transport: 'stdio',
