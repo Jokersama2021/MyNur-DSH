@@ -19,9 +19,12 @@ function fullyQualified(value) {
     (process.platform !== 'win32' || parse(value).root.length > 1)
 }
 
+const pythonHint = ' 请在 python 或 MYNUR_HARNESS_PYTHON 填写本机已有的 Python 3.10+ 解释器文件的绝对路径，不要填目录或附加参数。保存后重启 DSH。'
+
 function absolute(value, setting) {
   if (!fullyQualified(value)) {
-    throw pluginError(`MyNur: ${setting} must be a fully qualified absolute path.`)
+    throw pluginError(`MyNur: ${setting} must be a fully qualified absolute path.` +
+      (setting === 'python' ? pythonHint : ''))
   }
   if (setting === 'outputRoot' && process.platform === 'win32' && !/^[A-Za-z]:[\\/]/.test(value)) {
     throw pluginError('MyNur: outputRoot must be a local absolute path with a drive letter.')
@@ -62,7 +65,7 @@ function checkInterpreter(command) {
     const extensions = process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD'
     if (extensions.split(';').some(ext => /^\.[a-z0-9]+$/i.test(ext) && possibleInterpreter(command + ext))) return
   }
-  throw pluginError('MyNur: Choose an existing interpreter file for python or MYNUR_HARNESS_PYTHON and restart DSH.')
+  throw pluginError('MyNur: Choose an existing interpreter file for python or MYNUR_HARNESS_PYTHON and restart DSH.' + pythonHint)
 }
 
 export function apply(ctx, config = {}) {

@@ -17,7 +17,8 @@ PALETTES = ("aurora", "sunset")
 ID_PATTERN = r"^[a-z][a-z0-9_-]{0,39}$"
 _RESERVED = re.compile(r"con|prn|aux|nul|com[0-9]|lpt[0-9]")
 RESERVED_ID_PATTERN = rf"^(?:{_RESERVED.pattern})$"
-_WORKSHOP_HINT = "若是工坊下载的单个 HTML，请在工坊点「打开作品」或用 Connect 核对，勿从文件名猜短名。"
+_WORKSHOP_HINT = ("工坊下载的单个 HTML 可双击试玩。要修改，请在工坊点「打开作品」（0.3.2 点「重新编辑」）。"
+                  "核对文件请用 Connect，勿从文件名猜短名。")
 # Output folders follow Windows filename rules, independently of project IDs.
 _WINDOWS_DEVICE = re.compile(r"CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]", re.I | re.ASCII)
 _TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -116,9 +117,9 @@ def has_title_ink(title):
 
 def _check_goal(level, goal, code):
     if type(level) not in (int, float) or not 0 <= level <= 1:
-        raise ToolError(code, "threshold 需为 0 到 1 的数字。")
+        raise ToolError(code, "threshold 需为 0 到 1 的数字，例如 84% 填 0.84。")
     if type(goal) is not int or not 1 <= goal <= 20:
-        raise ToolError(code, "goal 需为 1 到 20 的整数。")
+        raise ToolError(code, "目标星数 goal 需为 1 到 20 的整数。")
 
 
 def check_game_preview(preview):
@@ -289,7 +290,8 @@ def _write_project(root, project_id, payloads, *, subfolders=()):
     try:
         directory.mkdir(mode=0o700)
     except FileExistsError:
-        raise ToolError("already_exists", "作品目录已存在，请换一个 project_id。") from None
+        raise ToolError("already_exists", "作品目录已存在，原有文件未改。要使用已有作品，请按原短名核对。"
+                        "要另建作品，请换一个文件夹短名（project_id）。") from None
     try:
         _check_directory(directory)
         for folder in subfolders:

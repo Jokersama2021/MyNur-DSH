@@ -136,10 +136,29 @@ class ProjectRecoveryTests(unittest.TestCase):
             self.assertIn(word, hint)
         folder.mkdir(parents=True)
         self.assertEqual(self.error("simulate_project", folder.name, "not_found"), hint)
-        self.error("create_project", folder.name, "already_exists")
+        for tool in ("create_project", "create_ssvep_project"):
+            reply = server.call_tool(self.root, tool, {"project_id": folder.name})
+            error = reply["structuredContent"]["error"]
+            self.assertEqual(error["code"], "already_exists")
+            self.assertNotIn(folder.name, error["message"])
+            for word in ("原有文件未改", "原短名核对", "另建", "project_id"):
+                self.assertIn(word, error["message"])
         self.assertEqual(list(folder.iterdir()), [])
         (folder / "main.py").write_bytes(b"raise AssertionError('private')")
         self.assertEqual(self.error("validate_project", folder.name, "not_found"), hint)
+
+    def test_preview_guidance_keeps_the_saved_result_separate(self):
+        for tool in ("simulate_project", "simulate_ssvep_project", "rehearse_experiment"):
+            hint = server.SCHEMAS[tool]["properties"]["preview"]["description"]
+            for word in ("顶层是原作", "preview", "分别说明", "ok=true"):
+                self.assertIn(word, hint)
+        args = {"project_id": "harbor"}
+        projects.run_tool(self.root, "create_project", args)
+        for preview, example in [({"threshold": 84}, "84% 填 0.84"), ({"goal": 0}, "目标星数")]:
+            reply = server.call_tool(self.root, "simulate_project", {**args, "preview": preview})
+            error = reply["structuredContent"]["error"]
+            self.assertEqual(error["code"], "invalid_preview")
+            self.assertIn(example, error["message"])
 
     def test_workshop_download_names_are_not_project_lookups(self):
         stem = "mynur-lighthouse-a1b2c3d4"
@@ -149,7 +168,7 @@ class ProjectRecoveryTests(unittest.TestCase):
             with self.subTest(name=name), patch.object(projects, "_read_regular") as read:
                 hint = self.error("simulate_project", name, code)
                 read.assert_not_called()
-                for word in ("工坊", "打开作品", "Connect", "勿从文件名猜短名"):
+                for word in ("工坊", "双击试玩", "打开作品", "0.3.2", "重新编辑", "Connect", "勿从文件名猜短名"):
                     self.assertIn(word, hint)
                 self.assertNotIn(name, hint)
         self.assertFalse(self.root.exists())

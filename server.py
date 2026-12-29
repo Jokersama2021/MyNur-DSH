@@ -18,7 +18,8 @@ if __name__ == "__main__":
     if sys.stderr is not None:
         sys.stderr.reconfigure(encoding="utf-8")
     if sys.version_info < (3, 10):
-        raise SystemExit("MyNur requires Python 3.10 or newer. Check the interpreter used by the host.")
+        raise SystemExit("MyNur requires Python 3.10 or newer. Check the interpreter used by the host. "
+                         "请将宿主使用的解释器切换到 Python 3.10 或更高版本，再重启宿主。")
 
 try:
     from projects import (
@@ -111,7 +112,8 @@ def preview_schema(config, keys):
     # A form must not fill the optional preview with a new project's defaults.
     schema = fields({key: {k: v for k, v in config["properties"][key].items() if k != "default"}
                      for key in keys})
-    schema["description"] = "只试算，不写入。只填想改的值，其余沿用原作。顶层是原作，临时结果见 preview。"
+    schema["description"] = ("只试算，不写入。只填想改的值，其余沿用原作。顶层是原作，临时结果见 preview。"
+                             "请分别说明两组结果。ok=true 只表示工具运行成功。")
     return schema
 
 
@@ -122,7 +124,8 @@ TOOLS = [
         "template_id": {"type": "string", "enum": list(TITLES), "default": "lighthouse"},
         "config": CONFIG,
     }, read_only=False),
-    tool("validate_project", "按短名核对输出目录中的项目，不执行 HTML。工坊下载的单个文件请在工坊打开，不要猜短名。", {
+    tool("validate_project", "按短名核对输出目录中的项目，不执行 HTML。工坊下载的单个文件请用 Connect 核对，"
+         "要修改请在工坊打开，不要猜短名。", {
         "project_id": PROJECT_ID,
     }),
     tool("simulate_project", "按项目短名试跑游戏。all 对照四种合成场景，单项另含逐秒帧。preview 可临时比较不同门槛或目标，不改原作。", {
@@ -449,7 +452,7 @@ def _check_install():
 
 def _check_text(report):
     pairs = report["comparisons"]
-    lines = ["合成示例 · 试算故意提高门槛，未通过是预期结果。"]
+    lines = ["试算故意提高了门槛。游戏未通关、动作自检和按轮验证未通过，均符合预期。"]
     for side, label in (("saved", "原作"), ("preview", "试算")):
         game = pairs["game"][side]
         actions = pairs["actions"][side]
@@ -478,7 +481,7 @@ class _Parser(argparse.ArgumentParser):
 
 
 def main(argv=None):
-    parser = _Parser(prog="server.py", description=__doc__, allow_abbrev=False)
+    parser = _Parser(prog="server.py", description=__doc__, allow_abbrev=False, exit_on_error=False)
     parser.add_argument("--output-root", type=Path, help="Absolute path for new local projects")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--print-config", choices=("codex", "json"),
@@ -487,7 +490,13 @@ def main(argv=None):
                       help="Test the installed templates with synthetic signals, then exit")
     parser.add_argument("--report", choices=("text", "json"),
                         help="Show saved and preview results for the temporary --check examples")
-    options = parser.parse_args(argv)
+    try:
+        options = parser.parse_args(argv)
+    except argparse.ArgumentError as exc:
+        if exc.argument_name == "--report":
+            parser.fail("请运行 python server.py --check --report text，需要 JSON 时将 text 换成 json。"
+                        " Use --check --report text or --check --report json.")
+        parser.error("")  # Never forward raw argument values.
     if options.report and not options.check:
         parser.fail("--report requires --check.")
     if sys.stdout is None or (sys.stdin is None and not (options.check or options.print_config)):
@@ -508,7 +517,8 @@ def main(argv=None):
                     # A mixed installation can still return an older response shape.
                     parser.fail(_REPAIR)
                 print(f"MyNur {VERSION} OK · {len(TOOLS)} tools · {len(PROMPTS)} prompts\n"
-                      "游戏、动作和带标记实验的合成检查与只读试算（preview）通过，未连接设备或 AI 客户端。")
+                      "安装自检通过。已核对游戏、动作和带标记实验的合成示例及只读试算（preview）。"
+                      "未连接设备或 AI 客户端。")
                 if detail:
                     print(detail)
             else:

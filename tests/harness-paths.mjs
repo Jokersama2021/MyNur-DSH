@@ -58,6 +58,14 @@ test('preserve literal punctuation outside complete DSH placeholders', () => {
   assert.equal(server.args.at(-1), dir)
 })
 
+test('explain how to correct a Python path without echoing it', () => {
+  for (const value of ['python -3', tools, join(tools, 'private-missing.exe')]) {
+    assert.throws(() => register({ python: value }), error =>
+      pluginError('MYNUR_HARNESS_PYTHON')(error) &&
+      ['Python 3.10+', '绝对路径', '目录', '附加参数', '重启 DSH'].every(word => error.message.includes(word)))
+  }
+})
+
 test('reject a missing local interpreter before registration without exposing its path', () => {
   const missing = join(tools, 'private-missing.exe')
   for (const run of [
