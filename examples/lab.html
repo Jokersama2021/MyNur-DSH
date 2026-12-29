@@ -38,7 +38,21 @@ h1 { display:flex; align-items:center; gap:16px; font-size:18px; font-weight:660
 .mark svg { width:32px; height:32px }
 .mark::after { content:""; height:24px; width:1px; margin-left:9px; background:#cbdad6 }
 .actions { gap:22px }
-.files { display:flex; gap:10px }
+.files { display:flex; gap:10px; min-width:0 }
+#checkDownloads { padding-inline:6px; gap:0; font-size:14px; color:var(--brand) }
+#downloadHistory { width:min(94%,490px); padding:16px; gap:12px }
+#downloadHistory form button { padding-inline:10px; color:var(--brand); border:1px solid var(--line) }
+#requestList { overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere;
+  padding:4px; margin:-4px; font-size:14px; color:var(--sub) }
+#requestList:focus-visible { outline-offset:-3px }
+#requestList section { padding:12px; margin-top:10px; background:var(--paper); border-radius:10px }
+#requestList h3 { margin:0 0 5px; color:var(--ink); font-size:15px }
+#requestList p + p { margin-top:4px }
+@media(max-width:680px) {
+  .files button { min-width:44px; text-wrap:balance }
+  .files button svg, .files .fileSuffix { display:none }
+  .actions { max-width:100% }
+}
 #reopen,#cancel { padding-inline:13px; background:var(--surface); border:1px solid #b8c9c3;
   font-size:15px; color:var(--brand); border-radius:10px }
 #reopen:hover,#cancel:hover { background:var(--mint) }
@@ -234,7 +248,7 @@ noscript { display:block; text-align:center; padding:20px }
 }
 @media(max-width:680px) {
   .actions .origin { display:none }
-  .files { gap:7px }
+  .files { gap:5px }
   #reopen { min-height:41px; font-size:14px; padding-inline:10px }
   #reopen svg { width:17px; height:17px }
   #notice { font-size:13px }
@@ -267,11 +281,10 @@ noscript { display:block; text-align:center; padding:20px }
   h1 { gap:6px }
   #reopen,#download { padding-inline:9px; gap:5px }
 }
-@media(max-width:380px) {
-  #reopen svg,#download svg { display:none }
-}
 @media(min-width:681px) { .mobile.origin { display:none } }
 @media(max-width:360px) {
+  #downloadHistory { padding-inline:12px }
+  #requestList section { padding-inline:8px }
   .screen { margin-inline:-4.345%; border-radius:0 }
   .mobile[href="#edit"] svg,.themes .check { display:none }
   .mobile[href="#edit"] { padding-inline:7px }
@@ -292,7 +305,7 @@ noscript { display:block; text-align:center; padding:20px }
   #return-lesson { width:42px; padding-inline:0 }
   #return-lesson span { display:none }
 }
-@media(max-width:560px) {
+@media(max-width:680px) {
   .trail { gap:6px }
   #return-lesson:not([hidden]) + h1 .mark { display:none }
 }
@@ -387,8 +400,9 @@ noscript { display:block; text-align:center; padding:20px }
       <span class="origin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2.4-7L13 20l2.8-11 2 5H22"/></svg>合成信号 · 离线运行</span>
       <div class="files">
         <input id="file" type="file" accept=".html,.htm,text/html" hidden>
-        <button id="reopen" title="选择工坊作品或 MyNur 游戏项目的 index.html，仅在本机读取"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h8v3M3 19h16l3-8H6z"/></svg>打开作品</button>
-        <button id="download" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载作品</button>
+        <button id="checkDownloads" aria-haspopup="dialog" aria-controls="downloadHistory">核对下载</button>
+        <button id="reopen" aria-label="打开作品" title="选择工坊作品或 MyNur 游戏项目的 index.html，仅在本机读取"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h8v3M3 19h16l3-8H6z"/></svg><span>打开<span class="fileSuffix">作品</span></span></button>
+        <button id="download" aria-label="下载作品" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>下载<span class="fileSuffix">作品</span></span></button>
       </div>
     </div>
   </div>
@@ -468,6 +482,15 @@ noscript { display:block; text-align:center; padding:20px }
     </div>
   </section>
 </main>
+<dialog id="downloadHistory" aria-labelledby="historyTitle" aria-describedby="historyHelp">
+  <div class="row">
+    <h2 id="historyTitle">核对下载请求</h2>
+    <form method="dialog"><button autofocus>关闭</button></form>
+  </div>
+  <div id="requestList">
+    <p id="historyHelp">只记本页每份草稿最近一次请求。重新打开作品后从头记录。请在浏览器下载列表确认是否完成。</p>
+  </div>
+</dialog>
 <dialog id="signalsDialog" aria-labelledby="signalsTitle" aria-describedby="signalInfo otherInfo">
   <div class="row">
     <h2 id="signalsTitle">四种信号对照</h2>
@@ -532,13 +555,15 @@ noscript { display:block; text-align:center; padding:20px }
   // A keyboard jump may precede the first resize callback after a notice.
   for (const link of document.querySelectorAll('a.mobile')) link.addEventListener('click', offsetHeader);
   const decoder = new TextDecoder('utf-8', {fatal:true});
-  // Apply a solved classroom setting only on first load. In-page links must
+  // Apply a solved lesson or a six-star warmup only on first load. In-page links must
   // never replace a draft, and "Restore defaults" still uses the base game.
   // Reserve the fragment for mobile navigation. Keep links from older lessons working.
   const lesson = /^\?lesson=(81|84)$/.exec(location.search) || /^#lesson-(81|84)$/.exec(location.hash);
+  const warmup = /^\?warmup=(81|83|84)$/.exec(location.search);
+  const start = warmup || lesson;
   for (const game of Object.values(games)) {
     game.parts = game.parts.map(text => decoder.decode(Uint8Array.from(atob(text), c => c.charCodeAt(0))));
-    game.original = lesson ? {...game.data.config, goal:5, threshold:Number(lesson[1]) / 100} : game.data.config;
+    game.original = start ? {...game.data.config, goal:warmup ? 6 : 5, threshold:Number(start[1]) / 100} : game.data.config;
     game.draft = {...game.original};
   }
   let key = 'lighthouse', timer, current = '', openRequest = 0;
@@ -1033,6 +1058,41 @@ noscript { display:block; text-align:center; padding:20px }
     ].join(' · ');
   }
 
+  const historyDialog = byId('downloadHistory'), list = byId('requestList');
+  function fitHistory() {
+    if (historyDialog.open) list.tabIndex = list.scrollHeight > list.clientHeight ? 0 : -1;
+  }
+  window.addEventListener('resize', fitHistory);
+  const checkDownloads = byId('checkDownloads');
+  historyDialog.addEventListener('close', () => {
+    if (historyDialog.open || document.activeElement !== checkDownloads) return;
+    const {top, bottom} = checkDownloads.getBoundingClientRect();
+    if (top < 0 || bottom > innerHeight) checkDownloads.scrollIntoView({block:'nearest'});
+  });
+  checkDownloads.onclick = () => {
+    ++openRequest;
+    cancelTrack();
+    list.replaceChildren(byId('historyHelp'));
+    for (const [id, {draft, lastRequest}] of Object.entries(games)) {
+      const item = document.createElement('section');
+      const add = (tag, text) => {
+        const line = document.createElement(tag);
+        line.textContent = text;
+        item.append(line);
+      };
+      const different = lastRequest && JSON.stringify(lastRequest.config) !== JSON.stringify(draft);
+      const status = !lastRequest ? '尚未请求下载' : different ? '设置已变' : '与上次请求相同';
+      add('h3', gameName(id) + ' · ' + status);
+      add('p', '当前 ' + describe(draft));
+      if (different) add('p', '上次 ' + describe(lastRequest.config));
+      if (lastRequest) add('p', '此草稿上次建议文件名 ' + lastRequest.name);
+      list.append(item);
+    }
+    historyDialog.showModal();
+    list.scrollTop = 0;
+    fitHistory();
+  };
+
   function replaceDraft(next, config, {reset = false, project = false} = {}) {
     const game = games[next];
     const percent = nearestPercent(config.threshold);
@@ -1040,17 +1100,26 @@ noscript { display:block; text-align:center; padding:20px }
     const originalLevel = config.threshold;
     if (convert) config = {...config, threshold:percent / 100};
     const apply = () => {
-      if (!reset) game.beforeReset = null;
-      else if (draft !== JSON.stringify(config) || draft !== JSON.stringify(game.original)) {
-        game.beforeReset = {original:game.original, draft:game.draft, lastTitle:game.lastTitle};
+      // Opening even an identical copy starts a new draft. Undo restores the earlier request too.
+      if (!reset) {
+        game.beforeReset = null;
+        game.lastRequest = null;
+      } else if (draft !== JSON.stringify(config) || draft !== JSON.stringify(game.original)) {
+        game.beforeReset = {original:game.original, draft:game.draft, lastTitle:game.lastTitle, lastRequest:game.lastRequest};
+        game.lastRequest = null;
       }
       game.original = config;
       game.draft = {...config};
       game.lastTitle = game.data.config.title;
       select(next);
       if (reset) {
-        if (confirm.open) confirm.addEventListener('close', focusReset, {once:true});
-        else focusReset();
+        if (confirm.open) {
+          // The native dialog returns focus before it dispatches close. The user
+          // may already be working on another control by the time close runs.
+          confirm.addEventListener('close', () => {
+            if (!confirm.open && document.activeElement === byId('reset')) focusReset();
+          }, {once:true});
+        } else focusReset();
       }
       if (!validTitle(config.title)) message('已打开旧版作品。请先补上可见标题，再下载新作品。', true);
       else if (convert) message('已复制「' + config.title + '」，门槛从 ' + precisePercent(originalLevel)
@@ -1182,11 +1251,13 @@ noscript { display:block; text-align:center; padding:20px }
       link.remove();
     }
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+    games[key].lastRequest = {config:{...games[key].draft}, name:link.download};
     message('本次请求下载' + gameName(key) + describe(games[key].draft) + '。建议文件名 ' + link.download
       + '。两款游戏需分别下载。请在下载列表按实际保存名确认完成。若取消或被拦截，可重新下载，别覆盖原件。');
   });
   select(key);
-  if (lesson) message(lesson[1] === '81'
+  if (warmup) message('已带入首页试算。两款游戏都从 ' + warmup[1] + '%、6 星开始。');
+  else if (lesson) message(lesson[1] === '81'
     ? '最迟第 22 秒集齐 5 星，门槛最高 81%。工坊按整段 36 秒比较。'
     : '课堂起点为 5 星、84%。试试只改一个条件。');
 })();

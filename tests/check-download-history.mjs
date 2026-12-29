@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: Apache-2.0
+// node tests/check-download-history.mjs <unpacked classroom directory> <Chrome executable>
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const {chromium} = createRequire(import.meta.url)('playwright-core');
+const [folder, executablePath] = process.argv.slice(2);
+assert(folder && executablePath, 'Supply an unpacked classroom folder and Chrome path');
+const browser = await chromium.launch({executablePath, headless:true, chromiumSandbox:true});
+try {
+  const context = await browser.newContext({offline:true, viewport:{width:320,height:568}, reducedMotion:'reduce'});
+  const errors = [];
+  await context.route('**/*', route => {
+    if (/^(file|blob|about|data):/.test(route.request().url())) return route.continue();
+    errors.push('external request');
+    return route.abort();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(4000);
+  page.on('pageerror', e => errors.push(e.message));
+  const downloads = [];
+  page.on('download', d => downloads.push(d));
+  const enter = selector => page.locator(selector).press('Enter');
+  const history = page.locator('#downloadHistory');
+  const snapshot = () => page.evaluate(() => ({
+    game:document.querySelector('[data-game][aria-pressed=true]').dataset.game,
+    changed:[...document.querySelectorAll('[data-changed]')].map(el => el.dataset.game),
+    guarded:!window.dispatchEvent(new Event('beforeunload', {cancelable:true}))
+  }));
+  async function review(a, b) {
+    const before = await snapshot();
+    await enter('#checkDownloads');
+    assert(await history.evaluate(el => el.matches(':modal') && el.contains(document.activeElement)));
+    const list = history.locator('#requestList');
+    assert(await list.evaluate(el => el.scrollWidth <= el.clientWidth));
+    const rows = await list.locator('section').allInnerTexts();
+    assert.equal(rows.length, 2);
+    for (const [i, expected] of [a, b].entries()) {
+      assert(rows[i].startsWith(i ? '飞车' : '灯塔'));
+      if (expected) assert(rows[i].includes('此草稿上次建议文件名 ' + expected), rows[i]);
+      else assert.match(rows[i], /尚未请求/);
+      assert.doesNotMatch(rows[i], /已保存|已下载|下载成功/);
+    }
+    if (await list.evaluate(el => el.scrollHeight > el.clientHeight)) {
+      await page.keyboard.press('Tab');
+      assert(await list.evaluate(el => document.activeElement === el));
+      await page.keyboard.press('End');
+      await page.waitForFunction(() => document.querySelector('#requestList').scrollTop > 0);
+    }
+    await page.keyboard.press('Escape');
+    await history.waitFor({state:'hidden'});
+    assert(await page.locator('#checkDownloads').evaluate(el => el === document.activeElement));
+    assert.deepEqual(await snapshot(), before);
+    return rows;
+  }
+  await page.goto(pathToFileURL(join(folder,'00-Start.html')).href);
+  await enter('#minus');
+  await enter('#workshop');
+  await page.locator('#download:enabled').waitFor();
+  await page.locator('#return-lesson').focus();
+  for (const name of ['核对下载','打开作品','下载作品']) {
+    await page.keyboard.press('Tab');
+    const action = page.getByRole('button', {name, exact:true});
+    assert(await action.evaluate(el => el === document.activeElement));
+  }
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await review();
+  const shared = '同名课堂作品';
+  await page.fill('#title', shared);
+  await enter('#plus');
+  await enter('[data-game=racer]');
+  await page.fill('#title', shared);
+  await review();
+  // A canceled request has a suggested name but never proves that a file exists.
+  await page.evaluate(() => {
+    const stop = e => {
+      if (!e.target.matches('a[download]')) return;
+      e.preventDefault();
+      document.removeEventListener('click', stop);
+    };
+    document.addEventListener('click', stop);
+  });
+  await enter('#download');
+  const [racer] = (await page.textContent('#notice')).match(/mynur-racer-\w+\.html/);
+  assert.equal(downloads.length, 0);
+  await enter('[data-game=lighthouse]');
+  const [item] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
+  const name = item.suggestedFilename();
+  assert((await snapshot()).guarded);
+  const initial = await review(name, racer);
+  assert(initial.every(line => line.includes('与上次请求相同')));
+  await enter('#minus');
+  const [edited] = await review(name, racer);
+  assert.match(edited, /设置已变[\s\S]*当前.*5 星[\s\S]*上次.*6 星/);
+  // Finish undo and a history check before the reset dialog's queued close event.
+  await enter('#reset');
+  const restoredFocus = await page.locator('#confirm').evaluate(async dialog => {
+    const byId = id => document.getElementById(id);
+    byId('replace').click();
+    if (dialog.open || byId('undoReset').hidden) throw new Error('Reset failed');
+    const closed = new Promise(done => dialog.addEventListener('close', () => done(), {once:true}));
+    byId('undoReset').click();
+    const button = byId('checkDownloads');
+    button.focus();
+    button.click();
+    byId('downloadHistory').querySelector('button').click();
+    await closed;
+    return document.activeElement.id;
+  });
+  assert.equal(restoredFocus, 'checkDownloads', 'Late reset close must not steal focus');
+  // A failure before the browser receives a request must leave the earlier one intact.
+  await page.evaluate(() => {
+    const make = URL.createObjectURL;
+    try {
+      URL.createObjectURL = () => { throw new Error(); };
+      document.getElementById('download').click();
+    } finally {
+      URL.createObjectURL = make;
+    }
+  });
+  assert.equal((await review(name, racer))[0], edited);
+  await enter('#reset');
+  await enter('#replace');
+  await page.waitForFunction(() => document.activeElement.id === 'reset');
+  await review(null, racer);
+  await enter('#undoReset');
+  assert.equal((await review(name, racer))[0], edited);
+  await enter('#plus');
+  assert.deepEqual(await review(name, racer), initial);
+  // The sticky trigger becomes part of the scrolled page in landscape.
+  const trigger = page.locator('#checkDownloads');
+  for (const rotate of [false, true]) {
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => {
+      scrollTo(0, innerHeight);
+      requestAnimationFrame(done);
+    })));
+    const box = await trigger.boundingBox();
+    await page.mouse.click(box.x + box.width/2, box.y + box.height/2);
+    await history.waitFor({state:'visible'});
+    const offset = await page.evaluate(() => scrollY);
+    assert(offset > 0);
+    if (rotate) {
+      await page.setViewportSize({width:568, height:320});
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).position !== 'sticky');
+    }
+    await page.keyboard.press('Escape');
+    await history.waitFor({state:'hidden'});
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    if (!rotate) assert.equal(await page.evaluate(() => scrollY), offset);
+    assert(await trigger.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.activeElement === el && r.top >= 0 && r.bottom <= innerHeight &&
+        el.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
+    }), `Focused download check not visible after closing (rotate=${rotate})`);
+  }
+
+  // Opening even the same bytes starts a new draft, isolated from the other game.
+  await page.locator('#file').setInputFiles({name:'课堂副本.html', mimeType:'text/html', buffer:readFileSync(await item.path())});
+  await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
+  await review(null, racer);
+  const [next] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
+  await review(next.suggestedFilename(), racer);
+  assert.deepEqual(await snapshot(), {game:'lighthouse', changed:['racer'], guarded:true});
+  await enter('#minus');
+  const [updated] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
+  const [latest] = await review(updated.suggestedFilename(), racer);
+  assert.match(latest, /与上次请求相同[\s\S]*当前.*5 星/);
+  assert.equal(latest.match(/mynur-lighthouse-\w+\.html/g)?.length, 1);
+  assert.equal(downloads.length, 3);
+  assert.deepEqual(errors, []);
+  console.log('Per-draft download requests, reset, undo and reopen passed');
+} finally {
+  await browser.close();
+}
