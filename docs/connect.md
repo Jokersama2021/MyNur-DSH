@@ -1,6 +1,6 @@
 # 用自己的游戏接入 MyNur Studio
 
-**先离线玩。** 双击游戏 HTML 就能用合成分数试玩。想自己设计游戏，可以在工坊里改名字、得星门槛和通关目标，再点「下载作品」。这两步都不需要 Python 或设备。
+**先离线玩。** 在工坊里改名字、得星门槛和通关目标，点「下载作品」。双击下载的 HTML 就能用合成分数试玩。想继续修改，回到工坊点「重新编辑」（0.3.2）或「打开作品」（0.3.3-rc.1），选下载的文件。全程不需要 Python 或设备。
 
 ## 选哪个连接器
 
@@ -10,13 +10,14 @@
 | --- | --- | --- |
 | 工坊下载的作品 | [正式版 Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) | 下载的游戏 HTML |
 | 正式版项目、示例包的 `harbor` 和 `speed`、「改一局」的灯塔 `tide` | Connect 0.3.2 或 0.3.3-rc.1 | 对应文件夹的 `index.html` |
-| 「改一局」飞车原作，保留 84.00001% | Connect 0.3.3-rc.1 候选包或[固定版本源码](https://github.com/Jokersama2021/MyNur-DSH/archive/7884c8f07000ca89f9874008dc42439315d66872.zip) | `sprint/index.html` |
+| 「改一局」飞车原作，保留 84.00001% | Connect 0.3.3-rc.1 候选包或[固定源码 c0cdede](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip) | `sprint/index.html` |
 
-**正式版打不开飞车原作？** 改名或选整个目录都无效。要保留原门槛，解压上表中的候选包或源码，在含 `connect.py` 的目录[直接核对原作](#从终端核对作品)。也可以另存一份 84% 的副本给正式版用。
+**正式版打不开飞车原作？** 改名或选整个目录都无效。要保留原门槛，解压上表中的候选包或源码，用该目录里的 `connect.py` [直接核对原作](#从终端核对作品)，无需再按包内旧链接下载源码。也可以另存一份 84% 的副本给正式版用。
 
 1. 打开「改一局」解压目录里的 `Lab.html`。Connect 0.3.2 报错页的「打开作品工坊」会启动旧工坊，无法导入项目原件。
-2. 点「打开作品」，选 `sprint/index.html`。确认接受 84% 后，点「使用副本」→「下载作品」。
-3. 回到 Connect 0.3.2，点「选择游戏 HTML」选新下载的文件。
+2. 点「打开作品」，选 `sprint/index.html`。确认接受 84% 后，点「使用副本」。
+   若看到「替换草稿」，先点「保留草稿」，切到「逐光飞车」并点「下载作品」。在下载列表确认完成后，再点「打开作品」，选 `sprint/index.html`，点「替换草稿」。
+3. 点「下载作品」保存 84% 副本。回到 Connect 0.3.2，点「选择游戏 HTML」，选刚下载的副本并核对标题和门槛。
 
 **取整可能改变成绩。** 综合模拟中，飞车原作得 4 星，84% 副本在第 26 秒集齐 5 星。灯塔从 81.8% 变为 82% 后，达标时间从第 22 秒变为第 23 秒。
 
@@ -25,7 +26,9 @@
 ## Windows 第一次打开
 
 1. 右键单击下载的 ZIP，选「全部解压」到新目录。打开能看到 `connect.py` 的那一层文件夹。
-2. 已有游戏可跳过这一步。连接包里双击 `MyNur-Lab-*.html`，改好游戏后点「下载作品」，记下下载位置。若使用上表的固定源码或当前候选版，请在源码根目录打开 PowerShell，运行 `py -3 -IBS tools/build_classroom.py --remix ./dist`，解压 `dist` 下的体验包获得 `Lab.html` 和两款原作。没有 `py` 时将 `py -3` 换成 `python`。已有同名 ZIP 时可改用 `./dist2`。正式版 0.3.2 源码不含 `--remix`。
+2. 已有游戏可跳过这一步。使用 Connect ZIP 时，双击随包的 `MyNur-Lab-*.html`，改好游戏后点「下载作品」，记下下载位置。连接包不含构建脚本。
+
+   若使用上表的固定源码，可在源码根目录打开 PowerShell，运行 `py -3 -IBS tools/build_classroom.py --remix ./dist`，解压 `dist` 下的体验包获得 `Lab.html` 和两款原作。没有 `py` 时将 `py -3` 换成 `python`。已有同名 ZIP 时可改用 `./dist2`。正式版 0.3.2 源码不含 `--remix`。
 3. 要核对作品或连接设备，请回到含 `connect.py` 的文件夹。在文件资源管理器地址栏输入 `powershell` 并按回车。逐行运行下面的命令。
 
 ```powershell
@@ -79,7 +82,7 @@ python -m pip install -r requirements-live.txt
 python connect.py
 ```
 
-如果没有图形窗口，运行 `python connect.py --text`，按提示拖入或粘贴作品路径。路径输错后，0.3.2 需重新运行命令，0.3.3-rc.1 可直接重输。看到合成结果后，只有输入 `1` 才会查找来源。空行或 `q` 可取消。也可用 `python connect.py --text "我的游戏.html"` 直接指定作品。终端模式不依赖 Tk。
+如果没有图形窗口，运行 `python connect.py --text`，按提示拖入或粘贴作品路径。路径输错后，0.3.2 需重新运行命令，0.3.3-rc.1 可直接重输。看到合成结果后，只有输入 `1` 才会查找来源。空行或 `q` 可取消。也可用 `python connect.py --text "我的游戏.html"` 直接指定作品。终端模式不依赖 Tk。若查找失败或没有可用来源，终端模式会退出。排查后重新运行同一条命令即可。
 
 用脚本传入作品路径时，优先把路径作为参数。0.3.3-rc.1 支持通过管道输入 UTF-8 路径，带或不带 BOM 均可。解码失败时会再按当前输入流的编码读取。
 
@@ -87,8 +90,8 @@ python connect.py
 
 - 每秒计算一次所选通道去均值后的均方根振幅。取连续五个有效值的平均，除以 50 µV，最高为 1。分数达到门槛才得星。动作或电极变化也可能影响分数，请勿把它解释为注意力或真实识别率。
 - **信号短暂中断或读数异常**时暂停计分。连接还在，信号恢复后会自动预热。失联时不会切回模拟或自动改用其他来源。
-- **连接断开**时，先检查 Studio 和通道。看到「连接已断开」就点「继续领航」或「继续比赛」。在 0.3.2 和固定源码 7884c8f 中，若信号一直未恢复且按钮仍显示「暂停领航」或「暂停比赛」，先点暂停，再点继续。继续会保留已有星数，连续 5 秒输入有效后才恢复计分。点「重新开始」会清零。
-- **游戏中打开灯塔说明**会暂停领航。关闭说明后，若按钮显示「继续领航」，请点一下。0.3.2 和固定源码 7884c8f 在页面保持可见时会自动继续。
+- **连接断开**时，先检查 Studio 和通道。看到「连接已断开」就点「继续领航」或「继续比赛」。在 0.3.2 和旧源码 7884c8f 中，若信号一直未恢复且按钮仍显示「暂停领航」或「暂停比赛」，先点暂停，再点继续。继续会保留已有星数，连续 5 秒输入有效后才恢复计分。点「重新开始」会清零。
+- **游戏中打开灯塔说明**会暂停领航。关闭说明后，若按钮显示「继续领航」，请点一下。0.3.2 和旧源码 7884c8f 在页面保持可见时会自动继续。
 - 本机连接器只在回环地址提供临时页面。页面接收分数和窗口状态，原始样本、来源 ID 和通道名不随游戏帧发送。LSL 共享范围由发送端和网络设置决定。来源 ID、临时地址和记录请留在本机。
 - 需要多目标控制时，请使用 [SSVEP 翻页器与四向控制项目](https://github.com/Jokersama2021/MyNur-DSH#直接用-python)。这两款网页游戏使用单通道振幅控制。
 
@@ -96,16 +99,26 @@ python connect.py
 
 If you already have Connect 0.3.3-rc.1, use its `connect.py` for all the games below. For stable games and Lab downloads, you can also use [Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip). Select the game HTML or the project's `index.html`. The Remix lighthouse original (`tide`) works directly.
 
-To keep the racer's exact **84.00001%** threshold, open `sprint/index.html` with Connect 0.3.3-rc.1. Use the candidate Connect ZIP if you have it, or extract the [pinned source ZIP](https://github.com/Jokersama2021/MyNur-DSH/archive/7884c8f07000ca89f9874008dc42439315d66872.zip) and run the commands below from the folder containing `connect.py`. To build the examples from the pinned source, run `python -IBS tools/build_classroom.py --remix ./dist` and extract the resulting ZIP. Use a new output folder such as `./dist2` if that ZIP already exists. The 0.3.2 source does not have `--remix`.
+To keep the racer's exact **84.00001%** threshold, open `sprint/index.html` with Connect 0.3.3-rc.1. Use the candidate Connect ZIP if you have it, or extract the [pinned source ZIP (c0cdede)](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip) and run the commands below from the extracted folder containing `connect.py`. Use that copy of the script even if the bundled guide links to an earlier archive.
 
-Connect 0.3.2 rejects the original racer. Its error screen opens the old editor, which cannot import project originals. Open `Lab.html` in the extracted Remix folder. Choose 打开作品 → `sprint/index.html` → 使用副本 → 下载作品, then select the download in Connect. In the mixed simulation, the original earns four stars while the **84%** copy earns its fifth at 26 seconds. The lighthouse changes from 81.8% to 82%, moving the fifth star from 22 to 23 seconds.
+Double-click a downloaded game to play it. To edit it again, open `MyNur-Lab-*.html` from the Connect ZIP, click 重新编辑 (0.3.2) or 打开作品 (0.3.3-rc.1) and select the game.
 
-On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Pick the game itself. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1.
+Only the source archive includes the build scripts. To build the examples from the pinned source, run `python -IBS tools/build_classroom.py --remix ./dist` and extract the resulting ZIP. Use a new output folder such as `./dist2` if that ZIP already exists. The 0.3.2 source does not have `--remix`.
+
+Connect 0.3.2 rejects the original racer. The editor linked on its error screen cannot import project originals. To make an **84%** copy, open `Lab.html` in the extracted Remix folder.
+
+1. Click 打开作品, select `sprint/index.html` and choose 使用副本 (Use copy).
+2. If you see 替换草稿 (Replace draft) instead, click 保留草稿 (Keep draft). Switch to 逐光飞车 and click 下载作品. Confirm the download finished, then use 打开作品 to select `sprint/index.html` again and choose 替换草稿.
+3. Click 下载作品 to save the 84% copy. Select that download in Connect and check the title and threshold.
+
+In the mixed simulation, the original earns four stars while the 84% copy earns its fifth at 26 seconds. The lighthouse changes from 81.8% to 82%, moving the fifth star from 22 to 23 seconds.
+
+On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Pick the game itself. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1. If the search fails or finds no usable source, text mode exits. Check sharing and the optional dependencies, then run the command again.
 
 With Python 3.10+, run `python connect.py --check` to test the installation and `python connect.py --inspect "your-game.html"` to check your own game offline. Standalone games use simulated input.
 
 For live input, install the optional requirements and a working liblsl. Verify the device and signal quality in Studio. Enable LSL only with permission on a trusted network. Run `python connect.py`, choose the game and explicitly select the exact source and EEG channel. The controls are in Chinese. Press Start in the game to receive input. Stop the connector before impedance tests and turn off sharing in Studio afterwards. The displayed score is a five-second amplitude measure. Keep the local URL and source ID private.
 
 - **Brief signal gaps or poor readings** pause scoring. If the connection stays open, warm-up resumes automatically when the signal returns. The game never switches to simulated input or another source on its own.
-- **Disconnected?** Check Studio and the channel. If you see 连接已断开, click 继续领航 or 继续比赛 (Resume). In 0.3.2 and the pinned source 7884c8f, if the signal stays down and the button still says 暂停领航 or 暂停比赛 (Pause), click it, then resume. Resume keeps your stars. Scoring needs five consecutive seconds of valid input again. Restart clears your stars.
-- **Opening lighthouse help** pauses play. After closing it, click 继续领航 if shown. In 0.3.2 and the pinned source 7884c8f, play resumes automatically if the page stayed visible.
+- **Disconnected?** Check Studio and the channel. If you see 连接已断开, click 继续领航 or 继续比赛 (Resume). In 0.3.2 and the earlier build 7884c8f, if the signal stays down and the button still says 暂停领航 or 暂停比赛 (Pause), click it, then resume. Resume keeps your stars. Scoring needs five consecutive seconds of valid input again. Restart clears your stars.
+- **Opening lighthouse help** pauses play. After closing it, click 继续领航 if shown. In 0.3.2 and the earlier build 7884c8f, play resumes automatically if the page stayed visible.

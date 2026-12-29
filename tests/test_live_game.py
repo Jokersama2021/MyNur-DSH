@@ -398,11 +398,13 @@ for (const html of games) {
         self.assertIn("回环", err.getvalue())
         self.assertNotIn("private-", err.getvalue())
 
-    def test_incomplete_launcher_has_no_traceback_or_install_path(self):
+    def test_incomplete_launcher_has_utf8_diagnostic_without_traceback_or_install_path(self):
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "private-package.py"
             shutil.copyfile(PLUGIN / "play_live.py", script)
-            result = subprocess.run([sys.executable, "-IBS", "-X", "utf8", str(script), "--help"],
+            launch = ("import runpy, sys; sys.stderr.reconfigure(encoding='cp1252', errors='backslashreplace'); "
+                      "sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
+            result = subprocess.run([sys.executable, "-IBS", "-c", launch, str(script), "--help"],
                                     capture_output=True, encoding="utf8", timeout=10)
             self.assertEqual(result.returncode, 1)
             self.assertIn("重新解压", result.stderr)

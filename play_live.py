@@ -20,6 +20,8 @@ from time import monotonic
 import webbrowser
 
 if __name__ == "__main__":
+    if sys.stderr is not None:
+        sys.stderr.reconfigure(encoding="utf-8")
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:

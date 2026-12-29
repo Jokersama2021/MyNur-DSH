@@ -37,11 +37,12 @@ PRECAUTIONS = ("先在 Studio 检查信号质量。经授权后在可信网络�
                "测阻抗前先停止连接，结束后关闭共享。")
 NO_SOURCES = ("未找到可用来源。请在 Studio 核对采集和 LSL 共享，再查找。"
               "来源 ID 要唯一，EEG 通道需有名称和微伏单位。")
-NO_LSL = ("查找失败。请按 README.md 检查当前 Python 环境的 pylsl 和 liblsl，再重试。"
+NO_LSL = ("查找失败。请按连接包 README.md 或源码 docs/connect.md 检查当前 Python 环境的 pylsl 和 liblsl，再重试。"
           "双击游戏 HTML 仍可离线试玩。")
 BAD_GAME = "未通过作品校验。请选择原版游戏项目的 index.html 或在工坊点「下载作品」，不要用浏览器另存网页。"
 MISSING_GAME = "找不到作品，文件可能已移动或改名。请从下载目录或新位置重新选择游戏 HTML。"
 CHANGED_GAME = "游戏已移动或内容有变，请重新选择文件。"
+SINGLE_GAME_HINT = "若是单个游戏文件，请确认文件名以 .html 结尾。"
 
 
 class Notice(Exception):
@@ -109,13 +110,13 @@ def _game_hint(path):
     """Use names only to explain a failed validation. Never open another file."""
     name = path.name.lower()
     if name.endswith(".zip"):
-        return "若是 ZIP，请先解压，选择游戏的 index.html。用工坊时先点「下载作品」。"
+        return "若是 ZIP，请先解压，选择游戏的 index.html。用工坊时先点「下载作品」。" + SINGLE_GAME_HINT
     if name == "lab.html" or (name.startswith("mynur-lab-") and name.endswith(".html")):
         return "若是作品工坊，请点「下载作品」后再选游戏 HTML。若是游戏，文件可能损坏，请重新导出。"
     if name in ("00-start.html", "replay.html"):
         return "若是课堂页面，请打开 Lab.html，点「下载作品」后再选游戏。若是游戏，文件可能损坏，请重新导出。"
     if path.suffix.lower() != ".html":
-        return "请选择下载的游戏 HTML。若选的是项目目录，请直接选择其中的原版 index.html。课堂包请先打开 Lab.html 下载作品。"
+        return SINGLE_GAME_HINT + "若选的是项目目录，请直接选择其中的原版 index.html。课堂包请先打开 Lab.html 下载作品。"
     return BAD_GAME
 
 
@@ -129,7 +130,8 @@ def inspect_game(path):
         if exc.code == "template_unavailable":
             raise Notice(INCOMPLETE) from None
         if exc.code == "unsafe_path":
-            raise InvalidGame("请检查文件夹名称，使用不含「..」的完整本地路径。请选择普通目录，避开链接和网络位置。") from None
+            hint = SINGLE_GAME_HINT if path.suffix.lower() != ".html" else ""
+            raise InvalidGame(hint + "请检查文件夹名称，使用不含「..」的完整本地路径。请选择普通目录，避开链接和网络位置。") from None
         raise InvalidGame(_game_hint(path)) from None
     except (FileNotFoundError, NotADirectoryError):
         raise InvalidGame(MISSING_GAME if path.suffix.lower() == ".html" else _game_hint(path)) from None

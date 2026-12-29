@@ -139,6 +139,33 @@ class ConnectTest(unittest.TestCase):
                 self.assertIn(phrase, log)
             probe.assert_not_called()
 
+    def test_single_game_hint_does_not_change_project_or_html_validation(self):
+        downloads = self.root / "downloads"
+        downloads.mkdir()
+        original = self.file.read_bytes()
+        self.assertEqual(connect.inspect_game(self.root / "speed").page, original)
+        for name in ("speed", "我的游戏", "speed.htm", "speed.html.txt", "speed.zip"):
+            with self.subTest(name=name):
+                path = downloads / name
+                path.write_bytes(original)
+                code, log = self.run_cli("--inspect", str(path))
+                self.assertEqual(code, 1)
+                self.assertIn(".html 结尾", log)
+                self.assertNotIn(str(downloads), log)
+        with patch.object(projects, "_load") as load:
+            with self.assertRaises(connect.InvalidGame):
+                connect.inspect_game(downloads / "nul")
+            load.assert_not_called()
+        html = downloads / "speed.HTML"
+        html.hardlink_to(self.file)
+        with self.assertRaises(connect.InvalidGame):
+            connect.inspect_game(html)
+        html.unlink()
+        html.write_bytes(original + b"changed")
+        self.assertEqual(self.run_cli("--inspect", str(html)), (1, connect.BAD_GAME + "\n"))
+        html.write_bytes(original)
+        self.assertEqual(connect.inspect_game(html).page, original)
+
     def test_download_names_only_affect_hints_after_validation(self):
         for template in ("lighthouse", "racer"):
             game = "mynur-" + template
