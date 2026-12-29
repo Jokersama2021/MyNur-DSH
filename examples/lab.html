@@ -474,15 +474,18 @@ noscript { display:block; text-align:center; padding:20px }
     return {hits, at:hits[goal - 1]?.tick ?? null, stars:Math.min(goal, hits.length)};
   }
 
+  const scenarioNames = {
+    racer:{mixed:'混合信号', steady:'稳定信号', poor_quality:'质量不佳', dropout:'信号中断'},
+    lighthouse:{mixed:'综合演示', steady:'稳定信号', poor_quality:'质量较差', dropout:'中途断流'}
+  };
+
   function predict(config) {
     const {hits, at, stars} = forecast(tape, config.threshold, config.goal);
     tape.forEach((frame, index) => {
       bars[index].className = hits.includes(frame) ? 'hit' : frame.score === null ? 'gap' : '';
     });
     graph.style.setProperty('--cut', Math.round(config.threshold * 100) + '%');
-    const names = key === 'racer'
-      ? {mixed:'混合信号', steady:'稳定信号', poor_quality:'质量不佳', dropout:'信号中断'}
-      : {mixed:'综合演示', steady:'稳定信号', poor_quality:'质量较差', dropout:'中途断流'};
+    const names = scenarioNames[key];
     setText(byId('scenarioName'), names.mixed);
     setText(byId('advice'), sliderAdvice(games[key].data.scenarios, config, names));
     const limit = sliderLimit(tape, config.goal);
@@ -621,6 +624,12 @@ noscript { display:block; text-align:center; padding:20px }
     question.tabIndex = question.scrollHeight > question.clientHeight ? 0 : -1;
   });
 
+  function precisePercent(level) {
+    return level.toLocaleString('en-US', {
+      style:'percent', maximumSignificantDigits:17, notation:level > 0 && level < 1e-6 ? 'scientific' : 'standard'
+    });
+  }
+
   function replaceDraft(next, config, {reset = false, project = false} = {}) {
     const game = games[next];
     const percent = nearestPercent(config.threshold);
@@ -633,6 +642,8 @@ noscript { display:block; text-align:center; padding:20px }
       game.lastTitle = game.data.config.title;
       select(next);
       if (!validTitle(config.title)) message('已打开旧版作品。请先补上可见标题，再下载新作品。', true);
+      else if (convert) message('已复制「' + config.title + '」，门槛从 ' + precisePercent(originalLevel)
+        + ' 取整为 ' + percent + '%。原项目不变。要保留副本，请下载作品。');
       else if (project) message('已复制「' + config.title + '」的设置。下载会生成新作品，原项目不变。');
       else if (!reset) message('已打开「' + config.title + '」。继续修改后可下载新作品。');
     };
@@ -647,12 +658,10 @@ noscript { display:block; text-align:center; padding:20px }
       ? '用 ' + percent + (unsaved ? '% 替换草稿？' : '% 继续编辑？') : '替换这份草稿？';
     byId('compare').hidden = !convert;
     if (convert) {
-      byId('trial').textContent = '合成试跑 · 目标 ' + config.goal + ' 星';
+      byId('trial').textContent = scenarioNames[next].mixed + ' · 目标 ' + config.goal + ' 星';
       for (const [group, level] of [['before', originalLevel], ['after', config.threshold]]) {
         const {at, stars} = forecast(game.data.scenarios.mixed, level, config.goal);
-        byId(group + '-level').textContent = level.toLocaleString('en-US', {
-          style:'percent', maximumSignificantDigits:17, notation:level > 0 && level < 1e-6 ? 'scientific' : 'standard'
-        });
+        byId(group + '-level').textContent = precisePercent(level);
         byId(group + '-result').textContent = at ? '第 ' + at + ' 秒达标' : '最多 ' + stars + ' 星';
       }
     }

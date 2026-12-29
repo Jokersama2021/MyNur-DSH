@@ -120,6 +120,14 @@ def _check_goal(level, goal, code):
         raise ToolError(code, "goal 需为 1 到 20 的整数。")
 
 
+def check_game_preview(preview):
+    """Validate just the overrides. Saved values are checked when loading the game."""
+    if not isinstance(preview, dict) or preview.keys() - {"threshold", "goal"}:
+        raise ToolError("invalid_preview", "preview 只接受临时门槛 threshold 和目标星数 goal。")
+    _check_goal(preview.get("threshold", DEFAULTS["threshold"]), preview.get("goal", DEFAULTS["goal"]),
+                "invalid_preview")
+
+
 def _config(template_id, options, *, reopening=False):
     if not isinstance(template_id, str) or template_id not in TITLES:
         raise ToolError("invalid_template", "请选择 lighthouse 或 racer。")
@@ -365,10 +373,7 @@ def run_tool(root: Path, name: str, args: dict) -> dict:
             if scenario not in (*SCENARIOS, "all"):
                 raise ToolError("invalid_scenario", "请选 mixed、steady、poor_quality、dropout，或用 all 对照四种场景。")
             preview = args.get("preview", {})
-            if not isinstance(preview, dict) or preview.keys() - {"threshold", "goal"}:
-                raise ToolError("invalid_preview", "preview 只接受临时门槛 threshold 和目标星数 goal。")
-            _check_goal(preview.get("threshold", config["threshold"]), preview.get("goal", config["goal"]),
-                        "invalid_preview")
+            check_game_preview(preview)
             result.update(simulate(scenario, config["threshold"], config["goal"], preview=preview))
         else:
             result["valid"] = True

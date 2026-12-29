@@ -314,6 +314,7 @@ try {
   await file.setInputFiles({...index,
     buffer:Buffer.from(index.buffer.toString().replace('"threshold":0.81', '"threshold":0.818'))});
   await page.locator('#confirm').waitFor();
+  assert.match(await text('#trial'), /综合演示.*目标 5 星/);
   assert.match(await text('#question'), /原作\s+81\.8%.*第 22 秒达标/);
   assert.match(await text('#question'), /副本\s+82%.*第 23 秒达标/);
   await page.keyboard.press('Escape');
@@ -324,6 +325,10 @@ try {
   assert.match(await text('#question'), /原草稿/);
   await enter('#replace');
   assert.equal(await text('#percent'), '77%');
+  const rounded = await text('#notice');
+  assert.match(rounded, /76\.5%.*取整.*77%/);
+  assert.match(rounded, /原项目不变/);
+  assert.match(rounded, /下载/);
   const edited = await download();
   assert.deepEqual(edited.buffer, Buffer.from(work.buffer.toString().replace('"threshold":0.81', '"threshold":0.77')));
   await file.setInputFiles(edited);
@@ -344,6 +349,8 @@ try {
         buffer:Buffer.from(index.buffer.toString().replace('"threshold":0.81', '"threshold":' + value))});
       await page.locator('#confirm').waitFor();
       if (value.startsWith('0.84')) {
+        // The incoming lighthouse's mixed scenario, even with the racer active.
+        assert.match(await text('#trial'), /综合演示.*目标 5 星/);
         assert.equal(await text('#before-level'), value === '0.8400001' ? '84.00001%' : '84.00000000000001%');
         assert.equal(await text('#before-result'), '最多 4 星');
         assert.equal(await text('#after-level'), '84%');

@@ -68,6 +68,8 @@ class Game:
     title: str
     summary: str
     forecast: tuple[tuple[str, str], ...]
+    preview_summary: str = ""
+    preview_forecast: tuple[tuple[str, str], ...] = ()
 
     def verify(self):
         """Check before discovery. GameServer also checks before binding."""
@@ -120,8 +122,29 @@ def _game_hint(path):
     return BAD_GAME
 
 
-def inspect_game(path):
+def _settings(level, goal):
+    # Scaling the shortest round-trip decimal keeps adjacent thresholds distinct.
+    percentage = Decimal(str(abs(level))).scaleb(2).normalize()
+    target = format(percentage, "E" if 0 < level < 1e-6 else "f")
+    return f"门槛 {target}% · 目标 {goal} 星"
+
+
+def _forecast(results):
+    report = []
+    for key, label in SCENES.items():
+        run = results[key]
+        outcome = f"第 {run['completed_at']} 秒达标" if run["completed"] else f"仅得 {run['stars']} 星"
+        report.append((label, outcome))
+    return tuple(report)
+
+
+def inspect_game(path, *, preview=None):
     """Check and re-render the installed template. Do not load any user code."""
+    if preview is not None:
+        try:
+            projects.check_game_preview(preview)
+        except AttributeError:
+            raise Notice(INCOMPLETE) from None
     try:
         path = Path(path).absolute()
         project, template, config = projects.load_game(path)
@@ -140,20 +163,23 @@ def inspect_game(path):
             raise InvalidGame(UNREADABLE_GAME) from None
         raise InvalidGame(BAD_GAME) from None
     level, goal = config["threshold"], config["goal"]
-    # Scaling the shortest round-trip decimal keeps adjacent thresholds distinct.
-    percentage = Decimal(str(abs(level))).scaleb(2).normalize()
-    target = format(percentage, "E" if 0 < level < 1e-6 else "f")
-    summary = f"{projects.TITLES[template]} · {project} · 门槛 {target}% · 目标 {goal} 星"
-    report = []
-    for key, label in SCENES.items():
-        run = simulate(key, level, goal)
-        outcome = f"第 {run['completed_at']} 秒达标" if run["completed"] else f"仅得 {run['stars']} 星"
-        report.append((label, outcome))
+    summary = f"{projects.TITLES[template]} · {project} · {_settings(level, goal)}"
     title = config["title"]
     if not projects.has_title_ink(title):
         title = f"未命名的{projects.TITLES[template]}"
         summary += "。建议先在作品工坊重新编辑标题。"
-    return Game(path, page, title, summary, tuple(report))
+    # Only compare outcomes. Keep the verified page and its settings intact.
+    try:
+        run = simulate("all", level, goal, preview=preview)
+        report = _forecast(run["results"])
+        if not preview:
+            return Game(path, page, title, summary, report)
+        trial = run["preview"]
+        return Game(path, page, title, summary, report, _settings(trial["threshold"], trial["goal"]),
+                    _forecast(trial["results"]))
+    except (KeyError, TypeError):
+        # A partial update may leave an older signals module without previews.
+        raise Notice(INCOMPLETE) from None
 
 
 def discover():
@@ -248,6 +274,10 @@ def show_report(game):
     print("36 秒合成试跑 · 不代表真实信号表现")
     for label, outcome in game.forecast:
         print(label, outcome, sep="  ")
+    if game.preview_summary:
+        print(f"临时试算 · {game.preview_summary} · 原文件不变")
+        for label, outcome in game.preview_forecast:
+            print(label, outcome, sep="  ")
 
 
 def _choose_game(path):
@@ -303,6 +333,27 @@ class _Parser(argparse.ArgumentParser):
         self.exit(2, '请只选一种模式，含空格的路径要加双引号。例如 python connect.py --inspect "我的游戏.html"\n')
 
 
+def _preview_args(parser, args):
+    if not (args.preview_threshold or args.preview_goal):
+        return None
+    if not args.inspect:
+        parser.exit(2, "试算参数只能与 --inspect 一起使用。\n")
+    preview = {}
+    try:
+        for key, values, convert in (("threshold", args.preview_threshold, float), ("goal", args.preview_goal, int)):
+            if values:
+                if len(values) != 1 or "_" in values[0]:
+                    raise ValueError
+                preview[key] = convert(values[0])
+        # Validate before opening a file. Omitted values come from the game.
+        projects.check_game_preview(preview)
+    except AttributeError:
+        parser.exit(1, INCOMPLETE + "\n")
+    except (ValueError, projects.ToolError):
+        parser.exit(2, "--preview-threshold 需为 0 到 1 的数字，--preview-goal 需为 1 到 20 的整数。每项只填一次。\n")
+    return preview
+
+
 def main(argv=None):
     parser = _Parser(prog="connect.py", description="用 MyNur Studio 的本机 LSL 玩自己的游戏。", allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
@@ -310,8 +361,13 @@ def main(argv=None):
     mode.add_argument("--inspect", action="store_true", help="只核对游戏并试跑合成输入")
     mode.add_argument("--text", action="store_true", help="在终端按编号选择")
     mode.add_argument("--gui", action="store_true", help="打开本机选择窗口")
+    parser.add_argument("--preview-threshold", action="append", metavar="LEVEL",
+                        help="仅限 --inspect，临时得星门槛 0 到 1，例如 0.84")
+    parser.add_argument("--preview-goal", action="append", metavar="STARS",
+                        help="仅限 --inspect，临时目标 1 到 20 星，未指定的设置沿用原作")
     parser.add_argument("game", nargs="?", metavar="GAME", help="工坊下载的游戏、项目的 index.html 或游戏目录")
     args = parser.parse_args(argv)
+    preview = _preview_args(parser, args)
     if args.inspect and not args.game:
         parser.exit(2, "--inspect 需要游戏 HTML 或项目目录。\n")
     if args.check and args.game:
@@ -322,7 +378,7 @@ def main(argv=None):
         if args.check:
             check()
         elif args.inspect:
-            show_report(inspect_game(args.game))
+            show_report(inspect_game(args.game, preview=preview))
         elif (not args.gui and not args.text and not no_streams
               and (sys.stdin is None or not sys.stdin.isatty())):
             parser.print_help(file=sys.stdout if sys.stdout is not None else sys.stderr)

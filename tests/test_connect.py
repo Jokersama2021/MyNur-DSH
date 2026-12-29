@@ -60,6 +60,72 @@ class ConnectTest(unittest.TestCase):
             probe.assert_not_called()
             host.assert_not_called()
 
+    def test_preview_keeps_saved_forecast_and_matches_project_simulation(self):
+        with patch.object(connect, "list_sources") as probe, patch.object(connect, "GameServer") as host:
+            for template in projects.TITLES:
+                project_id = "demo_" + template
+                projects.run_tool(self.root, "create_project", {
+                    "project_id": project_id, "template_id": template,
+                    "config": {"threshold": 0.8400001, "goal": 6},
+                })
+                self.file.write_bytes((self.root / project_id / "index.html").read_bytes())
+                before = self.file.read_bytes(), self.file.stat().st_mtime_ns
+                saved = connect.inspect_game(self.file)
+                self.assertIn("84.00001%", saved.summary)
+                self.assertEqual(dict(saved.forecast)["综合"], "仅得 4 星")
+                for preview in ({"threshold": 0}, {"goal": 20}, {"threshold": 0.84, "goal": 5}):
+                    with self.subTest(template=template, preview=preview):
+                        checked = connect.inspect_game(self.file, preview=preview)
+                        for key in ("page", "summary", "forecast"):
+                            self.assertEqual(getattr(checked, key), getattr(saved, key))
+                        trial = projects.run_tool(self.root, "simulate_project", {
+                            "project_id": project_id, "scenario": "all", "preview": preview,
+                        })["preview"]
+                        self.assertIn(f"目标 {trial['goal']} 星", checked.preview_summary)
+                        self.assertEqual([name for name, _ in checked.preview_forecast], list(connect.SCENES.values()))
+                        for key, name in connect.SCENES.items():
+                            outcome = trial["results"][key]
+                            text = (f"第 {outcome['completed_at']} 秒达标" if outcome["completed"]
+                                    else f"仅得 {outcome['stars']} 星")
+                            self.assertEqual(dict(checked.preview_forecast)[name], text)
+                args = ("--inspect", str(self.file))
+                code, original = self.run_cli(*args)
+                self.assertEqual(code, 0)
+                self.assertNotIn("临时试算", original)
+                code, both = self.run_cli(*args, "--preview-threshold", "0.84", "--preview-goal", "5")
+                self.assertEqual(code, 0)
+                self.assertTrue(both.startswith(original))
+                self.assertIn("临时试算 · 门槛 84% · 目标 5 星 · 原文件不变", both)
+                self.assertIn("综合  第 26 秒达标", both)
+                self.assertEqual((self.file.read_bytes(), self.file.stat().st_mtime_ns), before)
+            probe.assert_not_called()
+            host.assert_not_called()
+
+    def test_invalid_preview_never_opens_a_file_or_starts_a_session(self):
+        for change in ([], {"goal": True}, {"threshold": float("nan")}, {"title": "other"}):
+            with self.subTest(change=change), self.assertRaises(projects.ToolError) as caught:
+                connect.inspect_game(self.file, preview=change)
+            self.assertEqual(caught.exception.code, "invalid_preview")
+        level, goal = "--preview-threshold", "--preview-goal"
+        args = ("--inspect", "private-game.html")
+        cases = [
+            ("--text", goal, "5"), ("--gui", level, "0.8"), ("--check", goal, "1"),
+            (*args, goal, "1", goal, "2"), (*args, level, "0.5", level, "0.1"),
+            (*args, goal, "0"), (*args, goal, "21"), (*args, goal, "1.5"),
+            (*args, level, "nan"), (*args, level, "inf"), (*args, level, "-0.1"),
+            (*args, level, "1.01"), (*args, level, "private-value"),
+        ]
+        with patch.object(connect, "inspect_game") as read, patch.object(connect, "list_sources") as probe:
+            for options in cases:
+                with self.subTest(options=options), redirect_stderr(StringIO()) as err:
+                    with self.assertRaises(SystemExit) as caught:
+                        connect.main(options)
+                    self.assertEqual(caught.exception.code, 2)
+                    self.assertNotIn("private", err.getvalue())
+                    self.assertIn("--", err.getvalue())
+            read.assert_not_called()
+            probe.assert_not_called()
+
     def test_exact_thresholds_and_legacy_pages_share_only_verified_settings(self):
         for template in projects.TITLES:
             head, tail = projects._template(template)
