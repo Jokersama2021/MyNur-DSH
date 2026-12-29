@@ -7,10 +7,12 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import server
+import projects
 
 
 class Setup(unittest.TestCase):
@@ -39,6 +41,81 @@ class Setup(unittest.TestCase):
         self.run_cli("--check", "--output-root", str(self.root), success=False)
         self.run_cli("--print-config", "json", "--output-root", "relative", success=False)
         self.assertEqual(list(self.base.iterdir()), [])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows output paths")
+    def test_invalid_components_are_rejected_before_access(self):
+        names = ("NUL", "prn.txt", "Aux .log", "CON", "CONIN$", "conout$.txt", "COM1",
+                 "lpt9.dat", "CoM¹", "LPT²", "COM³.log", "end.", "space ", "bad\x01name",
+                 "x" * 256, "🎮" * 128)
+        paths = [self.root / name / "child" for name in names]
+        paths.extend(self.root / ("bad" + ch + "name") for ch in '<>:"|?*')
+        paths.append(Path(r"\\example.invalid\share\folder"))
+        with patch.object(projects, "_check_directory", side_effect=AssertionError("unexpected access")):
+            for path in paths:
+                with self.subTest(path=path):
+                    with self.assertRaises(projects.ToolError) as caught:
+                        server._configuration("json", path)
+                    self.assertEqual(caught.exception.code, "unsafe_path")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows output paths")
+    def test_missing_drive_is_not_a_creatable_folder(self):
+        drive = Path(self.root.anchor)
+        check_directory = projects._check_directory
+
+        def missing_drive(directory):
+            if directory == drive:
+                raise FileNotFoundError
+            check_directory(directory)
+
+        with patch.object(projects, "_check_directory", side_effect=missing_drive) as check, \
+                patch.object(Path, "mkdir") as mkdir:
+            for flavor in ("codex", "json"):
+                with self.assertRaises(projects.ToolError) as caught:
+                    server._configuration(flavor, self.root)
+                self.assertEqual(caught.exception.code, "unsafe_path")
+                check.assert_called_with(drive)
+            data = server.call_tool(self.root, "create_project", {"project_id": "test"})["structuredContent"]
+            self.assertEqual(data["error"]["code"], "unsafe_path")
+            mkdir.assert_not_called()
+
+        # A missing child on a present drive is created only on the first write.
+        server._configuration("json", self.root)
+        self.assertFalse(self.root.exists())
+        data = server.call_tool(self.root, "create_project", {"project_id": "test"})["structuredContent"]
+        self.assertTrue(data["ok"], data)
+        self.assertTrue((self.root / "test" / "index.html").is_file())
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows output paths")
+    def test_bad_leaf_cannot_print_config_or_create_parent(self):
+        for parent in (self.base, self.root):
+            bad = parent / "private?name"
+            for flavor in ("codex", "json"):
+                result = subprocess.run([*self.cmd, "--print-config", flavor, "--output-root", str(bad)],
+                                        cwd=self.base, capture_output=True, timeout=10)
+                self.assertEqual((result.returncode, result.stdout), (2, b""))
+                self.assertNotIn(b"private", result.stderr)
+                self.assertNotIn(b"Traceback", result.stderr)
+            for tool in ("validate_project", "create_project", "validate_ssvep_project", "create_ssvep_project"):
+                data = server.call_tool(bad, tool, {"project_id": "test"})["structuredContent"]
+                self.assertEqual(data["error"]["code"], "unsafe_path")
+                self.assertNotIn("private", data["error"]["message"])
+        self.assertFalse(self.root.exists())
+
+    def test_valid_output_names_remain_available(self):
+        path = self.root / "com0" / "LPT10" / "auxiliary" / "研究.数据"
+        if sys.platform != "win32":
+            path /= "aux:trial?"
+        self.run_cli("--print-config", "json", "--output-root", str(path))
+        for tool in ("create_project", "validate_project"):
+            data = server.call_tool(path, tool, {"project_id": "test"})["structuredContent"]
+            self.assertTrue(data["ok"], data)
+
+    def test_configuration_does_not_report_os_paths(self):
+        with patch.object(projects, "_check_root", side_effect=PermissionError("private-path")):
+            with self.assertRaises(projects.ToolError) as caught:
+                server._configuration("codex", self.root)
+        self.assertEqual(caught.exception.code, "io_error")
+        self.assertNotIn("private-path", str(caught.exception))
 
     def test_generated_client_configs_match_and_launch(self):
         args = ("--output-root", str(self.root))

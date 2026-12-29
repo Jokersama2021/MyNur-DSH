@@ -1,14 +1,23 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { delimiter, isAbsolute, join, parse } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const name = 'mynur-games'
 export const inject = ['mcpManager']
 
+function fullyQualified(value) {
+  // On Windows isAbsolute also accepts paths rooted on the current drive.
+  return typeof value === 'string' && isAbsolute(value) &&
+    (process.platform !== 'win32' || parse(value).root.length > 1)
+}
+
 function absolute(value, setting) {
-  if (typeof value !== 'string' || !isAbsolute(value)) {
-    throw new Error(`MyNur: ${setting} must be an absolute path.`)
+  if (!fullyQualified(value)) {
+    throw new Error(`MyNur: ${setting} must be a fully qualified absolute path.`)
+  }
+  if (setting === 'outputRoot' && process.platform === 'win32' && !/^[A-Za-z]:[\\/]/.test(value)) {
+    throw new Error('MyNur: outputRoot must be a local absolute path with a drive letter.')
   }
   return value
 }
@@ -18,7 +27,7 @@ function interpreter(python) {
   if (process.platform !== 'win32') return ['python3']
   // Prefer the Windows launcher to the Store's python.exe alias.
   const launcher = (process.env.PATH || '').split(delimiter)
-    .filter(isAbsolute).map(dir => join(dir, 'py.exe')).find(file => existsSync(file))
+    .filter(fullyQualified).map(dir => join(dir, 'py.exe')).find(file => existsSync(file))
   return launcher ? [launcher, '-3'] : ['python.exe']
 }
 

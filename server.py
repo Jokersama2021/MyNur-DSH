@@ -266,6 +266,8 @@ def _configuration(flavor, root):
     except FileNotFoundError:
         # Creation belongs to create_project, not to setup or discovery.
         pass
+    except OSError:
+        raise ToolError("io_error", "无法核对作品目录，请检查本地路径和访问权限。") from None
     command = sys.executable
     args = ["-I", "-B", "-X", "utf8", str(Path(__file__).resolve()), "--output-root", str(root)]
     if flavor == "codex":

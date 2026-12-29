@@ -14,6 +14,8 @@ DEFAULTS = {"threshold": 0.6, "goal": 5, "palette": "aurora"}
 PALETTES = ("aurora", "sunset")
 ID_PATTERN = r"^[a-z][a-z0-9_-]{0,39}$"
 _RESERVED = re.compile(r"con|prn|aux|nul|com[0-9]|lpt[0-9]")
+# Output folders follow Windows filename rules, independently of project IDs.
+_WINDOWS_DEVICE = re.compile(r"CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]", re.I | re.ASCII)
 _TEMPLATES = Path(__file__).resolve().parent / "templates"
 _MARKER = b"__MYNUR_DATA__"
 _MAX_TEMPLATE = 2 * 1024 * 1024
@@ -126,14 +128,23 @@ def _check_directory(directory):
 def _check_root(root, create):
     # Only the human-supplied launch argument can set this boundary.
     if (not root.is_absolute() or ".." in root.parts or root == root.parent
-            or (os.name == "nt" and (root.drive.startswith("\\\\")
-                                     or any(part.endswith((" ", ".")) or ":" in part
-                                            for part in root.parts[1:])))):
+            or (os.name == "nt" and not re.fullmatch(r"[a-zA-Z]:", root.drive))):
         raise ToolError("unsafe_path", "请指定本地独立输出目录的绝对路径。")
+    # Validate even the parts after a missing parent, before any lookup or mkdir.
+    if os.name == "nt":
+        for part in root.parts[1:]:
+            # Windows counts UTF-16 code units, so a supplementary character takes two.
+            if len(part.encode("utf-16-le", errors="surrogatepass")) > 255 * 2:
+                raise ToolError("unsafe_path", "Windows 目录名过长，请缩短单个文件夹的名称。")
+            if (part.endswith((" ", ".")) or re.search(r'[<>:"|?*\x00-\x1f]', part)
+                    or _WINDOWS_DEVICE.fullmatch(part.partition(".")[0].rstrip(" "))):
+                raise ToolError("unsafe_path", "请使用有效的 Windows 目录名，避开非法字符、末尾空格或句点和设备保留名。")
     for directory in (*reversed(root.parents), root):
         try:
             _check_directory(directory)
         except FileNotFoundError:
+            if os.name == "nt" and directory == directory.parent:
+                raise ToolError("unsafe_path", "找不到作品目录所在的驱动器，请检查盘符。") from None
             if not create:
                 raise
             directory.mkdir(mode=0o700, exist_ok=True)
@@ -231,11 +242,16 @@ def _load_html(path, expected_id=None):
     html = html.replace(b"\r\n", b"\n")
     # Do not scrape arbitrary script text. Match the installed template and
     # reconstruct its complete expected payload, including all synthetic frames.
-    available = False
+    incomplete = False
     for template_id in TITLES:
         try:
             prefix, suffix = _template(template_id)
-            available = True
+        except ToolError:
+            # Only a missing or unreadable installed template is a package
+            # error. Another template may still verify the selected work.
+            incomplete = True
+            continue
+        try:
             if not html.startswith(prefix):
                 continue
             precise = not html.endswith(suffix)
@@ -259,8 +275,8 @@ def _load_html(path, expected_id=None):
                 return project_id, template_id, config
         except (ValueError, RecursionError, ToolError):
             continue
-    if not available:
-        raise ToolError("template_unavailable", "未找到可用模板，请检查插件安装目录。")
+    if incomplete:
+        raise ToolError("template_unavailable", "游戏模板缺失或格式不正确，请检查插件安装目录。")
     raise ToolError("invalid_project", "内容与已安装模板或合成规则不一致，请核对作品和插件版本。")
 
 
