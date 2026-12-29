@@ -1,21 +1,81 @@
-// node tests/harness-smoke.mjs [npm project containing @deepseek-ai/dsh] [installed plugin directory]
+// node tests/harness-smoke.mjs [npm project containing @deepseek-ai/dsh] [installed plugin directory] [unpacked MCP directory]
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 const host = createRequire(resolve(process.argv[2] ?? '.', 'package.json'))
 const entry = host.resolve(resolve(process.argv[3] ?? join(import.meta.dirname, '..')))
+const mcp = process.argv[4]
+if (mcp !== undefined) assert.ok(mcp.trim(), 'Supply the unpacked MCP directory or omit the third argument')
 const { Context } = host('@deepseek-ai/cordis')
 const { NativeToolRegistry } = host('@deepseek-ai/dsh-tools/pipeline')
 const prefix = 'mcp__mynur__'
+const comparison = { scenario: 'all', preview: { threshold: 0.85 } }
 const names = [
   'create_project', 'create_ssvep_project', 'list_templates', 'rehearse_experiment',
   'simulate_project', 'simulate_ssvep_project', 'validate_project', 'validate_ssvep_project',
 ]
+
+async function checkSharedProjects(output, game, trial, call) {
+  // Reuse the plugin's Python selection (including py.exe -3) and replace only the server.
+  const { apply } = await import(pathToFileURL(entry))
+  let server
+  apply({
+    mcpManager: { register: (_, options) => { server = options } },
+    inject() {},
+  }, { outputRoot: output })
+  const index = server.args.indexOf(join(dirname(entry), 'server.py'))
+  assert.notEqual(index, -1)
+  server.args[index] = resolve(mcp, 'server.py')
+
+  // Call the unpacked server directly, outside the DSH tool registry.
+  const sdk = createRequire(host.resolve('@deepseek-ai/dsh-mcp-manager'))
+  const { Client } = sdk('@modelcontextprotocol/client')
+  const { StdioClientTransport } = sdk('@modelcontextprotocol/client/stdio')
+  const client = new Client({ name: 'mynur-smoke', version: '1' })
+  const reader = { project_id: 'book' }
+  const all = { ...reader, scenario: 'all' }
+  const snapshot = async project => {
+    const files = await readdir(join(output, project.project_id), { recursive: true, withFileTypes: true })
+    const data = new Map()
+    for (const file of files.filter(f => f.isFile())) {
+      const path = join(file.parentPath, file.name)
+      data.set(path, await readFile(path))
+    }
+    return data
+  }
+  try {
+    const original = await snapshot(game)
+    await client.connect(new StdioClientTransport({ command: server.command, args: server.args }))
+    const direct = async (name, args) => {
+      const result = await client.callTool({ name, arguments: args })
+      assert.equal(result.structuredContent?.ok, true, name)
+      return result.structuredContent
+    }
+    const project_id = game.project_id
+    assert.equal((await direct('validate_project', { project_id })).valid, true)
+    assert.deepEqual(await direct('simulate_project', { project_id, scenario: 'all' }), game)
+    assert.deepEqual(await direct('simulate_project', { project_id, ...comparison }), trial)
+    await direct('create_ssvep_project', { ...reader, preset: 'reader' })
+    const before = await snapshot(reader)
+    const checked = await call('validate_ssvep_project', reader)
+    assert.equal(checked.valid, true)
+    assert.equal(checked.controller, 'reader')
+    const demo = await call('simulate_ssvep_project', all)
+    assert.equal(demo.controller_executed, false)
+    assert.equal(demo.device_checked, false)
+    assert.equal(demo.assessment.passed, true)
+    assert.deepEqual(demo, await direct('simulate_ssvep_project', all))
+    assert.deepEqual(await snapshot(reader), before)
+    assert.deepEqual(await snapshot(game), original)
+  } finally {
+    await client.close()
+  }
+}
 
 test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout: 30_000 }, async t => {
   const ctx = new Context()
@@ -92,6 +152,24 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
       assert.deepEqual(Object.keys(summary).sort(), ['completed', 'completed_at', 'stars'])
     }
     assert.deepEqual(all.results.mixed, { stars, completed, completed_at })
+    assert.ok(!('preview' in mixed) && !('preview' in all))
+    assert.equal(all.template_id, template_id)
+    assert.deepEqual(all.config, config)
+    const trial = await call('simulate_project', { project_id, ...comparison })
+    const win = { stars: 5, completed: true, completed_at: 25 }
+    const results = {
+      mixed: { stars: 4, completed: false, completed_at: null }, steady: win, poor_quality: win, dropout: win,
+    }
+    assert.deepEqual(trial, { ...all, preview: { threshold: 0.85, goal: 5, results } })
+    const shorter = await call('simulate_project', { project_id, preview: { goal: 3 } })
+    assert.deepEqual(shorter, { ...mixed, preview: {
+      threshold: 0.6, goal: 3, stars: 3, completed: true, completed_at: 7,
+    } })
+    assert.equal(await readFile(page, 'utf8'), html, `Preview modified ${project_id}`)
+    if (mcp && project_id === 'harbor') {
+      await checkSharedProjects(output, all, trial, call)
+      t.diagnostic('DSH and unpacked MCP shared an unchanged game and reader')
+    }
     await call('create_project', { ...args, config: { ...config, title: '另一项目' } }, 'MCP_TOOL_ERROR')
     assert.equal(await readFile(page, 'utf8'), html, `Duplicate creation modified ${project_id}`)
     t.diagnostic(`${template_id} validated, simulated ${frames.length} frames and rejected duplicate creation`)

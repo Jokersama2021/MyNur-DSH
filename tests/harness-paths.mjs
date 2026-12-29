@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { apply } from '../index.js'
 
 const windows = process.platform === 'win32'
-const python = windows ? 'C:\\开发 工具\\python.exe' : '/开发 工具/python3'
+const tools = mkdtempSync(join(tmpdir(), 'MyNur 开发 工具 (2) '))
+after(() => rmSync(tools, { recursive: true }))
+const python = join(tools, windows ? 'custom-wrapper.exe' : 'custom-wrapper')
+writeFileSync(python, '')
 const outputRoot = windows ? 'D:/我的 作品 (2)' : '/我的 作品 (2)'
 
 function register(config, env = {}, applyPlugin = apply) {
@@ -41,11 +44,53 @@ test('preserve paths as single arguments and prefer config over environment', ()
 })
 
 test('preserve literal punctuation outside complete DSH placeholders', () => {
-  const dir = join(outputRoot, "中文 #1 & A's (2) $ {SAMPLE} ${unfinished")
-  const command = join(dir, 'python')
+  const dir = join(tools, "中文 #1 & A's (2) $ {SAMPLE} ${unfinished")
+  mkdirSync(dir)
+  const command = join(dir, windows ? 'python.cmd' : 'python')
+  writeFileSync(command, '')
   const server = register({ python: command, outputRoot: dir })
   assert.equal(server.command, command)
   assert.equal(server.args.at(-1), dir)
+})
+
+test('reject a missing local interpreter before registration without exposing its path', () => {
+  const missing = join(tools, 'private-missing.exe')
+  for (const run of [
+    () => register({ python: missing }),
+    () => register({}, { MYNUR_HARNESS_PYTHON: missing }),
+  ]) {
+    assert.throws(run, error => error.message.includes('MYNUR_HARNESS_PYTHON') &&
+      !/private-missing/.test(error.message + error.stack))
+  }
+  assert.throws(() => register({ python: join(tools, '${private}.exe') }),
+    error => error.message.includes('template') && !error.message.includes('private'))
+})
+
+test('reject a directory as the explicit interpreter', () => {
+  for (const name of ['private-folder.exe', 'private-folder']) {
+    const dir = join(tools, name)
+    mkdirSync(dir)
+    assert.throws(() => register({ python: dir }), error =>
+      error.message.includes('MYNUR_HARNESS_PYTHON') && !error.message.includes('private-folder'))
+  }
+})
+
+test('allow Windows sibling wrappers without treating PATHEXT entries as paths', { skip: !windows }, () => {
+  const command = join(tools, 'python3.12')
+  writeFileSync(command + '.cmd', '')
+  assert.equal(register({ python: command }, { PATHEXT: '.EXE;.CMD' }).command, command)
+  mkdirSync(command)
+  assert.equal(register({ python: command }, { PATHEXT: '.CMD' }).command, command)
+  writeFileSync(join(command, '.cmd'), '')
+  assert.throws(() => register({ python: command + '\\' }, { PATHEXT: '.CMD' }), /MYNUR_HARNESS_PYTHON/)
+  writeFileSync(command + '.other.cmd', '')
+  writeFileSync(join(command, 'other.cmd'), '')
+  assert.throws(() => register({ python: command }, { PATHEXT: '.\\other.cmd;.other.cmd' }), /MYNUR_HARNESS_PYTHON/)
+})
+
+test('leave extensionless Windows commands to the launcher', { skip: !windows }, () => {
+  const command = python.slice(0, -4)
+  assert.equal(register({ python: command }).command, command)
 })
 
 test('reject DSH placeholders in the plugin installation path before registration', async t => {

@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, isAbsolute, join, parse } from 'node:path'
+import { delimiter, extname, isAbsolute, join, parse } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const name = 'mynur-games'
@@ -31,6 +31,29 @@ function interpreter(python) {
   return launcher ? [launcher, '-3'] : ['python.exe']
 }
 
+function possibleInterpreter(command, allowMissing = false) {
+  try {
+    return !statSync(command).isDirectory()
+  } catch (cause) {
+    return allowMissing || (cause.code !== 'ENOENT' && cause.code !== 'ENOTDIR')
+  }
+}
+
+function checkInterpreter(command) {
+  const windows = process.platform === 'win32'
+  if (command.startsWith('//') || (windows && !/^[A-Za-z]:[\\/]/.test(command))) return
+  // Let Windows resolve an extensionless name, unless it is a known directory.
+  if (possibleInterpreter(command, windows && !extname(command))) return
+  // A dotted command such as python3.12 can still resolve to a sibling wrapper.
+  if (windows && !/[\\/]$/.test(command)) {
+    const extensions = process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD'
+    if (extensions.split(';').some(ext => /^\.[a-z0-9]+$/i.test(ext) && possibleInterpreter(command + ext))) return
+  }
+  const error = new Error('MyNur: Choose an existing interpreter file for python or MYNUR_HARNESS_PYTHON and restart DSH.')
+  error.stack = error.message
+  throw error
+}
+
 export function apply(ctx, config = {}) {
   // Only omitted settings inherit defaults. Never redirect an invalid project path.
   const {
@@ -47,6 +70,7 @@ export function apply(ctx, config = {}) {
       throw new Error(`MyNur: DSH treats \${…} as a template. Choose a path without this pattern for ${setting}.`)
     }
   }
+  if (python !== undefined) checkInterpreter(command)
   // The manager owns the subprocess and removes its tools on plugin disposal.
   ctx.mcpManager.register('mynur', {
     transport: 'stdio',
