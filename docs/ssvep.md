@@ -1,12 +1,15 @@
 # 从模拟控制到自己的实验
 
-进入[生成项目](../starter/README.md)后，先运行 `python selftest.py` 和 `python main.py`。无硬件的开发者可以走完整个合成流程。设备连接、信号质量和外部实验时序需要另行确认。
+进入[生成项目](../starter/README.md)后，先运行 `python selftest.py`。若改过 `controls.py`，请先在本机审阅。审阅前可用 `python main.py --jsonl` 查看合成判定，跳过控制端。
+
+使用原版或已审阅的控制端时，自检通过后可运行 `python main.py` 体验合成演示，无需硬件。实时控制还需另行确认设备连接、信号质量和外部实验时序。
 
 修改 `config.json` 后，运行 `python selftest.py --json`。总结果是 `passed`。分别查看 `scenarios` 下的 `expected`（预期动作）、`commands`（实际动作）和 `issues`（差异）。例如，空闲时程序就算没有报错，也不能发出翻页命令。这个检查不加载控制端代码。
 
 ## 先决定要改什么
 
-- 改参数只动 `config.json`。例如把两个频率映射为上一页和下一页，使用下面的配置，配合[阅读器控制端](../examples/reader/controls.py)。缺省字段会使用默认值。
+- 做翻页器时，优先在源码根目录运行 `python create_ssvep.py book --preset reader --output-root ./games`，再进入 `games/book`。已有同名项目时换个短名，保留原来的 `controls.py`。新项目已配好[阅读器控制端](../examples/reader/controls.py)。
+- 改参数只动 `config.json`。下面是翻页器的最简配置，缺省字段使用默认值。棋盘只换成这份配置会打印翻页命令，不会显示书页。
 - 改软件只动 `controls.py`。新建一个 `Control(config)` 对象，在 `on_command(command)` 更新界面，在 `on_neutral()` 解除持续动作，在 `close()` 清理资源。退出、失联和释放时可能多次调用复位方法。
 - 改范式先用 `experiment.py plan` 输出顺序，查看实际目标后，再写独立的实验呈现程序。现有模板不包含视觉刺激、硬件触发或系统级按键操作。
 
@@ -57,7 +60,7 @@ for rows in steps(config, "sequence"):
 
 ## 做一次可重复的实验
 
-1. **先定标签。** 有已知目标时生成带标记计划。只观察波形特征时加 `--unmarked`，不会给样本猜标签。改变计划或配置后重新生成试次。每条命令使用新的输出文件名，避免混用。
+1. **先定标签。** 有已知目标时生成带标记计划。只观察波形特征时加 `--unmarked`，不会给样本猜标签，跳过验证和拟合。改配置后重建计划，按新计划重新生成试次。每次为 `--out` 选新文件名，后续命令也要引用对应的新文件。
 2. **再试合成输入。** 每个试次由独立生成的合成信号经 CCA 计算出分数，程序只保存计划、来源和分数。它没有验证用户的设备或真实响应。
 3. **按轮验证。** 至少 3 个完整轮次。每次只在其余轮次上计算每类中心，用留出的整轮测试。拒判计为错误。报告列出每折的计数、混淆矩阵、拒判数和各类别召回率。矩阵行为真实标签，列为预测标签。
 4. **再全量拟合。** 模板要求总正确率至少 70%，且每类召回率至少 50%。这是示例门槛，不是科学结论。验证不通过、缺标签、跨轮重复向量、报告与当前配置或数据不一致时停止。模型仅用于离线预测，未自动接管实时控制。
@@ -71,11 +74,18 @@ python experiment.py fit --data synthetic.json --report validation.json --out mo
 
 **把验证结果和实际动作分开看。** `validate` 另列单窗映射一致率，以每个试次通过门槛的最高分目标对照计划标签，拒判计为未命中。如果两个频率接反，监督模型仍可能学会反向映射，而默认控制器会把上一页当成下一页。先核对目标频率、命令和试次顺序，再另测连续确认、断流和实际动作。
 
-在四目标项目中运行 `python experiment.py predict --model model.json --scores 0.1 0.2 0.8 0.03`。这些是各目标的分数，不是原始电压。预测只输出文字。模型摘要用于发现意外变化，不能证明试次来源或真实独立性。实际实验须自行保证各轮没有重复记录、重叠窗口或同一数据的变体，调参后另留独立数据评估。
+拟合通过后，按配置中的频率顺序为每个目标提供一个分数，选择对应的命令。
+
+- 双目标翻页器用 `python experiment.py predict --model model.json --scores 0.1 0.8`。
+- 四目标棋盘用 `python experiment.py predict --model model.json --scores 0.1 0.2 0.8 0.03`。
+
+这些是各目标的分数，不是原始电压。预测只输出文字。模型摘要用于发现意外变化，不能证明试次来源或真实独立性。实际实验须自行保证各轮没有重复记录、重叠窗口或同一数据的变体，调参后另留独立数据评估。
 
 ## 接入已经准备好的实验
 
 **只在正常采集时接收。** 阻抗测试波也可能命中目标。测阻抗前退出接收程序，恢复正常采集后再预检。部分版本的流没有模式标记，单靠分数和来源 ID 无法判断是否正在测阻抗。
+
+首次查找来源前，在生成项目目录中激活虚拟环境，运行 `python -m pip install -r requirements-live.txt`，并确保能加载 liblsl。仅做合成演练可跳过。
 
 在 `python main.py --list-sources` 的结果中核对实际采样率和通道名。示例默认 250 Hz。若来源显示 500 Hz，将 `sample_rate_hz` 改为 500。若为 125 Hz，步长 0.5 秒对应 62.5 点，可改为 0.2 秒，对应 25 点。
 
@@ -86,13 +96,16 @@ python experiment.py fit --data synthetic.json --report validation.json --out mo
 | 3. 开启共享 | 操作者在可信网络 | 只分享必要的通道，在本机运行 `python main.py --list-sources` 核对来源 |
 | 4. 接收预检 | 项目终端 | `python experiment.py check --source-id "SOURCE_ID"` 能收到一整窗连续、及时、数值合格的样本 |
 | 5. 逐试次采集 | 操作者和外部范式 | 核对每一项外部目标后再确认。程序重新订阅并计算一窗分数，缺步、中断或取消不交付部分试次 |
-| 6. 验证和拟合 | 项目终端 | 仅使用本批带标记试次。换参数、数据或通道后重做验证 |
+| 6. 验证和拟合 | 项目终端 | 仅使用本批带标记试次及其通过验证的报告，不混用旧报告 |
 | 7. 结束 | 操作者 | 停止订阅，关闭 Studio 的 LSL 共享，妥善保存或按需删除实验文件 |
 
-在虚拟环境安装 `python -m pip install -r requirements-live.txt`，并确保能加载 liblsl。`SOURCE_ID` 只在本机替换。接收器拒绝找不到或重复的来源 ID，并按通道名和采样率核对。不要把来源、参与者信息、试次、分数或模型传入对话。LSL 可能被同一网络中的其他接收器发现。
+`SOURCE_ID` 只在本机替换。接收器拒绝找不到或重复的来源 ID，并按通道名和采样率核对。不要把来源、参与者信息、试次、分数或模型传入对话。LSL 可能被同一网络中的其他接收器发现。
+
+预检通过后，按当前配置新建带标记计划。若采样率、通道或其他配置改变，请重新预检、建计划并采集。每次使用新的输出文件名。
 
 ```sh
-python experiment.py collect --plan plan.json --source-id "SOURCE_ID" --out local.json
+python experiment.py plan --out live-plan.json
+python experiment.py collect --plan live-plan.json --source-id "SOURCE_ID" --out local.json
 python experiment.py validate --data local.json --out local-validation.json
 python experiment.py fit --data local.json --report local-validation.json --out local-model.json
 ```

@@ -2,7 +2,7 @@
 
 Build standalone SSVEP control apps or two offline signal games. This community plugin uses synthetic input by default.
 
-Downloads on this page use stable 0.3.2. The 0.3.3-rc.1 source build creates grid and reader projects that stable 0.3.2 can also check. If an interim build's project returns `core_changed`, keep the originals and follow the [compatibility guide](mcp.md#quick-start).
+Downloads on this page use stable 0.3.2. It can check grid and reader projects created by the current 0.3.3-rc.1 source build. If an interim project returns `core_changed`, keep the original and [check it with the pinned source](mcp.md#check-an-existing-project).
 
 [Offline game editor](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Lab-0.3.2.html) · [MCP for Codex and other clients](mcp.md#quick-start) · [Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/dsh-mynur-0.3.2.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Games-0.3.2.zip) · [中文](../README.md)
 
@@ -10,7 +10,7 @@ For a guided lesson in Chinese, [download the offline classroom kit](https://git
 
 Open the downloaded editor in your browser. Choose a game, change the title and threshold, then download a playable HTML file. The editor is in Chinese and uses simulated input. You can reopen your exported game to keep editing it. The editor does not require Python or hardware.
 
-For an optional local LSL connection, [download MyNur Connect](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip), unzip it, and follow the [setup instructions](connect.md#english). You can choose an exported game, verify offline predictions and select the exact source and EEG channel without typing an ID. Signal reception starts when you press Start in the game.
+For an optional local LSL connection, [download Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) for stable games and exported copies. To keep the Remix racer's original 84.00001% threshold, [choose Connect 0.3.3-rc.1](connect.md#english). Check the predictions offline, then select the exact source and EEG channel. Signal reception starts when you press Start in the game.
 
 ## Play or generate
 
@@ -44,11 +44,18 @@ Try this in DSH.
 
 > Make a MyNur two-target reader in a folder named book. Use 10 Hz for previous and 12 Hz for next. Check the project, try normal input and a dropout, then rehearse a marked experiment.
 
-Alternatively, [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip) and open the `book` directory, or run the first two lines from a source checkout. All scripts use UTF-8. The terminal interface is in Chinese.
+If DSH created the reader, open a terminal in its `book` folder. You can also [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip), extract the ZIP and open a terminal in `book`. To create the reader from source instead, run these two commands from the repository root.
 
 ```sh
 python create_ssvep.py book --preset reader --output-root ./games
 cd games/book
+```
+
+From the folder containing `main.py`, run this offline rehearsal with Python 3.10+. All scripts use UTF-8. The terminal interface is in Chinese. Use a new filename for each `--out` and update later commands to match. The scripts refuse to overwrite files.
+
+If `controls.py` has been customized, review it locally before running `python main.py` or using live control. Until then, use `python selftest.py` or `python main.py --jsonl` for synthetic checks. Both skip the controller.
+
+```sh
 python selftest.py
 python main.py
 python main.py --scenario dropout --jsonl
@@ -65,11 +72,25 @@ Run `python selftest.py` after editing a configuration. It checks the current se
 
 The baseline uses training-free canonical correlation analysis. A separate nearest-centroid example requires marked trials from at least three runs. Each fold holds out an entire run. Abstentions count as errors. The demo requires 70% overall accuracy and at least 50% recall per class. A matching passing report is required to fit on all trials. The model is for offline predictions only. Synthetic scores do not establish real performance. A plan made with `--unmarked` cannot be used for supervised learning.
 
-For optional live input, verify the connection and signal quality in Studio before sharing. With permission on a trusted network, enable LSL and select the exact source on your own machine. Use `python main.py --list-sources` followed by `python experiment.py check --source-id "SOURCE_ID"`. This checks one received window, not electrode contact. Use `python main.py --live "SOURCE_ID"` to run the training-free controller, or `python experiment.py collect --plan plan.json --source-id "SOURCE_ID" --out local.json` to collect scores. If the rate or channels do not match, review the local suggestions and rerun the check after editing your configuration. Trial prompts request operator confirmation and reopen the subscription. Collection rejects samples predating the request, allowing for clock rounding of at most one microsecond. Labels represent planned targets. No stimulus is displayed and no onset is measured. For previously synchronized windows see `ssvep.collection.scores_from_epochs`. Turn off sharing afterwards. Keep IDs, trial features and models local.
+### Optional live input for the reader
+
+1. In `book`, run `python -m pip install -r requirements-live.txt`. Make sure Python can load [liblsl](https://github.com/sccn/liblsl/releases).
+2. Verify the connection and signal quality in Studio. Use normal acquisition only. With permission, share the required EEG channels via LSL on a trusted network. The default reader uses `CH1` and `CH2`.
+3. Run `python main.py --list-sources`. Match `sample_rate_hz` and `channels` in `config.json` to your source. Replace `SOURCE_ID` below with its exact, unique ID.
+4. Run `python experiment.py check --source-id "SOURCE_ID"`. This checks one received window. It cannot assess electrode contact. If the check fails, review the local suggestions, correct the settings and check again.
+
+After a successful check, run `python main.py --live "SOURCE_ID"` for training-free control. To collect trial scores instead, create a fresh plan with the current settings. A plan made before a configuration change will fail validation.
+
+```sh
+python experiment.py plan --out live-plan.json
+python experiment.py collect --plan live-plan.json --source-id "SOURCE_ID" --out local.json
+```
+
+Trial prompts request operator confirmation and reopen the subscription. Collection rejects samples predating the request, allowing for clock rounding of at most one microsecond. Labels represent planned targets. No stimulus is displayed and no onset is measured. For previously synchronized windows see `ssvep.collection.scores_from_epochs`. Stop the receiver before impedance checks. Turn off sharing afterwards. Keep IDs, trial features and models local.
 
 ## Build an amplitude-based app
 
-From a source checkout, try these examples. Python's standard library is enough.
+Open a terminal at the repository root for these examples. Python's standard library is enough.
 
 ```sh
 python create.py harbor --output-root ./games --threshold 0.4
@@ -101,7 +122,9 @@ The plugin can check intact 0.2.0, 0.2.1, 0.3.0 and 0.3.1 projects. Rehearsals u
 
 ## Optional live input
 
-Use normal acquisition only. Stop the receiver before impedance checks. A test signal can also trigger an action. For SSVEP, match `sample_rate_hz` and channel labels to the actual source in `python main.py --list-sources` before checking the stream.
+These commands use one EEG channel for the browser game. Run them from the repository root after [creating `games/harbor`](#build-an-amplitude-based-app). For the reader, follow the [SSVEP instructions](#optional-live-input-for-the-reader).
+
+Use normal acquisition only. Stop the receiver before impedance checks. A test signal can also trigger an action.
 
 In [Studio](https://mynur.tech/download/), use a simulated device first and explicitly share one EEG channel via LSL. Only share on a trusted network with permission. Install the optional dependencies and a compatible [liblsl](https://github.com/sccn/liblsl/releases) if your platform requires it. Replace the placeholders with the exact ID and channel displayed locally.
 

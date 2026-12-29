@@ -27,16 +27,16 @@
 2. 用 `mcp__mynur__validate_ssvep_project` 和 `{"project_id":"book"}` 核对参数与内核。若失败，解释错误并停止。`controller=custom` 表示控制端由用户修改，不能声称已验证其行为。对比 `template_version` 与试跑的 `simulation_version`。若版本不同，说明只使用旧配置和当前插件进行演练，不能声称验证了旧内核的运行结果。不得执行未知的控制端。不要把插件系统的命令或文件操作绑定给脑电动作。
 3. 用 `mcp__mynur__simulate_ssvep_project` 和 `{"project_id":"book","scenario":"all"}` 一次检查当前配置的 `sequence`、`idle`、`dropout` 和 `ambiguous`。必须读取 `assessment.passed`。`ok=true` 只说明工具运行完成。未通过时，查看 `assessment.scenarios` 中各项的 `expected`、`commands` 和 `issues`，说明哪一项的实际动作与预期不同，停在此处。需要细看时用单个场景查看 `actions` 和 `states`。只报告真实出现的动作。持续选中只触发一次，断流后必须重新积满窗口。请用户核对频率、门槛和领先分差，不要擅自降低阈值。
 4. 做实验时，用 `mcp__mynur__rehearse_experiment` 和 `{"project_id":"book","markers":true}` 演练带标签路径。默认各目标每轮一次，共三轮。每次整轮留出验证，拒判计为错误。单独说明 `mapping_diagnostic` 中单窗最高分与计划标签的匹配数、总数和拒判数。即使离线分类通过也要核对每个动作。仅当 `validation.passed` 为真才在内存全量拟合。`markers=false` 时只提取特征，`validation=null`，不会训练。常规 CCA 直接比较参考信号，无需训练。绝不把合成结果说成真实准确率、已采集、已保存模型或已验证硬件。
-5. 告诉用户在生成目录运行 `python selftest.py`，再运行 `python main.py`。要看判定而跳过控制端，用 `python main.py --jsonl`。本机持久化实验流程见项目中的 `README.md` 和 `python experiment.py --help`。
+5. 请用户在生成目录运行 `python selftest.py`。若 `controller=custom`，请用户先在本机审阅 `controls.py`。审阅前只做自检或用 `python main.py --jsonl` 查看合成判定，两者都跳过控制端。使用原版或已审阅的控制端时，自检通过后可运行 `python main.py`。本机实验流程见项目中的 `README.md` 和 `python experiment.py --help`。
 
 ## 用户明确需要设备时
 
 本插件的 8 个工具只能操作固定模板和合成数据。以下步骤由用户在本机完成，不能代为确认。未完成前每步都应标为待检查。
 
 1. 在 Studio 连接设备，核对采集模式、采样率、通道与实际信号质量。只用正常采集，先排除掉线、平线和过载。阻抗测试波可能触发动作，测阻抗前先退出接收程序。
-2. 获得许可后在可信网络开启 LSL。用户在本机运行 `python main.py --list-sources`，核对通道与采样率，在 `config.json` 中匹配实际来源后运行 `python experiment.py check --source-id "SOURCE_ID"`。来源 ID 只在本机替换。它只检验传输和样本，不证明接触或行为质量。失败立即停止，不能自动换源或回退模拟。
-3. 用 `experiment.py plan` 建立带标签或无标签试次计划。用 `collect` 按外部范式逐试次人工确认。计划标签不代表设备触发码或精确刺激起点。插件不发出视觉刺激。不要要求用户上传来源 ID、记录、原始数据、试次文件或模型。
-4. 带标签的独立轮次才能依次运行 `validate` 和 `fit`。参数、数据或报告改变要重新验证，不能跳过门槛。模型只支持本机离线 `predict`。实时免训练控制是 `python main.py --live "SOURCE_ID"`。结束后停止接收并在 Studio 关闭共享。
+2. 用户在生成目录按需运行 `python -m pip install -r requirements-live.txt`，确认能加载 liblsl。获得许可后在可信网络开启 LSL。运行 `python main.py --list-sources`，在 `config.json` 中匹配通道与采样率后运行 `python experiment.py check --source-id "SOURCE_ID"`。来源 ID 只在本机替换。预检只检验传输和样本，不证明接触或行为质量。失败立即停止，不能自动换源或回退模拟。
+3. 预检通过后用 `python experiment.py plan --out live-plan.json` 建计划，无标签时加 `--unmarked`。用 `collect` 按外部范式逐试次人工确认。改配置后重新预检、建计划并采集，每次用新文件名。计划标签不代表设备触发码或精确刺激起点。插件不发出视觉刺激。不要要求用户上传来源 ID、记录、原始数据、试次文件或模型。
+4. 带标签的独立轮次才能依次运行 `validate` 和 `fit`。只用同批数据及其通过验证的报告，数据或报告变化后重新验证。模型只支持本机离线 `predict`。实时免训练控制用 `python main.py --live "SOURCE_ID"`，仅限原版或已审阅的控制端。结束后停止接收并在 Studio 关闭共享。
 
 ## HTML 游戏流程
 

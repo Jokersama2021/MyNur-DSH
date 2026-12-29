@@ -14,7 +14,7 @@ python create.py dawn --template lighthouse --title 破晓 --palette sunset --th
 | --- | --- |
 | `project_id` | 首字符为小写英文，之后可用小写英文、数字、`_` 和 `-`。最多 40 个字符，避开 Windows 设备名 |
 | `template_id` | `lighthouse` 或 `racer` |
-| `config.title` | 1–32 个字符，非全空白 |
+| `config.title` | 1–32 个字符，至少包含一个可见字符，不能含控制字符或格式控制符 |
 | `config.threshold` | 0 到 1，默认 0.6。分数等于阈值也计分 |
 | `config.goal` | 1 到 20 的整数，默认 5 |
 | `config.palette` | `aurora` 或 `sunset` |
@@ -141,11 +141,14 @@ with closing(frames("SOURCE_ID", "CH1")) as stream:
 
 ```sh
 python -I -B -X utf8 -m unittest discover -s tests
+node --test tests/harness-paths.mjs
 npm pack --ignore-scripts
 python tools/build_examples.py ./dist/examples
 ```
 
 最后一条命令从新生成的项目构建两份离线 ZIP，需选择尚不存在的输出目录。
+
+`python connect.py --check` 会核对整个 `live.js`。修改接收器后，请先审阅变更，再以 LF 换行计算 SHA-256，同步更新 `play_live.py` 中的 `_BRIDGE_SHA256`。混用不同版本或脚本不完整时，连接器会在查找来源前停止。
 
 ### 给班级分发
 
@@ -174,7 +177,7 @@ node tests/check_workshop.mjs "/path/to/classroom" "/path/to/chrome"
 
 工坊核对原版模板和合成数据，只复制标题、主题、门槛和目标星数。滑杆每格为 1%。遇到小数门槛，工坊会先列出转换前后的合成试跑结果。例如目标为 5 星时，原作 81.8% 在第 22 秒达标，副本 82% 在第 23 秒达标。确认后才会转换，取消会保留当前草稿。下载的 HTML 是独立副本，不含原项目短名，也不会改动项目里的文件。若需沿用原门槛，可以直接用连接器打开原版项目。
 
-旧版生成的 HTML 可能把 84.00001% 显示为 84%。以 5 星为例，综合信号第 26 秒正好是 84%，门槛为 84% 能集齐，84.00001% 则整局只有 4 星。用本版连接器打开旧作或运行 `--inspect` 可以核对原门槛，原文件保持不变。新生成的高精度作品请用本版工坊和连接器打开。
+旧版生成的 HTML 可能把 84.00001% 显示为 84%。以 5 星为例，综合信号第 26 秒正好是 84%，门槛为 84% 能集齐，84.00001% 则整局只有 4 星。用 [Connect 0.3.3-rc.1](connect.md#选哪个连接器) 的 `--inspect` 可核对原门槛，原文件保持不变。正式版 0.3.2 能核对工坊导出的整数门槛副本，但无法读取「改一局」中的飞车原件。
 
 ### 检查 DSH 加载
 

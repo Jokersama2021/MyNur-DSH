@@ -136,6 +136,39 @@ class ProjectTests(unittest.TestCase):
                          (PLUGIN / "examples/reader/controls.py").read_bytes().replace(b"\r\n", b"\n"))
         self.assertEqual(original, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})
 
+    def test_grid_copy_preserves_implicit_commands_for_custom_two_target_project(self):
+        self.call("create_ssvep_project", preset="reader")
+        config = self.folder / "config.json"
+        config.write_bytes(b'{"adapter":"console","frequencies_hz":[8,12]}')
+        controls = self.folder / "controls.py"
+        controls.write_bytes(b"from pathlib import Path\nPath(__file__).with_name('ran').touch()\n")
+        original = {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
+        source = self.call("validate_ssvep_project")
+        self.assertEqual(source["controller"], "custom")
+        self.assertEqual(source["parameters"]["commands"], ["left", "right"])
+
+        # The reader preset supplies previous/next when commands are omitted.
+        copy = self.root / "book_copy"
+        cmd = [sys.executable, "-IBS", PLUGIN / "create_ssvep.py", copy.name, "--preset", "grid",
+               "--config", config, "--output-root", self.root]
+        subprocess.run(cmd, cwd=self.base, capture_output=True, timeout=15, check=True)
+        fresh = self.call("validate_ssvep_project", project_id=copy.name)
+        self.assertEqual(fresh["controller"], "grid")
+        self.assertEqual(fresh["parameters"], source["parameters"])
+
+        shutil.copyfile(controls, copy / "controls.py")
+        migrated = self.call("validate_ssvep_project", project_id=copy.name)
+        self.assertEqual(migrated["controller"], "custom")
+        self.assertEqual(migrated["parameters"], source["parameters"])
+        self.assertFalse(migrated["controller_executed"])
+        subprocess.run([sys.executable, "-IBS", "selftest.py"], cwd=copy,
+                       capture_output=True, timeout=15, check=True)
+        retry = subprocess.run(cmd, cwd=self.base, capture_output=True, timeout=15)
+        self.assertEqual(retry.returncode, 2)
+        self.assertEqual((copy / "controls.py").read_bytes(), original[controls])
+        self.assertFalse((copy / "ran").exists())
+        self.assertEqual(original, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})
+
     def test_legacy_templates_must_match_as_a_whole_and_never_run(self):
         created = self.call("create_ssvep_project")
         self.assertEqual(created["template_version"], ssvep_projects.VERSION)
