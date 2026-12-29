@@ -8,7 +8,9 @@ Downloads on this page use stable 0.3.2. It can check grid and reader projects c
 
 For a guided lesson in Chinese, [download the offline classroom kit](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Classroom-0.3.2.zip). Extract the entire folder and open `00-Start.html`. The three short challenges include a teacher guide, an editor and a signal replay.
 
-Open the editor in your browser, choose a game and change its title or threshold. Drafts aren't saved automatically. Click 下载作品 to download the current game. If you edit both games, download each separately and check that both downloads finish before leaving. Reopen the HTML file to keep editing. The editor uses Chinese labels and simulated input. No Python or hardware is required.
+Open the editor in your browser, choose a game and change its title or threshold. Drafts aren't saved automatically. Click 下载作品 to download the current game. If you edit both games, download each separately and check that both downloads finish before leaving.
+
+Double-click the downloaded HTML to play offline. To edit it again, return to the editor, click 重新编辑 (0.3.2) or 打开作品 (0.3.3-rc.1) and select the downloaded file. The editor uses Chinese labels and simulated input. No Python or hardware is required.
 
 For an optional local LSL connection, [download Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) for stable games and exported copies. To keep the Remix racer's original 84.00001% threshold, [choose Connect 0.3.3-rc.1](connect.md#english). Check the predictions offline, then select the exact source and EEG channel. Signal reception starts when you press Start in the game.
 
@@ -51,7 +53,7 @@ python create_ssvep.py book --preset reader --output-root ./games
 cd games/book
 ```
 
-From the folder containing `main.py`, run this offline rehearsal with Python 3.10+. All scripts use UTF-8. The terminal interface is in Chinese. Use a new filename for each `--out` and update later commands to match. The scripts refuse to overwrite files.
+From the folder containing `main.py`, run this offline rehearsal with Python 3.10+. All scripts use UTF-8. The terminal interface and MCP tool descriptions are in Chinese. Use a new filename for each `--out` and update later commands to match. The scripts refuse to overwrite files.
 
 If `controls.py` has been customized, review it locally before running `python main.py` or using live control. Until then, use `python selftest.py` or `python main.py --jsonl` for synthetic checks. Both skip the controller.
 
@@ -68,7 +70,7 @@ python experiment.py predict --model model.json --scores 0.1 0.8
 
 Change target frequencies and channel labels in `config.json`. Replace the callbacks in `controls.py` to implement different actions. Use `--preset grid` for four directions. The four SSVEP tools are `create_ssvep_project`, `validate_ssvep_project`, `simulate_ssvep_project` and `rehearse_experiment`. They use installed code only. They never execute edited controls or read recordings.
 
-Run `python selftest.py` after editing a configuration. It checks the current settings against four synthetic scenarios and exits with code 1 if any check fails. Use `--json` to inspect expected and actual commands. For the same check over MCP, pass `scenario=all` to `simulate_ssvep_project` and inspect `assessment.passed`. A successful tool call alone tells you only that the check ran.
+Run `python selftest.py` after editing a configuration. It checks the current settings against four synthetic scenarios and exits with code 1 if any check fails. Use `--json` to inspect expected and actual commands. For the same check over MCP, pass `scenario=all` to `simulate_ssvep_project` and inspect `assessment.passed`. A successful tool call alone tells you only that the check ran. For the reader, keep `"adapter": "console"` and `"commands": ["previous", "next"]` in `config.json`. If you delete `commands`, a standalone self-test can pass with the default `left` and `right` actions.
 
 The baseline uses training-free canonical correlation analysis. A separate nearest-centroid example requires marked trials from at least three runs. Each fold holds out an entire run. Abstentions count as errors. The demo requires 70% overall accuracy and at least 50% recall per class. A matching passing report is required to fit on all trials. The model is for offline predictions only. Synthetic scores do not establish real performance. A plan made with `--unmarked` cannot be used for supervised learning.
 

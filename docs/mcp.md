@@ -6,7 +6,9 @@
 
 ## 1. 确认能运行
 
-首次使用可选正式版。需要核对过渡版作品或用命令创建副本时，下载 [0.3.3-rc.1 固定源码 ZIP（7884c8f）](https://github.com/Jokersama2021/MyNur-DSH/archive/7884c8f07000ca89f9874008dc42439315d66872.zip)。完整解压到新目录，保留旧版文件。在含 `server.py` 的目录打开终端，用 Python 3.10 或更高版本运行。
+首次使用可选正式版。若 `server.py` 旁已有 `create.py` 和 `create_ssvep.py`，直接使用随包脚本即可。缺少脚本又需要创建副本，或正式版无法核对过渡版作品时，下载 [0.3.3-rc.1 固定源码 ZIP（c0cdede）](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip)。
+
+各版本分开解压，保留旧版文件。在所选版本的 `server.py` 所在目录打开终端，用 Python 3.10 或更高版本运行。无需再按包内旧链接下载源码。
 
 ```sh
 python -I -B -X utf8 server.py --check
@@ -14,7 +16,7 @@ python -I -B -X utf8 server.py --check
 
 在 macOS 或 Linux 上可把 `python` 换成 `python3`。Windows 装了启动器时可用 `py -3`。看到 `OK · 8 tools · 3 prompts`，说明安装自检通过。`--check` 只测试临时样例，不会核对你的作品，也不需要客户端或设备。
 
-**先离线做个作品也可以。** 正式版 MCP ZIP 不含创建脚本，可用[完整示例](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip)或继续第 2 步。用固定源码时，在 `server.py` 旁选一条命令运行。`starter` 里只有模板。
+**先离线做个作品也可以。** 正式版 MCP ZIP 不含创建脚本，可用[完整示例](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip)或继续第 2 步。若目录中已有创建脚本，在 `server.py` 旁选一条命令运行。`starter` 里只有模板。
 
 ```sh
 python create_ssvep.py book --preset reader
@@ -57,13 +59,15 @@ python -I -B -X utf8 server.py --print-config json
 | `mynur_game` | 做一款能直接在浏览器里玩的灯塔游戏，比较综合演示（`mixed`）和中途断流（`dropout`）的进度 |
 | `mynur_experiment` | 用合成数据对照有无标记，查看按轮验证和离线拟合条件 |
 
-进入 AI 返回的相对目录。网页作品双击 `index.html`。Python 作品先运行 `python selftest.py`，再运行 `python main.py`。自己改过控制端时，先审阅 `controls.py`。自检只测试判定逻辑。需要更改参数时只改 `config.json`，换动作时改 `controls.py`。保留旧作，另起短名即可重做。
+进入 AI 返回的相对目录。网页作品双击 `index.html`。Python 作品先运行 `python selftest.py`，想逐帧查看合成判定可用 `python main.py --jsonl`。两者都跳过控制端。
+
+`python main.py` 会执行控制端。自检通过后，若改过 `controls.py`，先在本机审阅，再决定是否运行。改参数用 `config.json`，换动作用 `controls.py`。
 
 ## 兼容旧项目
 
 正式版 0.3.2 能核对下面这份源码新建的棋盘和翻页器。若旧作报 `core_changed`，先保留原件。
 
-1. 用[固定源码 ZIP（7884c8f）](https://github.com/Jokersama2021/MyNur-DSH/archive/7884c8f07000ca89f9874008dc42439315d66872.zip)里的 `server.py` 按[第 2 步](#2-选择一个客户端)生成配置。备份原来的 `mynur` 条目，更新该条目后重启客户端。确认它指向新解压的脚本。若作品为 `Projects/book/config.json`，根目录选 `Projects`，短名填 `book`。
+1. 用[固定源码 ZIP（c0cdede）](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip)里的 `server.py` 按[第 2 步](#2-选择一个客户端)生成配置。备份原来的 `mynur` 条目，更新该条目后重启客户端。确认它指向新解压的脚本。若作品为 `Projects/book/config.json`，根目录选 `Projects`，短名填 `book`。
 2. 将下面这句里的 `book` 换成作品短名，发给客户端。棋盘示例用 `compass`。只填短名，不发路径或文件。
 
    > 只调用 MyNur 的 `validate_ssvep_project`，参数为 `{"project_id":"book"}`。返回 valid、template_version、controller 和提示，失败时给出错误码。不要执行作品或改文件。
@@ -72,7 +76,7 @@ python -I -B -X utf8 server.py --print-config json
 
 若 `controller=custom`，先选下面的 `--preset grid`，即使用两目标也一样。这样会按原配置读取命令，避免 `reader` 为省略的 `commands` 补上 `previous/next`。核对副本的频率、命令及顺序后，再迁移审阅过的控制端。
 
-**另建兼容副本。** 在固定源码中含 `create_ssvep.py` 的目录打开终端。将根目录和短名换成实际值。Windows PowerShell 先设置 `$root`，再选翻页器或棋盘的一行。没有 `py` 启动器时，把 `py -3` 换成 `python`。
+**另建兼容副本。** 在所选版本的 `create_ssvep.py` 所在目录打开终端。将根目录和短名换成实际值。Windows PowerShell 先设置 `$root`，再选翻页器或棋盘的一行。没有 `py` 启动器时，把 `py -3` 换成 `python`。
 
 ```powershell
 $root = "$HOME\MyNur\Projects"
@@ -103,7 +107,9 @@ python3 create_ssvep.py compass_copy --preset grid --config "$root/compass/confi
 
 ## Quick start
 
-For a first installation, extract the [stable 0.3.2 MCP ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-MCP-0.3.2.zip). For local creation scripts or an interim project, use the [pinned 0.3.3-rc.1 source ZIP](https://github.com/Jokersama2021/MyNur-DSH/archive/7884c8f07000ca89f9874008dc42439315d66872.zip). Extract each into a separate folder.
+For a first installation, extract the [stable 0.3.2 MCP ZIP](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-MCP-0.3.2.zip). If `create.py` and `create_ssvep.py` are already next to `server.py`, use them directly. If your ZIP lacks the scripts you need or 0.3.2 cannot validate an interim project, use the [pinned 0.3.3-rc.1 source ZIP (c0cdede)](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip).
+
+Extract each version into its own folder. Use the scripts in the folder you chose, even if the bundled guide links to an earlier archive.
 
 Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This checks temporary samples only. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
 
@@ -111,11 +117,13 @@ If a project goes missing after a move, update the root in the client, restart i
 
 Ask for a page turner and a synthetic check of idle, competing signals and connection loss. If prompted for settings, choose `preset=reader` and omit `config` to avoid sending prefilled grid values. The server provides eight tools. Clients that support MCP prompts also offer three starter prompts. In DSH, type your request directly. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/english.md) covers authoring and experiments.
 
-The stable MCP ZIP omits both creation scripts. In the pinned source folder, run `python create_ssvep.py book --preset reader` next to `server.py`. Open the folder containing the printed `main.py` path and run `python selftest.py`, followed by `python main.py`. For a browser game, run `python create.py harbor` next to `server.py` and open the resulting `index.html`.
+The stable MCP ZIP omits both creation scripts. In a folder containing both creation scripts and `server.py`, run `python create_ssvep.py book --preset reader`. Open the folder containing the printed `main.py` path and run `python selftest.py`. Both this check and `python main.py --jsonl` skip the controller. Once the check passes, review any edits to `controls.py` before running `python main.py`, which executes the controller.
+
+For a browser game, run `python create.py harbor` next to `server.py` and open the resulting `index.html`.
 
 ### Check an existing project
 
-Stable 0.3.2 can check new grid and reader projects created by 7884c8f. If you see `core_changed`, keep the original intact and follow the setup above using the pinned source. Confirm the client now uses the `server.py` from [7884c8f](https://github.com/Jokersama2021/MyNur-DSH/archive/7884c8f07000ca89f9874008dc42439315d66872.zip). For `Projects/book/config.json`, the output root is `Projects`. Replace `book` with your project ID.
+Stable 0.3.2 can check new grid and reader projects created by c0cdede. If you see `core_changed`, keep the original intact and follow the setup above using the pinned source. Confirm the client now uses the `server.py` from [c0cdede](https://github.com/Jokersama2021/MyNur-DSH/archive/c0cdede4b522ad5708e8269b96d140665d43331d.zip). For `Projects/book/config.json`, the output root is `Projects`. Replace `book` with your project ID.
 
 > Call only MyNur's `validate_ssvep_project` with `{"project_id":"book"}`. Return valid, template_version, controller and any notice or error code. Leave the project untouched.
 
