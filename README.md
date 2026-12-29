@@ -8,7 +8,7 @@
 
 **零基础也能改游戏。** 下载作品工坊，用浏览器打开。选「星港灯塔」或「逐光飞车」，给游戏起名，改得星门槛，再看看信号中断时会发生什么。点下载，把生成的 HTML 发给同学就能玩。想继续修改，在工坊中重新打开下载的文件。全程不需要登录、安装 Python 或连接设备。
 
-**有 MyNur 设备？** [下载游戏连接包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)，里面包括工坊。按[连接说明](docs/connect.md)运行 `python connect.py`，选择游戏，核对 Studio 的共享来源和 EEG 通道。游戏内点开始才接收信号。
+**有 MyNur 设备？** [下载 Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)，内含工坊。使用「改一局」飞车原作时，先[选择匹配的连接器](docs/connect.md#选哪个连接器)。运行 `python connect.py`，核对 Studio 的共享来源和 EEG 通道。游戏内点开始才接收信号。
 
 ## 让 DSH 做一个翻页器
 

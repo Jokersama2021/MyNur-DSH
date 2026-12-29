@@ -2,7 +2,7 @@
 
 Build standalone SSVEP control apps or two offline signal games. This community plugin uses synthetic input by default.
 
-Downloads on this page use stable 0.3.2. The 0.3.3-rc.1 source build creates grid and reader projects that stable 0.3.2 can also check. If an interim build's project returns `core_changed`, keep the originals and follow the [compatibility guide](mcp.md#quick-start).
+Downloads on this page use stable 0.3.2. It can check grid and reader projects created by the current 0.3.3-rc.1 source build. If an interim project returns `core_changed`, keep the original and [check it with the pinned source](mcp.md#check-an-existing-project).
 
 [Offline game editor](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Lab-0.3.2.html) · [MCP for Codex and other clients](mcp.md#quick-start) · [Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/dsh-mynur-0.3.2.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Games-0.3.2.zip) · [中文](../README.md)
 
@@ -10,7 +10,7 @@ For a guided lesson in Chinese, [download the offline classroom kit](https://git
 
 Open the downloaded editor in your browser. Choose a game, change the title and threshold, then download a playable HTML file. The editor is in Chinese and uses simulated input. You can reopen your exported game to keep editing it. The editor does not require Python or hardware.
 
-For an optional local LSL connection, [download MyNur Connect](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip), unzip it, and follow the [setup instructions](connect.md#english). You can choose an exported game, verify offline predictions and select the exact source and EEG channel without typing an ID. Signal reception starts when you press Start in the game.
+For an optional local LSL connection, [download Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) for stable games and exported copies. To keep the Remix racer's original 84.00001% threshold, [choose Connect 0.3.3-rc.1](connect.md#english). Check the predictions offline, then select the exact source and EEG channel. Signal reception starts when you press Start in the game.
 
 ## Play or generate
 
