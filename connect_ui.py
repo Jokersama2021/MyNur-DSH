@@ -45,6 +45,7 @@ class Picker:
         self.root = root
         self.game = None
         self.return_view = None
+        self.coast = None
         self.filename = None
         self.details = None
         self.session = ExitStack()
@@ -111,8 +112,22 @@ class Picker:
 
     def _review_hint(self, event):
         if self.details is not None:
-            # Reuse the status line so the hint cannot push the details out of view.
-            hidden = self.details.winfo_y() + self.details.winfo_height() > self.view.winfo_height()
+            title, subtitle, board = self.details
+            # Measure the first outcome in the normal order. A long title or a
+            # copied filename can use several lines, even on a tall display.
+            below = self.compact
+            needed = board.winfo_y() + board.winfo_children()[0].winfo_reqheight()
+            if below:
+                needed += title.winfo_reqheight() + self.filename.winfo_reqheight() + 6
+            hidden = needed > self.view.winfo_height()
+            if hidden != below:
+                self.compact = hidden
+                if hidden:
+                    title.pack_configure(after=board, pady=(self.pad // 2, 0))
+                else:
+                    title.pack_configure(before=subtitle, pady=0)
+                self.filename.pack_configure(after=title)
+            # Keep the hint on the same line to avoid another reflow.
             text = "MyNur   /   离线核对完成"
             if hidden:
                 hint = "离线核对完成 · Page Down 查看详情"
@@ -139,6 +154,11 @@ class Picker:
                 self._wrap_filename()
             elif isinstance(child, tk.Label):
                 child.configure(wraplength=max(1, self.width - 2 * int(child.cget("padx"))))
+        if self.coast is not None:
+            # Only use space left over after the native labels and fixed actions.
+            text = self.frame.winfo_reqheight() - self.coast.master.winfo_reqheight()
+            height = min(event.height - text - self.pad, event.width // 3, self.pad * 12)
+            self.coast.configure(height=max(1, height))
         self._review_hint(event)
 
     def _wrap_filename(self):
@@ -193,6 +213,7 @@ class Picker:
         coast = tk.Canvas(band, bg=night, width=1, height=1, takefocus=False,
                           highlightthickness=0, borderwidth=0)
         coast.pack(side="right", fill="both", expand=True)
+        self.coast = coast
         coast.bind("<Configure>", self._draw_coast)
 
     @staticmethod
@@ -214,7 +235,7 @@ class Picker:
         shape("#16706a", (-76, 26), (42, -41), (42, 26))
         shape("#428a80", (-105, 3), (0, -32), (11, -32), (11, -26), (-72, 14))
         shape("#a6caaa", (-66, -6), (7, -31), (7, -27), (-46, 1))
-        shape("#0b444c", (-137, 26), (-68, 5), (-17, 10), (50, -3), (50, 28), (-137, 28))
+        shape("#0b444c", (-175, 26), (-68, 5), (-17, 10), (50, -3), (50, 28), (-175, 28))
         shape("#7fbaa9", (-72, 10), (-34, 10), (-50, 12))
         shape("#53958d", (-95, 17), (-57, 17), (-66, 19))
         shape("#f3ebcf", (-3, 5), (1, -23), (12, -23), (17, 5))
@@ -224,12 +245,13 @@ class Picker:
         shape("#fffbe0", (3, -32), (10, -32), (10, -26), (3, -26))
         shape("#172f39", (-3, -25), (16, -25), (16, -22), (-3, -22))
         shape("#0a2b35", (-32, 28), (-11, 4), (18, 2), (51, -8), (51, 28))
-        for a, b in ((-52, -34), (-27, -44), (29, -29)):
+        for a, b in ((-52, -34), (-27, -44), (29, -29), (-92, -19), (-133, -39)):
             shape("#faf2cf", (a, b-3), (a+1, b-1), (a+3, b), (a+1, b+1),
                   (a, b+3), (a-1, b+1), (a-3, b), (a-1, b-1))
 
     def reset(self, step, escape=None, *, note="", welcome=False):
         self.optional = self.return_view = None
+        self.coast = None
         self.filename = None
         self.details = None
         self.generation += 1
@@ -329,14 +351,12 @@ class Picker:
                 self.actions("选择游戏 HTML", self.browse)
             return
         self.reset("离线核对完成", note=note)
-        self.label(self.game.title, face=self.heading)
+        title = self.label(self.game.title, face=self.heading)
         self.filename = self.label("所选文件  " + _game_filename(self.game.path), TEAL, space=6)
         self._wrap_filename()
-        details = self.label(_review_summary(self.game), SUBTLE, face=self.small, space=4)
-        if not note:
-            self.details = details
-            details.bind("<Configure>", self._review_hint)
-        self.label("36 秒合成试跑 · 未连接设备", TEAL, face=self.emphasis, space=self.pad)
+        subtitle = self.label(_review_summary(self.game), SUBTLE, face=self.small, space=4)
+        action = "36 秒合成试跑 · 双击游戏 HTML 试玩" if not note else "36 秒合成试跑 · 未连接设备"
+        self.label(action, TEAL, face=self.emphasis, space=self.pad // 3)
         board = tk.Frame(self.frame, bg=PAPER)
         board.pack(fill="x", pady=(6, 0))
         for key, name, outcome in _review_forecast(self.game):
@@ -349,11 +369,13 @@ class Picker:
         board.bind("<Configure>", lambda event: self._forecast(board, event.width))
         self._forecast(board, self.width)
         if not note:
-            self.label("可关闭此窗口，双击自己的游戏 HTML 离线试玩。", space=12)
-            self.label("要改作，回工坊点「打开作品」选该游戏。\n旧工坊用「重新编辑」打开下载件。",
-                       SUBTLE, face=self.small, space=4)
+            self.compact = False
+            self.details = title, subtitle, board
+            board.bind("<Configure>", self._review_hint, add="+")
+            self.label("改作请回工坊点「打开作品」。旧工坊用「重新编辑」打开下载件。",
+                       SUBTLE, face=self.small, space=self.pad // 2)
         tk.Frame(self.frame, height=1, bg=HAIRLINE).pack(fill="x", pady=(self.pad, 12))
-        self.label("可选 · 连接设备", SUBTLE, face=self.small)
+        self.label("未连接设备 · 以下操作可选", SUBTLE, face=self.small)
         # Give Tk word breaks at the boundaries between Chinese clauses.
         self.label(PRECAUTIONS.replace("。", "。 ").replace("，", "， ").rstrip(),
                    SUBTLE, face=self.small, space=6)

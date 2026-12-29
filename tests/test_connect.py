@@ -239,6 +239,11 @@ class ConnectTest(unittest.TestCase):
                 code, log = self.run_cli("--inspect", str(path))
                 self.assertEqual(code, 1)
                 self.assertIn(".html 结尾", log)
+                if name in ("speed.htm", "speed.zip"):
+                    for hint in ("单个游戏文件", "可信", "课堂", "学生包", "Lab.html", "下载作品", "index.html"):
+                        self.assertIn(hint, log)
+                    if name == "speed.zip":
+                        self.assertIn("完整解压", log)
                 self.assertNotIn(str(downloads), log)
         with patch.object(projects, "_load") as load:
             with self.assertRaises(connect.InvalidGame):
@@ -701,9 +706,23 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                 self.assertEqual(status, 1)
                 self.assertNotIn(self.file.name, message)
                 self.assertIn("双击游戏 HTML", message)
+                self.assertIn("含 connect.py 的文件夹", message)
                 self.assertIn('--inspect "我的游戏.html"', message)
                 self.assertIn("--text", message)
             text.assert_not_called()
+
+    def test_interactive_fallback_explains_which_file_to_check_before_any_lookup(self):
+        output = StringIO()
+        with patch.dict(sys.modules, {"connect_ui": None}), patch.object(sys, "stdin") as stream, \
+                patch("builtins.input", side_effect=[str(self.file), ""]), redirect_stdout(output), \
+                patch.object(connect, "list_sources") as lookup:
+            stream.isatty.return_value = True
+            self.assertEqual(connect.main([]), 0)
+            lookup.assert_not_called()
+        self.assertIn("工坊下载的游戏 HTML", output.getvalue())
+        self.assertIn("index.html", output.getvalue())
+        self.assertIn("合成试跑", output.getvalue())
+        self.assertNotIn(str(self.root), output.getvalue())
 
     def test_windowless_python_tries_the_gui_without_falling_back_to_input(self):
         gui = Mock()

@@ -43,9 +43,10 @@ NO_LSL = ("查找失败。请按连接包 README.md 或源码 docs/connect.md �
 BAD_GAME = "未通过作品校验。请选择原版游戏项目的 index.html 或在工坊点「下载作品」，不要用浏览器另存网页。"
 MISSING_GAME = "找不到作品，文件可能已移动或改名。请从下载目录或新位置重新选择游戏 HTML。"
 CHANGED_GAME = "游戏已移动或内容有变，请重新选择文件。"
-TERMINAL_HINT = ('离线核对请用 python connect.py --inspect "我的游戏.html"（换成游戏路径）。\n'
+TERMINAL_HINT = ('请在含 connect.py 的文件夹打开终端，沿用启动时的 Python 命令。\n'
+                 '离线核对请用 python connect.py --inspect "我的游戏.html"（换成游戏的完整本地路径）。\n'
                  '需要连接时，请在交互式终端运行 python connect.py --text。')
-SINGLE_GAME_HINT = "若是单个游戏文件，请确认文件名以 .html 结尾。"
+SINGLE_GAME_HINT = "单个游戏文件以 .html 结尾。"
 
 
 class Notice(Exception):
@@ -124,8 +125,8 @@ def _game_hint(path):
     """Use names only to explain a failed validation. Never open another file."""
     name = path.name.lower()
     if name.endswith(".zip"):
-        return ("请先完整解压可信的 ZIP。课堂包或学生包请在 Lab.html 点「下载作品」，"
-                "再选下载的游戏 HTML。成品游戏请选择项目里的 index.html。" + SINGLE_GAME_HINT)
+        return ("请完整解压可信的 ZIP。 课堂包、学生包在 Lab.html 点「下载作品」。 "
+                "项目选 index.html。 " + SINGLE_GAME_HINT)
     name = re.sub(r" \([0-9]+\)(?=\.html\Z)", "", name)
     if name == "从这里开始.html":
         return "若是合集首页，请在可信的合集里选「作品工坊」，点「下载作品」后再选游戏 HTML。"
@@ -134,7 +135,7 @@ def _game_hint(path):
     if name in ("00-start.html", "replay.html"):
         return "若是课堂页面，请在可信的随包 Lab.html 点「下载作品」后再选游戏。若是游戏，文件可能损坏，请重新导出。"
     if path.suffix.lower() != ".html":
-        return SINGLE_GAME_HINT + "若选的是项目目录，请直接选择其中的原版 index.html。课堂包请在可信的随包 Lab.html 点「下载作品」。"
+        return SINGLE_GAME_HINT + " 项目请直接选择其中的原版 index.html。 课堂包、学生包在可信的 Lab.html 点「下载作品」。"
     return BAD_GAME
 
 
@@ -418,6 +419,7 @@ def main(argv=None):
                     return 0
                 if args.gui or sys.stdin is None:
                     raise Notice("当前无法打开选择窗口。双击游戏 HTML 即可离线试玩。\n" + TERMINAL_HINT)
+                print("选择窗口不可用，已切换到终端。先离线核对工坊下载的游戏 HTML 或项目里的 index.html。")
             if sys.stdin is None:
                 raise Notice("当前没有输入流。" + TERMINAL_HINT)
             text_mode(args.game)

@@ -1,6 +1,6 @@
 # 用自己的游戏接入 MyNur Studio
 
-**先离线玩。** 在工坊里改名字、得星门槛和通关目标，点「下载作品」。双击下载的 HTML 就能用合成分数试玩。想继续修改，回到工坊点「重新编辑」（0.3.2）或「打开作品」（0.3.3-rc.1），选下载的文件。全程不需要 Python 或设备。
+**先离线玩。** 在工坊里改名字、得星门槛和通关目标，点「下载作品」。双击下载的 HTML 就能用合成分数试玩。想继续修改，回到工坊点「重新编辑」（0.3.2）或「打开作品」（0.3.3-rc.1），选下载的文件。窄窗口里的「打开作品」和「下载作品」会简写成「打开」和「下载」。全程不需要 Python 或设备。
 
 ## 选哪个连接器
 
@@ -29,7 +29,7 @@
 2. 已有游戏可跳过这一步。使用 Connect ZIP 时，双击随包的 `MyNur-Lab-*.html`，改好游戏后点「下载作品」，记下下载位置。连接包不含构建脚本。
 
    若使用上表的固定源码，可在源码根目录打开 PowerShell，运行 `py -3 -IBS tools/build_classroom.py --remix ./dist`，解压 `dist` 下的体验包获得 `Lab.html` 和两款原作。没有 `py` 时将 `py -3` 换成 `python`。已有同名 ZIP 时可改用 `./dist2`。正式版 0.3.2 源码不含 `--remix`。
-3. 要核对作品或连接设备，请回到含 `connect.py` 的文件夹。在文件资源管理器地址栏输入 `powershell` 并按回车。逐行运行下面的命令。
+3. 要核对作品或连接设备，请回到含 `connect.py` 的文件夹。在文件资源管理器地址栏输入 `powershell` 并按回车，逐行运行下面的命令。若双击脚本后窗口一闪就关，用这个方法就能看清提示。
 
 ```powershell
 py -3 --version
@@ -45,7 +45,7 @@ py -3 .\connect.py --gui
 
 **当前源码窗口**按游戏菜单显示场景。灯塔依次为「综合演示、稳定信号、质量较差、中途断流」，飞车为「混合信号、稳定信号、质量不佳、信号中断」。终端按「稳定、综合、质量异常、断流」排列。请按场景名核对。用 0.3.2 时，选好游戏后在核对区找「综合」，对应新版首行。
 
-**看到「离线核对完成」时**，对照「所选文件」和配色。这里只显示文件名，不显示父目录。同名时点「换个游戏」，从确认过的目录重选。点默认按钮「完成并关闭」即可。正式版 0.3.2 和早期候选版核对后直接关窗，无需点「查找 LSL 来源」。
+**看到「离线核对完成」时**，对照「所选文件」和配色。小窗口会先显示设置和合成结果，按 Page Down 或向下滚动可查看完整标题和文件名。这里只显示文件名，不显示父目录。同名时点「换个游戏」，从确认过的目录重选。点默认按钮「完成并关闭」即可。正式版 0.3.2 和早期候选版核对后直接关窗，无需点「查找 LSL 来源」。
 
 | 遇到的情况 | 下一步 |
 | --- | --- |
@@ -130,7 +130,7 @@ Connect 0.3.2 rejects the original racer. The editor linked on its error screen 
 
 In the mixed simulation, the original earns four stars while the 84% copy earns its fifth at 26 seconds. The lighthouse changes from 81.8% to 82%, moving the fifth star from 22 to 23 seconds.
 
-On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Only the graphical window needs Tk. Without it, use `--inspect` to check the game or `--text` to connect. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1. If the search fails or finds no usable source, text mode exits. Check sharing and the optional dependencies, then run the command again.
+On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. This also keeps messages visible if double-clicking the script closes the window immediately. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Only the graphical window needs Tk. Without it, use `--inspect` to check the game or `--text` to connect. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1. If the search fails or finds no usable source, text mode exits. Check sharing and the optional dependencies, then run the command again.
 
 Need a game first? Open `Lab.html` from the Classroom ZIP or `MyNur-Lab-*.html` from the Connect ZIP. Click 下载作品 (Download game), then select the downloaded HTML in Connect.
 

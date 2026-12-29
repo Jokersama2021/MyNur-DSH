@@ -156,6 +156,44 @@ class PickerTest(unittest.TestCase):
         self.root.update()
         self.assertNotIn("Page Down", picker.header.cget("text"))
 
+    def test_short_review_shows_settings_and_mixed_result_then_restores_file_identity(self):
+        picker = self.picker
+        title = "课堂夜航练习" * 5
+        path = picker.game.path.with_name("同名下载" * 10 + " (2).html")
+        path.write_bytes(projects._render("sprint", "racer", projects._config("racer", {
+            "title": title, "threshold": .83, "goal": 6, "palette": "sunset",
+        })))
+        picker.select(path)
+        width, _ = self.root.minsize()
+        self.root.geometry(f"{width}x{self.root.winfo_pixels('2.6i')}")
+        self.root.update()
+
+        def visible(widget):
+            self.assertTrue(widget.winfo_ismapped())
+            top = widget.winfo_rooty() - picker.view.winfo_rooty()
+            self.assertGreaterEqual(top, 0)
+            self.assertLessEqual(top + widget.winfo_reqheight(), picker.view.winfo_height())
+            self.assertGreaterEqual(widget.winfo_width(), widget.winfo_reqwidth())
+
+        labels = [w for w in picker.frame.winfo_children() if isinstance(w, tk.Label)]
+        for value in ("83%", "6 星", "晚霞"):
+            visible(next(w for w in labels if value in w.cget("text")))
+        board = next(w for w in picker.frame.winfo_children() if w.grid_slaves())
+        mixed = board.winfo_children()[0].winfo_children()
+        self.assertEqual(mixed[1].cget("text"), dict(picker.game.forecast)["综合"])
+        for label in mixed:
+            visible(label)
+        self.assertIn("Page Down", picker.header.cget("text"))
+
+        self.root.geometry(f"{self.root.winfo_pixels('5i')}x{self.root.winfo_pixels('4.5i')}")
+        self.root.update()
+        heading = next(w for w in labels if w.cget("text") == title)
+        visible(heading)
+        visible(picker.filename)
+        self.assertIn(path.name, picker.filename.cget("text").replace("\n", ""))
+        self.assertLess(picker.filename.winfo_rooty(), board.winfo_rooty())
+        self.assertNotIn("Page Down", picker.header.cget("text"))
+
     def test_wrapped_filename_preserves_the_extension_and_keeps_the_actions_clear(self):
         picker = self.picker
         path = picker.game.path.with_name("SpringStudyExperimental" * 3 + ".HTML")
