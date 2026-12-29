@@ -172,6 +172,7 @@ try {
   await page.locator('#download:enabled').waitFor();
   await checkTab('#reopen', '#download');
   assert.equal(await text('#percent'), '81%');
+  assert.match(await text('#notice'), /22 秒.*81%.*36 秒/);
   await page.goBack();
   await checkAnswer();
   await page.reload();
@@ -647,6 +648,17 @@ try {
   // new Lab copy, including after an explicit fractional-threshold conversion.
   const index = {name:'index.html', mimeType:'text/html',
     buffer:Buffer.from(work.buffer.toString().replace('"project_id":"mynur-lighthouse"', '"project_id":"test-team"'))};
+  // The filename hint is only for an otherwise intact project, never for an unrecognized file.
+  const renamed = {...index, name:'临时改名.html'};
+  await file.setInputFiles(renamed);
+  const failure = page.locator('#notice[data-error="true"]');
+  await failure.filter({hasText:/文件名.*原项目.*index\.html/}).waitFor();
+  assert.doesNotMatch(await text('#notice'), /临时改名|test-team/);
+  await file.setInputFiles({...renamed, buffer:Buffer.concat([index.buffer, Buffer.from(' ')])});
+  await failure.filter({hasText:'未通过作品校验'}).waitFor();
+  assert.doesNotMatch(await text('#notice'), /文件名|临时改名|test-team/);
+  await checkMarks('racer');
+  await checkDraft('lighthouse', originalTitle, 81);
   await file.setInputFiles(index);
   await page.locator('#notice').filter({hasText:'已复制'}).waitFor();
   assert.deepEqual((await download()).buffer, work.buffer);

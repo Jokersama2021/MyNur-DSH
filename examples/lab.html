@@ -88,6 +88,7 @@ h2 { font-size:20px; font-weight:680 }
   position:relative; height:46px }
 .graph i { height:var(--level); flex:1; border-radius:3px 3px 1px 1px; background:var(--muted) }
 .graph i.hit { background:var(--brand) }
+.graph i.hit,.graphNote span:first-child::before { box-shadow:inset 0 2px var(--brand),inset 0 4px var(--surface) }
 .graph i.gap { height:3px; border-radius:3px; background:var(--gap) }
 .graph::after { content:""; position:absolute; inset-inline:0; bottom:var(--cut); border-top:1px dashed #a7551d }
 .change { display:flex; flex-wrap:wrap; font-size:13px; color:var(--sub); gap:3px 18px }
@@ -137,7 +138,7 @@ fieldset,legend { padding:0; border:0; min-width:0 }
 .stepper button { width:42px; color:var(--brand) }
 .stepper svg { width:17px; height:17px; stroke-width:2.2 }
 .goalRow { flex-wrap:wrap; border-top:1px solid var(--line); padding-top:18px }
-#goal { min-width:66px; text-align:center; font-weight:650; font-size:17px }
+#goal { scroll-margin-block:8px; min-width:66px; text-align:center; font-weight:650; font-size:17px }
 #percent { font-size:22px; line-height:1.3; font-weight:680; color:var(--brand) }
 #threshold { display:block; margin:1px 0 0; width:100%; cursor:pointer; height:38px; accent-color:var(--brand) }
 .endpoints { margin-top:1px }
@@ -171,7 +172,7 @@ dialog form { display:flex; gap:10px; justify-content:end; flex:none }
   .sample { display:none }
   .graph,.graphNote { --brand:Highlight; --muted:CanvasText; --gap:GrayText }
   .graph i,.graph::after,.graphNote span::before { forced-color-adjust:none }
-  .graph i.hit { box-shadow:inset 0 2px Highlight,inset 0 4px Canvas }
+  .graph i.hit,.graphNote span:first-child::before { box-shadow:inset 0 2px Highlight,inset 0 4px Canvas }
   .graph::after,.graphNote span:last-child::before { border-color:CanvasText }
 }
 @media(max-width:380px) {
@@ -324,13 +325,15 @@ noscript { display:block; text-align:center; padding:20px }
   dialog { background:var(--surface); box-shadow:0 0 0 1px var(--control),0 18px 48px #0005 }
   dialog::backdrop { background:#020e12b8 }
 }
-#signals { color:var(--brand); min-height:36px; padding-inline:8px; gap:6px; font-size:14px }
+#signals { scroll-margin-block:8px; color:var(--brand); min-height:36px; padding-inline:8px; gap:6px; font-size:14px }
 #signals svg { width:16px; height:16px; stroke-width:2.3 }
 #signalsDialog { width:min(94%,584px); padding:14px 22px 20px; background:var(--surface); gap:10px }
 #signalsClose { flex:none; width:42px; color:var(--sub); margin-right:-5px; border:1px solid var(--line) }
 #signalBody { overflow:auto; overscroll-behavior:contain; padding:4px; margin:-4px; min-height:0 }
 #signalBody:focus-visible { outline-offset:-3px }
 #signalsDialog .ruleSwitch { flex-wrap:wrap; padding:8px 10px; background:var(--paper); border-radius:10px }
+#otherInfo,#signalRows .difference { display:block; color:var(--sub); font-size:13px; font-weight:400 }
+#signalRows .reading { text-align:right; text-wrap:balance; word-break:keep-all; overflow-wrap:anywhere }
 #signalInfo { color:var(--brand); font-size:15px; font-weight:650 }
 #signalRules { display:flex; padding:3px; border-radius:9px; background:var(--track) }
 #signalRules button { padding:4px 13px; min-height:36px; font-size:14px }
@@ -345,9 +348,8 @@ noscript { display:block; text-align:center; padding:20px }
 #signalRows .outcome.short { color:var(--warn) }
 @media(max-width:540px) {
   #signalsDialog { padding:10px 15px 15px }
-  #signalRows li { grid-template-columns:1fr auto; padding:10px 1px; gap:4px 8px }
+  #signalRows li { grid-template-columns:42% minmax(0,1fr); padding:10px 1px; gap:4px 8px }
   #signalRows .graph { order:1; grid-column:1/-1; height:22px; gap:3px }
-  #signalRows .outcome { max-width:7em }
   #signalsDialog .ruleSwitch { gap:6px; padding:6px 8px }
   #signalRules button { padding-inline:8px }
 }
@@ -466,7 +468,7 @@ noscript { display:block; text-align:center; padding:20px }
     </div>
   </section>
 </main>
-<dialog id="signalsDialog" aria-labelledby="signalsTitle" aria-describedby="signalInfo">
+<dialog id="signalsDialog" aria-labelledby="signalsTitle" aria-describedby="signalInfo otherInfo">
   <div class="row">
     <h2 id="signalsTitle">四种信号对照</h2>
     <button id="signalsClose" type="button" aria-label="关闭对照" autofocus>
@@ -475,14 +477,14 @@ noscript { display:block; text-align:center; padding:20px }
   </div>
   <div id="signalBody" tabindex="-1">
     <div class="row ruleSwitch">
-      <p id="signalInfo" role="status"></p>
+      <div role="status"><p id="signalInfo"></p><p id="otherInfo" hidden></p></div>
       <div id="signalRules" role="group" aria-label="选择要对照的设置">
         <button type="button" id="beforeRules">原来</button>
         <button type="button" id="currentRules">现在</button>
       </div>
     </div>
     <ul id="signalRows"></ul>
-    <p class="fine">每段 36 秒。虚线是所选门槛，最高门槛是能集齐目标的最大整数百分比。关闭后，选同名信号试玩「现在」的设置。游戏看星数，这里看预计秒数。</p>
+    <p class="fine">虚线是所选门槛。最高门槛按 36 秒计算，取能集齐目标的最大整数百分比。「原来」是编辑起点，导入取整时指副本。关闭后选同名信号试玩，核对星数。</p>
   </div>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="question">
@@ -580,7 +582,7 @@ noscript { display:block; text-align:center; padding:20px }
     return '请在标题中加入可见的文字或符号。';
   }
 
-  function readWork(games, text, filename = '') {
+  function readWork(games, text, filename = '', issue) {
     // Never load the selected document as HTML. Match the entire local template,
     // configuration and synthetic tape, including for DSH and MCP project files.
     if (text.includes('<script type="application/json" id="lab-data">')) return {editor:true};
@@ -612,7 +614,7 @@ noscript { display:block; text-align:center; padding:20px }
         return {key, config};
       }
       const id = data.project_id;
-      if (!/^index(?: \([0-9]+\))?\.html$/i.test(filename) || typeof id !== 'string'
+      if (typeof id !== 'string'
           || !/^[a-z][a-z0-9_-]{0,39}$/.test(id) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(id)) return null;
       const project = {parts:[head, tail], data:{...game.data, project_id:id}};
       const expected = compose(project, config);
@@ -623,6 +625,11 @@ noscript { display:block; text-align:center; padding:20px }
         else if (threshold < 0.0001) number = threshold.toExponential().replace(/e-(\d)$/, 'e-0$1');
         else return null;
         if (expected.replace('"threshold":' + threshold + ',', '"threshold":' + number + ',') !== page) return null;
+      }
+      // Diagnose a filename mismatch only after verifying the entire project page.
+      if (!/^index(?: \([0-9]+\))?\.html$/i.test(filename)) {
+        if (issue) issue.projectFilename = true;
+        return null;
       }
       // Keep only the four editable values. Never copy a project ID into a class download.
       return {key, config, project:true};
@@ -675,7 +682,7 @@ noscript { display:block; text-align:center; padding:20px }
       const label = labels.length === Object.keys(scenarios).length ? '所有情景' : labels.join('、');
       lines.push(label + (limit === null ? ' 需减少目标星数' : ' ' + limit + '% 或更低'));
     }
-    return '集齐 ' + config.goal + ' 星，滑杆门槛向下取整。' + '\n' + lines.join('\n');
+    return '集齐 ' + config.goal + ' 星，建议这样调整。' + '\n' + lines.join('\n');
   }
 
   function forecast(frames, level, goal) {
@@ -728,6 +735,20 @@ noscript { display:block; text-align:center; padding:20px }
   function fitSignals() {
     if (dialog.open) signalBody.tabIndex = signalBody.scrollHeight > signalBody.clientHeight ? 0 : -1;
   }
+  // Compare like outcomes only. Different goals can change the finish time on identical scores.
+  function difference(selected, other, label, sameGoal) {
+    if (!selected.at && !other.at) {
+      const stars = selected.stars - other.stars;
+      return stars ? '比' + label + (stars > 0 ? '多 ' : '少 ') + Math.abs(stars) + ' 星'
+        : '与' + label + (sameGoal ? '相同' : '星数相同');
+    }
+    if (selected.at && other.at && sameGoal) {
+      const seconds = selected.at - other.at;
+      return seconds ? '比' + label + (seconds > 0 ? '晚 ' : '早 ') + Math.abs(seconds) + ' 秒' : '与' + label + '相同';
+    }
+    return label + (other.at ? ' ' + other.at + '\u00a0秒集齐' : '最多 ' + other.stars + '\u00a0星');
+  }
+
   function compareSignals(before) {
     const {original, draft, data} = games[key];
     const config = before ? original : draft;
@@ -736,12 +757,17 @@ noscript { display:block; text-align:center; padding:20px }
     byId('signalRules').hidden = !changed;
     byId('beforeRules').setAttribute('aria-pressed', String(before));
     byId('currentRules').setAttribute('aria-pressed', String(!before));
-    setText(byId('signalInfo'), '门槛 ' + Math.round(threshold * 100) + '% · 目标 ' + goal + ' 星');
+    const other = before ? draft : original, otherLabel = before ? '现在' : '原来';
+    const rules = item => Math.round(item.threshold * 100) + '% · 目标 ' + item.goal + ' 星';
+    setText(byId('signalInfo'), (changed ? (before ? '原来 ' : '现在 ') : '门槛 ') + rules(config));
+    byId('otherInfo').hidden = !changed;
+    setText(byId('otherInfo'), changed ? otherLabel + ' ' + rules(other) : '');
     const rows = byId('signalRows');
     rows.replaceChildren();
     for (const [id, label] of Object.entries(scenarioNames[key])) {
       const frames = data.scenarios[id];
-      const {at, stars, hits} = forecast(frames, threshold, goal);
+      const selected = forecast(frames, threshold, goal);
+      const {at, stars, hits} = selected;
       const level = sliderLimit(frames, goal);
       const row = document.createElement('li'), title = document.createElement('strong');
       row.dataset.scenario = id;
@@ -763,13 +789,25 @@ noscript { display:block; text-align:center; padding:20px }
       const result = document.createElement('span');
       result.className = at ? 'outcome' : 'outcome short';
       result.textContent = at ? '第 ' + at + ' 秒集齐' : '最多 ' + stars + ' 星';
-      row.append(title, chart, result);
+      const reading = document.createElement('div');
+      reading.className = 'reading';
+      reading.append(result);
+      if (changed) {
+        const note = document.createElement('span');
+        note.className = 'difference';
+        note.textContent = difference(selected, forecast(frames, other.threshold, other.goal), otherLabel, goal === other.goal);
+        reading.append(note);
+      }
+      row.append(title, chart, reading);
       rows.append(row);
     }
     fitSignals();
   }
   signals.hidden = typeof dialog.showModal !== 'function';
+  let openedWidth, openedHeight;
   signals.onclick = () => {
+    openedWidth = innerWidth;
+    openedHeight = innerHeight;
     // A slow file read must not replace the draft under an open comparison.
     ++openRequest;
     cancelTrack();
@@ -781,6 +819,13 @@ noscript { display:block; text-align:center; padding:20px }
   byId('beforeRules').onclick = () => compareSignals(true);
   byId('currentRules').onclick = () => compareSignals(false);
   byId('signalsClose').onclick = () => dialog.close();
+  // Closing a native dialog can restore focus outside the rotated viewport.
+  dialog.addEventListener('close', () => {
+    if (dialog.open || document.activeElement !== signals) return;
+    if (innerWidth === openedWidth && innerHeight === openedHeight) return;
+    offsetHeader();
+    signals.scrollIntoView({block:'nearest'});
+  });
   window.addEventListener('resize', fitSignals);
 
   // Starting a download cannot tell us whether the browser saved the file.
@@ -1102,7 +1147,11 @@ noscript { display:block; text-align:center; padding:20px }
     } catch {
       return message('编码不符或内容已损坏，请重新获取原始的 UTF-8 游戏 HTML。', true);
     }
-    const work = readWork(games, text, file.name);
+    const issue = {};
+    const work = readWork(games, text, file.name, issue);
+    if (issue.projectFilename) {
+      return message('项目网页的文件名不符合要求。请选择原项目文件夹里的 index.html。若来自压缩包，请先解压到新文件夹。', true);
+    }
     if (work?.editor || work?.lesson || work?.replay) {
       const kind = work.editor ? '工坊本身' : work.lesson ? '课堂练习页' : '信号回放页';
       return message('选到了' + kind + '。要继续编辑，请选择之前下载的游戏 HTML 或原项目的 index.html。', true);
@@ -1137,7 +1186,9 @@ noscript { display:block; text-align:center; padding:20px }
       + '。两款游戏需分别下载。请在下载列表按实际保存名确认完成。若取消或被拦截，可重新下载，别覆盖原件。');
   });
   select(key);
-  if (lesson) message('课堂起点为 5 星、' + lesson[1] + '%。试试只改一个条件。');
+  if (lesson) message(lesson[1] === '81'
+    ? '最迟第 22 秒集齐 5 星，门槛最高 81%。工坊按整段 36 秒比较。'
+    : '课堂起点为 5 星、84%。试试只改一个条件。');
 })();
 </script>
 </body>

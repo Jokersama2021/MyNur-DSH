@@ -32,6 +32,17 @@ try {
     assert.equal(await page.locator('#next').isVisible(),carry!==null);
     assert.equal(await page.getAttribute('#workshop','href'),carry===null?'Lab.html':'Lab.html?lesson='+carry);
   };
+  const compare = async (from,to,score)=>{
+    assert.equal(await page.textContent('#anchor'),'对照第 '+to+' 秒');
+    await page.locator('#locator').tap();
+    assert(await page.locator('#cursor:focus').count());
+    assert.equal(await page.inputValue('#cursor'),String(to));
+    assert.equal(await page.textContent('#sample'),score);
+    assert.equal(await page.textContent('#anchor'),'回到第 '+from+' 秒');
+    await press('locator');
+    assert.equal(await page.inputValue('#cursor'),String(from));
+    assert(await page.locator('#cursor:focus').count());
+  };
   const fresh = async ()=>{
     await check(1,85,26);
     for (const n of [2,3]) assert(await number(n).isDisabled());
@@ -100,12 +111,37 @@ try {
   }
   await page.locator('#minus').tap();
   await check(2,83,22);
+  await press('minus');
+  await check(2,82,22);
+  assert.match(await page.textContent('#why'),/81\.8%.*还差 0\.2 个百分点/);
+  assert.equal(await page.textContent('#time'),'第 23 秒集齐');
+  await compare(22,23,'82.2%');
+  await check(2,82,22);
+  await press('plus');
   await press('plus');
   await check(2,84,22);
   await solveSecond();
   await press('cursor','ArrowRight');
   await press('next');
+  assert.equal(await page.textContent('#delta'),'待判断');
   await press('yes');
+  assert.match(await page.textContent('#feedback'),/断流.*不能当成 0 分/);
+  await compare(15,14,'48.6%');
+  // The 14 s score can wrap below the label. Tap the same spot twice, without
+  // letting Playwright relocate the second tap to a button that has moved.
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('#inspect').tap();
+  await check(3,0,15);
+  const button = await page.locator('#locator').boundingBox();
+  const tapAgain = ()=>page.touchscreen.tap(button.x+button.width/2,button.y+button.height/4);
+  await tapAgain();
+  await check(3,0,14);
+  await tapAgain();
+  await check(3,0,15);
+  await page.setViewportSize({width:390,height:730});
+  await check(3,0,15);
+  assert.equal(await page.textContent('#sample'),'无分数');
+  assert.equal(await page.textContent('#delta'),'不计星');
   await press('cursor','ArrowLeft');
   await visit(1);
   await check(1,84,25,84);
@@ -123,6 +159,8 @@ try {
   await check(2,81,23,81);
   await press('minus');
   await check(2,80,23);
+  // The feedback refers to second 22 even when the chart shows second 23.
+  assert.match(await page.textContent('#why'),/第 22 秒.*81\.8%.*高出 1\.8 个百分点/);
   await page.locator('a[href="Replay.html"]').press('Enter');
   await page.locator('#slider').waitFor();
   await page.goBack();
@@ -188,6 +226,13 @@ try {
     },key);
     await page.reload();
   };
+  for (const [cut,time,gap] of [[0,'第 21 秒集齐','高出 81.8'],[79,'第 22 秒集齐','高出 2.8'],[100,'整局最多','还差 18.2']]) {
+    await page.evaluate(cut=>history.replaceState({mynurLesson:{stage:1,cut,tick:22,answer:null}},''),cut);
+    await page.reload();
+    await check(2,cut,22);
+    assert.equal(await page.textContent('#time'),time);
+    assert((await page.textContent('#why')).includes(gap+' 个百分点'));
+  }
   await restore('legacy');
   await check(3,0,14,81);
   assert.equal(await page.getAttribute('#no','aria-pressed'),'true');
@@ -253,18 +298,27 @@ try {
   await page.locator('#inspect').tap();
   await check(2,84,22);
   assert(await page.locator('#cursor:focus').count());
-  for (const id of ['reading','cursor']) {
-    assert(await page.locator('#'+id).evaluate(el=>{
-      const r = el.getBoundingClientRect();
-      return r.top>=0 && r.bottom<=innerHeight;
-    }), id+' in view after jump');
-  }
+  const checkInView = async ()=>{
+    for (const id of ['reading','cursor']) {
+      assert(await page.locator('#'+id).evaluate(el=>{
+        const r = el.getBoundingClientRect();
+        return r.top>=0 && r.bottom<=innerHeight;
+      }), id+' in view after jump');
+    }
+  };
+  await checkInView();
+  // With large text, scrolling the locator into view can hide the reading above it.
+  const large = await page.addStyleTag({content:'body,body *{font-size:max(24px,1em)!important}'});
+  await compare(22,23,'82.2%');
+  await checkInView();
+  await large.evaluate(el=>el.remove());
   await page.keyboard.press('ArrowRight');
   await page.locator('#resume').tap();
   assert(await page.locator('#question:focus').count());
   await check(2,84,23);
   await visit(1);
   await press('inspect');
+  assert.equal(await page.textContent('#anchor'),'回到第 26 秒');
   assert(await page.locator('#cursor:focus').count());
   await page.keyboard.press('ArrowLeft');
   await press('resume');
