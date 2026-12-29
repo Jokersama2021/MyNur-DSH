@@ -10,7 +10,7 @@
 :root{
   color-scheme:light;
   --paper:#f3f7f5;--surface:#fff;--ink:#102f33;--sub:#496663;--line:#d0e1da;
-  --brand:#086957;--dim:#8aa7a0;--mint:#e5f3ed;--muted:#f3f8f6;
+  --brand:#086957;--dim:#718c86;--mint:#e5f3ed;--muted:#f3f8f6;
   --star:#ffc456;--gold:#ad5707;--accent:#945004;--warm:#fff1d7;
   --focus:#1466d0;--button:#086957;--onButton:#fff;--buttonHover:#045143;
   --corner:17px;--shadow:0 4px 14px #183d3408
@@ -64,7 +64,7 @@ main{padding:clamp(16px,2.7vh,30px) 0 18px}
 .steps button:disabled{opacity:1;color:#b3c9cf}
 .steps button:disabled::before{border-color:#648b92;background:#123d48}
 .steps button:enabled:hover{background:none;color:white}
-.steps button:enabled:hover::before{background:#12695d;border-color:white}
+.steps button:enabled:not([aria-current=step]):hover::before{background:#12695d;border-color:white}
 .steps button[aria-current=step]:enabled{color:#173a3b;cursor:default;transform:none}
 .steps button[aria-current=step]::before{background:#ffd283;border-color:#ffd283}
 .steps button:focus-visible{outline-color:#b9f5db;outline-offset:-1px}
@@ -153,9 +153,24 @@ figure{grid-area:chart;display:flex;flex-direction:column;padding:20px clamp(18p
 #locator{padding:6px 8px;color:var(--brand);background:transparent;border-color:transparent;font-weight:600;margin-right:-6px}
 #locator:hover{background:var(--mint)}
 #locator .icon{width:17px;height:17px}
+.jump{display:inline-flex;min-height:36px;padding:4px 6px;background:none;border-color:transparent;color:var(--brand);font-size:.875rem;text-decoration:underline;text-underline-offset:3px}
+#inspect{float:right;margin:-8px -6px -7px 4px}
+@media(min-width:806px){.jump:not(:focus){display:none}}
+@media(max-width:805px){
+  #reading{scroll-margin-top:10px}
+  .guide{flex-wrap:wrap}
+  #resume{margin-left:auto}
+}
+@media(max-width:570px){
+  figure .guide #chartHelp{flex-basis:100%}
+  #locator{padding-inline:2px;margin-right:0}
+}
 .forward{display:flex;gap:3px;flex-direction:column}
 #workshop{justify-content:flex-start;text-align:left;gap:7px}
 #workshop .arrow{margin-left:auto}
+.forward #workshop{padding-block:1px}
+#files{display:block;font-weight:400;line-height:1.3}
+.graduated #files{color:inherit}
 .graduated #next{background:transparent;border:0;color:var(--brand);font-size:.95rem;min-height:38px}
 .graduated #next:hover{background:var(--mint)}
 .graduated #next::after{display:none}
@@ -176,6 +191,7 @@ figure{grid-area:chart;display:flex;flex-direction:column;padding:20px clamp(18p
   .summary,.coach{margin-inline:17px}
   .star{width:21px;height:21px}
   #delta,.guide{font-size:.825rem}
+  #files{font-size:.76rem}
   .legend{gap:6px 15px}
   .col.hit::after{width:3px;height:4px}
 }
@@ -271,7 +287,7 @@ figure{grid-area:chart;display:flex;flex-direction:column;padding:20px clamp(18p
   .clue{font-size:.81rem}
   #feedback{font-size:.94rem}
   .explain{font-size:.84rem}
-  .foot{gap:5px;flex-direction:column-reverse;align-items:stretch}
+  .foot{gap:5px;flex-direction:column;align-items:stretch}
   #workshop{flex-basis:auto}
   .foot .helper{border-top:1px solid var(--line);padding:10px 0}
   .destination{justify-content:flex-start;text-align:left;font-size:.91rem}
@@ -475,14 +491,17 @@ noscript p{margin-bottom:16px;padding:14px 18px;border:1px solid var(--line);bor
         <div class="choices" id="options" hidden><button type="button" id="yes" aria-pressed="false">可以得星</button><button type="button" id="no" aria-pressed="false">不能得星</button></div>
       </div>
       <div class="coach">
-        <div role="status" aria-atomic="true">
-          <div class="clue"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path class="bulb" d="M8.5 17c0-3-4-4-4-8a7.5 7.5 0 0 1 15 0c0 4-4 5-4 8ZM9 20h6m-5 3h4"/><path class="check" d="M4 12l5 5L20 6"/></svg><span id="caption">本题提示</span></div>
-          <p id="feedback"></p>
-          <p id="why" class="explain"></p>
+        <div>
+          <button type="button" class="jump" id="inspect" hidden></button>
+          <div role="status" aria-atomic="true">
+            <div class="clue"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path class="bulb" d="M8.5 17c0-3-4-4-4-8a7.5 7.5 0 0 1 15 0c0 4-4 5-4 8ZM9 20h6m-5 3h4"/><path class="check" d="M4 12l5 5L20 6"/></svg><span id="caption">本题提示</span></div>
+            <p id="feedback"></p>
+            <p id="why" class="explain"></p>
+          </div>
         </div>
         <div class="forward">
           <button type="button" id="next" class="ts-button" hidden>试试下一题</button>
-          <a class="destination" id="workshop" href="Lab.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21h12M8 21l2-12h4l2 12m-7-6h6m-7-6h8M9 9V5h6v4m-7-4 4-3 4 3M2 4l4 2m-4 4 4-2m12-2 4-2m-4 4 4 2"/></svg><span id="openLabel">打开作品工坊</span><svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+          <a class="destination" id="workshop" aria-labelledby="openLabel" aria-describedby="files" href="Lab.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21h12M8 21l2-12h4l2 12m-7-6h6m-7-6h8M9 9V5h6v4m-7-4 4-3 4 3M2 4l4 2m-4 4 4-2m12-2 4-2m-4 4 4 2"/></svg><span><span id="openLabel">打开作品工坊</span><span id="files" class="helper">整包解压不改名，打不开请后退。</span></span><svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
         </div>
       </div>
       <figure aria-label="36 秒合成信号，拖动或点选查看分数">
@@ -513,13 +532,14 @@ noscript p{margin-bottom:16px;padding:14px 18px;border:1px solid var(--line);bor
         <div class="guide">
           <p id="chartHelp">点图或左右拖动查看分数。</p>
           <button type="button" id="locator"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg><span id="anchor">回到第 26 秒</span></button>
+          <button type="button" class="jump" id="resume" hidden>回到题目</button>
         </div>
       </figure>
     </div>
   </section>
   <nav class="foot" aria-label="继续探索">
-    <p class="helper">全程离线。请完整解压，把三个网页留在同一目录。</p>
-    <a class="destination" href="Replay.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1Zm10 1v15"/></svg>看翻页器怎样处理断流<svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    <p class="helper">全程离线。三个网页请放在同一文件夹。</p>
+    <a class="destination" aria-describedby="files" href="Replay.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1Zm10 1v15"/></svg>看翻页器怎样处理断流<svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
   </nav>
 </main>
 <script type="application/json" id="values">__MIXED__</script>
@@ -648,6 +668,7 @@ function paint(reason='',restoreTick){
   document.querySelector('.deck').classList.toggle('graduated',stage===2&&answer===false);
   el('stepHint').textContent=stage===2?'本题固定为 0%':'每次调 1 个百分点';
   el('stepIndex').textContent='第 '+(stage+1)+' / 3 题';
+  el('inspect').textContent='看第 '+anchorTick()+' 秒';
   el('anchor').textContent='回到第 '+anchorTick()+' 秒';
   showSteps();
   el('minus').disabled=stage===2||cut<=0;
@@ -664,6 +685,7 @@ function paint(reason='',restoreTick){
   el('beam').style.opacity=String(.28+.144*n);
   el('skiff').style.translate=(n-4)*22+'px 0';
   const good=passed({cut,answer},stage);
+  const retry=stage===2?questions.slice(0,2).flatMap((q,i)=>passed(q,i)?[]:[i+1]).join('、'):'';
   let text='',hint='';
   if(stage===0){
     if(good){
@@ -693,7 +715,7 @@ function paint(reason='',restoreTick){
   }else{
     if(good){
       text='没有分数就不计星，门槛为 0% 也一样。';
-      hint='带上 81% 去工坊，把目标改成 6 星试试。';
+      hint=retry?'点题号再试第 '+retry+' 题。工坊沿用达标时的 81%。':'带上 81% 去工坊，把目标改成 6 星试试。';
     }else if(answer===true){
       text='再看第 15 秒。信号已经中断，屏幕上没有一个数可以和门槛比较。';
       hint='把它和第 14 秒的 48.6% 比一比。';
@@ -702,7 +724,7 @@ function paint(reason='',restoreTick){
       hint='如果没有分数，还能与门槛比较吗？';
     }
   }
-  el('caption').textContent=good?(stage===2&&questions.slice(0,2).every(passed)?'三题全部完成':'本题完成'):'本题提示';
+  el('caption').textContent=good?(stage===2&&!retry?'三题全部完成':'本题完成'):'本题提示';
   el('caption').closest('.coach').classList.toggle('solved',good);
   el('feedback').textContent=text;
   el('feedback').classList.toggle('good',good);
@@ -712,7 +734,7 @@ function paint(reason='',restoreTick){
   el('workshop').href=carry?'Lab.html?lesson='+carry:'Lab.html';
   el('openLabel').textContent=carry?'用 '+carry+'% 打开作品工坊':'打开作品工坊';
   el('next').hidden=!good;
-  el('next').textContent=stage===0?'挑战更早通关':stage===1?'最后一题':'再玩一次';
+  el('next').textContent=stage===0?'挑战更早通关':stage===1?'最后一题':retry?'清空三题重玩':'再玩一次';
   el('options').hidden=stage!==2;
   el('yes').setAttribute('aria-pressed',String(answer===true));
   el('no').setAttribute('aria-pressed',String(answer===false));
@@ -752,10 +774,6 @@ function move(i,restart=false){
 stepButtons.forEach((button,i)=>{
   button.onclick=()=>{if(i<questions.length)move(i)};
 });
-// Holding Enter must not repeatedly create history writes or skip a question.
-document.addEventListener('keydown',event=>{
-  if(event.repeat&&event.key==='Enter'&&event.target instanceof HTMLButtonElement)event.preventDefault();
-});
 const cancelCursor=bindRangeTouch(point,()=>questions[stage].tick,()=>({
   show:tick=>showAt(tick,false),
   cancel:()=>showAt(questions[stage].tick,false)
@@ -791,7 +809,18 @@ el('prev').onclick=()=>stepBy(-1);
 el('later').onclick=()=>stepBy(1);
 // A single range control supplies keyboard semantics for both the chart and the thumb.
 const focusCursor=()=>point.focus({preventScroll:true});
-el('locator').onclick=()=>{cancelPreview();showAt(anchorTick());focusCursor()};
+function inspectAnchor(){cancelPreview();showAt(anchorTick());focusCursor()}
+el('locator').onclick=inspectAnchor;
+el('inspect').hidden=el('resume').hidden=false;
+el('inspect').onclick=()=>{
+  inspectAnchor();
+  el('reading').scrollIntoView({block:'start',inline:'start'});
+};
+el('resume').onclick=()=>{
+  cancelPreview();
+  el('question').focus({preventScroll:true});
+  el('question').scrollIntoView({block:'start',inline:'start'});
+};
 let drag=null;
 function pick(clientX){
   const box=graph.getBoundingClientRect();

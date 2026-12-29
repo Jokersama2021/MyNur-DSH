@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+// Holding Enter must not repeat a download, undo a toggle, or activate
+// the cancel button that just received focus inside a new dialog.
+document.addEventListener('keydown', event => {
+  if (event.repeat && event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+    event.preventDefault();
+  }
+});
+
 // A native range can fire input on the first touch, before the browser knows
 // whether the user will tap, scroll vertically or zoom. Keep gestures local
 // to the control. Preview only horizontal motion and commit once on release.
@@ -57,5 +65,16 @@ function bindRangeTouch(control, current, beginPreview) {
   control.addEventListener('pointercancel', cancel);
   control.addEventListener('touchcancel', finish);
   control.addEventListener('touchend', finish);
-  return cancel;
+  // Keyboard navigation during a mouse drag can switch the page's active
+  // draft, question or scene. The thumb can still own native mouse capture
+  // even when the input reports no pointer capture. Release it on handoff.
+  return function cancelInteraction() {
+    cancel();
+    if (!control.disabled && control.matches?.(':active')) {
+      const focused = document.activeElement === control;
+      control.disabled = true;
+      control.disabled = false;
+      if (focused) control.focus({preventScroll:true});
+    }
+  };
 }

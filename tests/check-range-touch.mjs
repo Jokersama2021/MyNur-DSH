@@ -54,15 +54,20 @@ try {
     } else if (gesture==='pinch') {
       await send('Start',[x,y],[x+direction*40,y]);
       await send('Move',[x-direction*20,y],[x+direction*90,y]);
-    } else if (gesture==='drag' || gesture==='drag-cancel') {
+    } else if (gesture.startsWith('drag')) {
       for (const dx of [.08,.18,.25]) await send('Move',[x+direction*box.width*dx,y]);
       assert.notEqual(await value(),initial,label+' no live drag');
     } else if (gesture==='delayed-cancel') {
       await page.clock.runFor(1000); // A cancellation must not undo this tick.
     }
     if (replay) assert.deepEqual(await page.evaluate(()=>window.announcements),[],label+' preview');
+    if (gesture==='drag-play') {
+      const preview = await value();
+      await page.locator('#play').press('Space');
+      assert.equal(await value(),preview,'Space lost the previewed step');
+    }
     await send(gesture.endsWith('cancel')?'Cancel':'End');
-    const seek = gesture==='tap' || gesture==='drag';
+    const seek = gesture==='tap' || gesture==='drag' || gesture==='drag-play';
     const settled = await value();
     if (seek) assert.notEqual(settled,initial,label);
     else assert.equal(settled,initial+Number(gesture==='delayed-cancel'),label);
@@ -70,7 +75,7 @@ try {
       history.state.mynurReplay.index+1);
     assert.equal(await saved(),settled,label+' history');
     await page.clock.runFor(1000);
-    const expected = settled + Number(playing && !seek);
+    const expected = settled + Number(playing && (!seek || gesture==='drag-play'));
     assert.equal(await value(),expected,label+' playback');
     assert.equal(await saved(),expected,label+' history after tick');
     if (replay) {
@@ -89,6 +94,26 @@ try {
   await check('slider','drag-cancel',true);
   await check('slider','current',true);
   await check('slider','delayed-cancel',true);
+  await check('slider','drag-play',true);
+
+  // Switch by keyboard before releasing a mouse drag on the previous timeline.
+  await page.setViewportSize({width:1366,height:860});
+  const slider = page.locator('#slider');
+  await slider.scrollIntoViewIfNeeded();
+  const box = await slider.boundingBox();
+  const move = fraction=>page.mouse.move(box.x+box.width*fraction,box.y+box.height/2);
+  await move(.75);
+  await page.mouse.down();
+  const start = await slider.inputValue();
+  await move(.6);
+  assert.notEqual(await slider.inputValue(),start,'Mouse drag did not start');
+  await page.locator('#grid').press('Enter');
+  await move(.4);
+  await page.mouse.up();
+  assert.equal(await slider.inputValue(),'1','Old mouse drag moved the new timeline');
+  assert(await page.locator('#grid:focus').count());
+  await slider.press('ArrowRight');
+  assert.equal(await slider.inputValue(),'2');
   assert.deepEqual(errors,[]);
   console.log('Lesson and replay touch gestures, history and playback passed.');
 } finally { await browser.close(); }

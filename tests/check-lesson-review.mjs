@@ -129,6 +129,30 @@ try {
   await check(2,80,23);
   await visit(3);
   await check(3,0,16,81);
+  // The workshop keeps the solved threshold even after earlier answers change.
+  const checkRetry = async numbers=>{
+    assert((await page.textContent('#why')).includes('第 '+numbers+' 题'));
+    assert.match(await page.textContent('#why'),/81%/);
+    assert.match(await page.textContent('#next'),/清空/);
+    assert.equal(await page.textContent('#caption'),'本题完成');
+    await check(3,0,16,81);
+  };
+  await checkRetry('1、2');
+  // A tap can leave the current button hovered. Keep the active marker legible.
+  const marker = n=>number(n).evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
+  const active = await marker(3);
+  await number(3).hover();
+  assert.equal(await marker(3),active);
+  await visit(1);
+  await press('minus');
+  await visit(3);
+  await checkRetry('2');
+  await visit(2);
+  await press('plus');
+  await visit(3);
+  await check(3,0,16,81);
+  assert.equal(await page.textContent('#caption'),'三题全部完成');
+  assert.doesNotMatch(await page.textContent('#next'),/清空/);
   assert.equal(await page.getAttribute('#no','aria-pressed'),'true');
   await press('next');
   await page.reload();
@@ -176,6 +200,38 @@ try {
     await fresh();
   }
 
+  // A mouse still dragging the old range must not seek in the new question.
+  await page.setViewportSize({width:1024,height:600});
+  await press('minus');
+  const cursor = page.locator('#cursor');
+  const reading = ()=>page.evaluate(()=>[
+    document.querySelector('#cursor').value, document.querySelector('#second').textContent,
+    history.state.mynurLesson
+  ]);
+  for (const target of [page.locator('#next'), number(1), page.locator('#reset')]) {
+    await cursor.scrollIntoViewIfNeeded();
+    const box = await cursor.boundingBox();
+    const dragTo = ratio=>page.mouse.move(box.x + box.width*ratio, box.y + box.height/2);
+    await dragTo(.2);
+    await page.mouse.down();
+    await dragTo(.3);
+    assert(await cursor.evaluate(el=>el.matches(':focus') && el.valueAsNumber < 15));
+    for (let n=0;n<12 && !await target.evaluate(el=>el.matches(':focus'));n++) {
+      await page.keyboard.press('Shift+Tab');
+    }
+    assert(await target.evaluate(el=>el.matches(':focus')));
+    await page.keyboard.press('Enter');
+    assert(await page.locator('#question:focus').count());
+    const after = await reading();
+    await dragTo(.85);
+    const moved = await reading();
+    await page.mouse.up();
+    assert.deepEqual(moved,after,'old mouse drag changed the new reading');
+    assert.deepEqual(await reading(),after,'mouse release changed saved progress');
+  }
+  await fresh();
+  await page.setViewportSize({width:390,height:730});
+
   // A local viewer may deny both reading and writing history. Keep in-page review usable.
   await page.addInitScript(()=>{
     const denied = ()=>{ throw new DOMException('Unavailable','SecurityError'); };
@@ -191,6 +247,36 @@ try {
   await check(1,84,26,84);
   await visit(2);
   await check(2,84,21);
+  // Jump only on request. Returning to the question keeps the newly inspected second.
+  await page.setViewportSize({width:320,height:568});
+  const entries = await page.evaluate(()=>history.length);
+  await page.locator('#inspect').tap();
+  await check(2,84,22);
+  assert(await page.locator('#cursor:focus').count());
+  for (const id of ['reading','cursor']) {
+    assert(await page.locator('#'+id).evaluate(el=>{
+      const r = el.getBoundingClientRect();
+      return r.top>=0 && r.bottom<=innerHeight;
+    }), id+' in view after jump');
+  }
+  await page.keyboard.press('ArrowRight');
+  await page.locator('#resume').tap();
+  assert(await page.locator('#question:focus').count());
+  await check(2,84,23);
+  await visit(1);
+  await press('inspect');
+  assert(await page.locator('#cursor:focus').count());
+  await page.keyboard.press('ArrowLeft');
+  await press('resume');
+  await check(1,84,25,84);
+  assert.equal(await page.evaluate(()=>history.length),entries);
+  assert.equal(page.url(),start);
+
+  // The desktop still goes straight from threshold controls to the next question.
+  await page.setViewportSize({width:1024,height:600});
+  assert(await page.locator('#resume').isHidden());
+  await press('plus','Tab');
+  assert(await page.locator('#next:focus').count());
   await press('reset');
   await fresh();
   assert.deepEqual(errors,[]);

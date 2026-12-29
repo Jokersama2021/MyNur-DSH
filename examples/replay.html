@@ -43,18 +43,24 @@ small,.fine,.time,footer { color:var(--sub); font-size:14px }
 .toolbar { margin:21px 0 16px }
 .mode { display:flex; align-items:center; gap:4px; padding:4px; border-radius:13px; background:var(--track) }
 .mode button { background:none; border-color:transparent; color:var(--sub); min-height:38px; padding:5px 17px; border-radius:9px }
-.mode [aria-pressed=true] { background:var(--surface); color:var(--leaf); box-shadow:0 1px 5px #0a272322 }
+.mode [aria-pressed=true] { text-decoration:underline 2px; text-underline-offset:3px; background:var(--surface); color:var(--leaf); box-shadow:0 1px 5px #0a272322 }
 label.scenario { display:flex; align-items:center; gap:12px; color:var(--sub) }
 select { min-width:158px; color:var(--ink); font-weight:600; padding-inline:14px }
 .inspect { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:18px }
+/* At large font sizes the explanation can reflow between taps.
+   While operating the player, let the browser anchor on its controls. */
+main:has(.transport:focus-within) .inspect { overflow-anchor:none }
 .scene,.data,.transport { border-radius:var(--round); min-width:0; box-shadow:0 3px 10px #173c3506 }
 .data,.transport { background:var(--surface); border:1px solid var(--line) }
 .scene { overflow:hidden; background:#0c3436; color:#ffefc7; display:flex; flex-direction:column }
 .art { display:flex; flex:1; position:relative; background:#103833; align-items:center }
 .art>svg { display:block; width:100%; height:auto }
 .folio { position:absolute; top:14px; left:17px; right:17px; display:flex; justify-content:space-between; align-items:center;
-  font-size:14px; font-weight:550; color:white; text-shadow:0 1px 6px #031d1a }
-.folio span:last-child { font-size:13px; padding:3px 10px; border-radius:8px; background:#081d23a8 }
+  gap:4px; flex-wrap:wrap; font-size:14px; font-weight:600; color:white }
+.folio span { padding:3px 10px; border-radius:8px; background:#061f26e6 }
+#work { color:#ffefc7 }
+#position { display:none }
+.folio span:last-child { font-size:13px }
 .caption { padding:15px 24px 18px; border-top:1px solid #c8ead228 }
 .caption h2 { font:600 24px/1.5 "Songti SC","STSong","Noto Serif CJK SC",serif; letter-spacing:.06em }
 .caption p { margin-top:5px; color:#e6f3ef; font-size:15px; min-height:3.1em }
@@ -76,7 +82,8 @@ select { min-width:158px; color:var(--ink); font-weight:600; padding-inline:14px
 #trial-totals b { display:block }
 #trial-totals strong { font:600 26px/1.2 var(--mono) }
 #trial-totals span+span { white-space:nowrap }
-#trial-reason { text-wrap:pretty }
+#trial-note>p { text-wrap:pretty }
+#trial-now { display:none; color:var(--leaf); font-weight:600 }
 #trial-step { color:var(--ink); font-weight:600 }
 .chart { display:flex; flex-direction:column; flex:1; justify-content:space-between; padding-top:15px; border-top:1px solid var(--line) }
 .label { font-size:15px; font-weight:600 }
@@ -107,7 +114,9 @@ input[type=range] { display:block; width:100%; margin:0; height:34px; accent-col
 .cues { font-size:14px; color:var(--sub); font-weight:400 }
 #landmarks button { background:var(--tint); color:var(--leaf); border:1px solid transparent; font-size:14px; padding:4px 10px; min-height:33px; gap:6px }
 #landmarks .warn { background:var(--alert); color:var(--rust) }
-#landmarks button[aria-current=step],#landmarks button:hover { border-color:currentColor }
+#landmarks button:hover { border-color:currentColor }
+#landmarks button[aria-current=step] { background:var(--forest); color:white; border-color:transparent }
+#landmarks .warn[aria-current=step] { background:#904600 }
 .actions button { min-height:44px }
 #play { background:var(--forest); color:white; min-width:112px; border:1px solid transparent }
 #play:hover { background:#075647 }
@@ -121,6 +130,14 @@ footer { margin:7px 6px 22px; font-size:13px }
 @media(min-width:731px) {
   .data:has(#compare[aria-pressed=true]) #reason { min-height:0 }
   .data:has(#compare[aria-pressed=true]) .result { margin-top:9px }
+}
+@media(min-width:1001px) and (max-height:780px) {
+  .mast { min-height:60px }
+  .toolbar { margin:11px 0 }
+  .caption { padding-block:10px 12px }
+  .caption p { min-height:1.55em }
+  .transport { margin-top:12px; padding-block:12px }
+  .track { margin-bottom:7px }
 }
 @media(max-width:1000px) {
   main,.mast { width:calc(100% - 36px) }
@@ -144,20 +161,21 @@ footer { margin:7px 6px 22px; font-size:13px }
   .mark svg { width:27px; height:27px }
   .origin { font-size:12px }
   .inspect { grid-template-columns:minmax(0,1fr); gap:10px }
-  .toolbar { gap:6px; margin:11px 0 }
+  .toolbar { gap:6px; margin:9px 0 }
   .mode { padding:3px; gap:2px }
   .mode button { padding-inline:9px; font-size:14px }
   .scenario span { display:none }
   select { min-width:106px; padding-inline:6px; font-size:14px }
   .art>svg { height:clamp(156px,46vw,274px) }
-  .folio { top:7px; left:12px; right:12px; font-size:12px }
   /* Keep the paper boat visible even with a large minimum font size. */
-  .art:has(#board[display="inline"]) { flex-direction:column }
-  .art:has(#board[display="inline"]) .folio {
-    order:-1; position:static; align-self:stretch; flex-wrap:wrap; gap:4px;
-    padding:8px 12px; background:#103c3e;
+  .art { flex-direction:column }
+  .art:has(#board[display="inline"])>svg { height:clamp(156px,47vw,276px) }
+  .scene:has(#board[display="inline"]) .caption { min-height:0; padding-block:6px 8px }
+  .folio {
+    order:-1; position:static; align-self:stretch;
+    padding:6px 12px 0; margin-bottom:-27px; z-index:1;
   }
-  .folio span:last-child { font-size:12px; padding:2px 6px }
+  .folio span,.folio span:last-child { font-size:12px; padding:2px 6px }
   .caption { padding:8px 14px 10px; min-height:65px }
   .caption h2,.caption p { display:inline }
   .caption h2 { font-size:18px; margin-right:.65em }
@@ -187,8 +205,14 @@ footer { margin:7px 6px 22px; font-size:13px }
   #reset svg { display:none }
   details { margin-top:9px }
 }
+@media(max-width:730px) and (max-height:800px) {
+  .eyebrow { display:none }
+  #position { display:block; font-weight:600; font-size:14px; color:var(--leaf) }
+}
 /* On short screens keep both counts directly above the transport. */
 @media(max-width:730px) and (max-height:600px) {
+  /* On short screens the main decision scrolls out of view above the scores. */
+  #trial-now { display:inline-block; max-width:100% }
   #trial-note { order:1; margin:9px 0 0; padding-top:8px; border-top:1px solid var(--line) }
 }
 @media(min-width:480px) and (max-width:730px) and (max-height:600px) {
@@ -207,8 +231,9 @@ footer { margin:7px 6px 22px; font-size:13px }
   .step,.time,footer { font-size:12px }
   .actions button { font-size:13px }
   #reason { text-wrap:pretty }
-  .cues>span { display:none }
-  #landmarks button { flex:1 0 auto; padding-inline:5px; white-space:nowrap }
+  .cues>span { font-size:12px }
+  #landmarks { gap:4px }
+  #landmarks button { flex:1 0 auto; padding-inline:3px; white-space:nowrap }
 }
 @media(max-width:310px) {
   .score { flex-basis:100% }
@@ -377,6 +402,7 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
   <section class="data" aria-label="当前窗口的判定">
     <div class="line">
       <span class="eyebrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg>当前判定</span>
+      <span id="position" aria-hidden="true"></span>
       <button id="compare" type="button" aria-controls="trial-note" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg><span id="compare-label">对比得分线 1</span></button>
     </div>
     <div class="line result"><h2 id="state"></h2><span id="count"></span></div>
@@ -389,7 +415,7 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
           <p><span><b>试算</b>得分线 1.00</span><span><strong id="trial-total"></strong> 条</span></p>
         </div>
       </div>
-      <p id="trial-reason"></p>
+      <p><span id="trial-reason"></span><span id="trial-now"></span></p>
     </div>
     <div class="chart">
       <div class="line"><span class="label">各目标 CCA 得分</span><small id="cutoff"></small></div>
@@ -452,17 +478,21 @@ function positionAt(template, frames, index) {
   }
   return out;
 }
-function explain(frame,cfg,run,scenario) {
+function explain(frame,cfg,run,scenario,step=run) {
   const seconds = run * cfg.step_s;
   const winner = names[frame.candidate];
   const ready = cfg.confirm_windows;
   switch(frame.state) {
-    case "warming": return ["正在积累信号","收到连续 " + seconds + " 秒的样本。满 " + cfg.window_s + " 秒才计算得分。"];
+    case "warming":
+      return [scenario==="dropout" && run<step ? "信号恢复" : "正在积累信号",
+        "收到连续 " + seconds + " 秒的样本。满 " + cfg.window_s + " 秒才计算得分。"];
     case "confirming": return ["等待确认","“" + winner + "”已达标 " + frame.streak + " 次。连续达标 " + ready + " 次才执行。"];
     case "active": return ["已执行 · " + names[frame.command],"连续 " + frame.streak + " 次选中同一目标，发出一条 " + frame.command + " 指令。"];
     case "held": return ["保持选中","仍选中“" + winner + "”。持续选中只触发一次，当前位置不变。"];
     case "dropout":
-      return [scenario==="sequence" ? "试次间隔" : "信号中断","清空上一段信号和确认次数。保留当前位置，下一段从头积累。"];
+      return scenario==="sequence"
+        ? ["试次间隔","清空上一段信号和确认次数。保留当前位置，下一段从头积累。"]
+        : ["信号中断","没有收到信号，位置不变。清空样本和确认次数，恢复后重新积累。"];
     case "uncertain":
       return frame.score < cfg.min_score
         ? ["暂不执行","最高分低于 " + cfg.min_score + "，没有足够证据选中目标。"]
@@ -507,7 +537,7 @@ function show(step,save=true,announce=true) {
   if (save) savePosition();
   const frame = frames[index];
   const pos = positionAt(template, frames, index);
-  const [state, reason] = explain(frame,config,pos.run,scene);
+  const [state, reason] = explain(frame,config,pos.run,scene,index+1);
   // A score of 1 could pass the stricter gate. Never infer later decisions
   // from the original streak, or use future frames to explain this step.
   const peak = Math.max(...frames.slice(0,index+1).map(f => f.score ?? 0));
@@ -525,9 +555,15 @@ function show(step,save=true,announce=true) {
   write("original-line",config.min_score.toFixed(2));
   write("original-total",peak < 1 ? String(pos.sent) : "");
   write("trial-total",peak < 1 ? "0" : "");
+  const decision = frame.state==="uncertain" ? (frame.score < config.min_score ? "得分不足" : "分差不足")
+    : frame.state==="confirming" ? "还差 " + (config.confirm_windows-frame.streak) + " 次确认"
+    : frame.state==="held" ? "不重复执行"
+    : frame.command ? "发出「" + names[frame.command] + "」" : state;
+  const summary = frame.score===null ? state : "原设置" + decision;
+  write("trial-now",peak < 1 ? summary + "。" : "");
   write("trial-reason",peak >= 1 ? comparison :
-    (frame.score === null ? "没有得分，均不发指令。" : "最高分低于 1，试算不发指令。")
-    + "画面和确认次数按原设置。");
+    "画面和确认次数按原设置。"
+    + (frame.score === null ? "没有得分，均不发指令。" : "最高分低于 1，试算不发指令。"));
   for (const link of byId("landmarks").children) {
     link.setAttribute("aria-current",link.value===String(index+1) ? "step" : "false");
   }
@@ -545,10 +581,11 @@ function show(step,save=true,announce=true) {
     put("boat","transform","translate(" + (169+50.5*pos.x) + " " + (68+50.5*pos.y) + ")");
     where = "第 " + (pos.y+1) + " 行 · 第 " + (pos.x+1) + " 列";
     write("title","灯塔航线");
-    write("story",frame.command ? "纸船" + names[frame.command] + "移动一格，来到" + where + "。" :
-      "每条方向指令只走一格。等待、持续选中或断流时，纸船停在原位。");
+    write("story",frame.command ? "纸船" + names[frame.command] + "移动一格。" : "没有新指令，纸船不动。");
   }
+  write("work","第 " + (index+1) + " 步 · " + (names[frame.command] || state));
   write("where",where);
+  write("position",where);
   write("state",state);
   put("state","data-alert",frame.state==="uncertain" || (frame.state==="dropout" && scene!=="sequence"));
   write("reason",reason);
@@ -589,7 +626,6 @@ function setup(name,step=0) {
   for (const id of ["reader","grid"]) put(id,"aria-pressed",mode===id);
   put("shop","display",mode==="reader"?"inline":"none");
   put("board","display",mode==="grid"?"inline":"none");
-  write("work",mode==="reader"?"翻页器":"纸船棋盘");
   write("cutoff","得分线 " + config.min_score.toFixed(2));
   write("minimum","至少 " + config.min_margin.toFixed(2));
   byId("slider").max = frames.length;
@@ -629,9 +665,13 @@ for (let x=0;x<5;x++) for (let y=0;y<5;y++) {
   byId("intersections").append(point);
 }
 byId("play").onclick = () => {
+  // Space can activate Play while a finger is still previewing a step.
+  const step = index, playing = timer!==null;
   cancelSeek();
-  if (timer!==null) return jump(index);
-  if (index===frames.length-1) show(0);
+  if (playing) return jump(step);
+  stopTimer();
+  if (step===frames.length-1) show(0);
+  else if (step!==index) show(step);
   startPlayback();
 };
 function startPlayback() {

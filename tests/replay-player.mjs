@@ -19,7 +19,7 @@ for (const [mode, template] of Object.entries(data.templates)) {
     for (let i=frames.length-1; i>=0; i--) {
       const row = frames[i];
       const pos = positionAt(template,frames,i);
-      const [state,explanation] = explain(row,template.config,pos.run,input);
+      const [state,explanation] = explain(row,template.config,pos.run,input,i+1);
       assert(state && explanation && !explanation.includes("undefined"));
       const timeline = input === "dropout" ? [5,14] : input !== "sequence" ? [] :
         mode === "grid" ? [5,12,19,26] : [5,12];
@@ -139,9 +139,13 @@ for (const mode of ["reader","grid"]) {
     for (let i=frames.length-1; i>=0; i--) {
       const text = seek(i+1);
       const pos = positionAt(data.templates[mode],frames,i);
-      const [state,reason] = explain(frames[i],config,pos.run,scene);
+      const [state,reason] = explain(frames[i],config,pos.run,scene,i+1);
       assert.equal(get("state").textContent,state);
       assert.equal(get("reason").textContent,reason);
+      assert.equal(get("position").textContent,get("where").textContent);
+      const action = frames[i].command ? state.replace(/^已执行 · /,"") : state;
+      assert.equal(get("work").textContent,"第 " + (i+1) + " 步 · " + action);
+      if (scene==="dropout" && i===9) assert.match(state,/恢复/);
       assert.equal(get("cutoff").textContent,"得分线 " + config.min_score.toFixed(2));
       assert(get("index").textContent.includes("已发 " + pos.sent + " 条指令"));
       assert(text.includes("得分线调到 1") && text.includes(state));
@@ -154,6 +158,14 @@ for (const mode of ["reader","grid"]) {
       assert.equal(get("original-total").textContent,String(pos.sent));
       assert.equal(get("trial-total").textContent,"0");
       assert(get("trial-reason").textContent.includes(reasonKey));
+      const now = get("trial-now")?.textContent;
+      assert(now,"Show the original decision alongside the comparison on short screens");
+      if (scene==="ambiguous" && frames[i].score!==null) assert.match(now,/分差不足/);
+      if (scene==="idle" && frames[i].score!==null) assert.match(now,/得分不足/);
+      if (frames[i].command) assert(now.includes(action));
+      if (frames[i].state==="confirming") assert.match(now,/还差 1 次确认/);
+      if (frames[i].score===null) assert.equal(now,state+"。");
+      if (frames[i].state==="held") assert.match(now,/不重复/);
     }
   }
 }
@@ -186,6 +198,7 @@ for (const step of [5,6,dropout.length]) {
   assert.doesNotMatch(text,/试算已发 0/);
   assert.equal(get("trial-summary").hidden,true);
   assert.equal(get("trial-reason").textContent,text);
+  assert.equal(get("trial-now").textContent,"");
   for (const id of ["original-total","trial-total"]) assert.equal(get(id).textContent,"");
 }
 expectedComparison = "原设置已发 0 条指令，试算已发 0 条。";
@@ -297,10 +310,37 @@ async function checkBrowser(executablePath) {
       await key("Enter");
       await step(7);
       assert.deepEqual(await page.locator("#trial-totals strong").allInnerTexts(),["1","0"]);
-      for (const id of ["trial-totals","play","prev","next"]) {
+      for (const id of ["trial-totals","trial-now","play","prev","next"]) {
         const box = await page.locator("#"+id).boundingBox();
         assert(box && box.x>=0 && box.y>=0 && box.x+box.width<=683 && box.y+box.height<=384,
           mode+" "+id+" outside short viewport: "+JSON.stringify(box));
+      }
+    }
+    // Enlarged text reflows as the signal drops. A fixed tap should never hit Reset.
+    await page.setViewportSize({width:320,height:568});
+    await page.addStyleTag({content:"body *:not(svg *) { font-size:24px!important }"});
+    await page.locator('#landmarks button[data-step="5"]').press("Enter");
+    const reasonBox = await page.locator("#trial-now").boundingBox();
+    assert(reasonBox && reasonBox.y>=0 && reasonBox.y+reasonBox.height<=568,
+      "Current decision clipped after keyboard seek");
+    await compare.press("Space");
+    for (const mode of ["reader","grid"]) {
+      await page.locator("#"+mode).tap();
+      for (const id of ["next","play"]) {
+        await page.locator('#landmarks button[data-step="5"]').tap();
+        await page.locator("#prev").tap();
+        const target = page.locator("#"+id);
+        await target.scrollIntoViewIfNeeded();
+        const box = await target.boundingBox();
+        const tap = ()=>page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+        if (id==="play") await tap();
+        for (let n=5; n<=8; n++) {
+          if (id==="play") await second(); else await tap();
+          await step(n);
+        }
+        if (id==="play") await tap();
+        await second();
+        await step(8);
       }
     }
     assert.deepEqual(errors,[]);
