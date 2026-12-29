@@ -38,11 +38,13 @@ except (ImportError, SyntaxError, OSError):
 PROTOCOL = "2025-11-25"
 MAX_LINE = 64 * 1024
 INSTRUCTIONS = (
-    "Start with list_templates. Resolve output_root_error. Create only on request. Preserve originals. "
+    "Start with list_templates. Resolve output_root_error. All trials are synthetic. "
+    "Create only on request. Creation writes files. If no new project_id was given, confirm one with the user first. "
+    "Use config.title for game titles. For read-only checks or previews of existing projects, skip creation. Preserve originals. "
     "For games, validate_project then simulate_project. For SSVEP, use ssvep.create_examples. "
     "Validate first. Check actions with simulate_ssvep_project scenario=all and assessment.passed. "
     "For marked rehearsals check validation.passed separately. Distinguish saved and preview results. "
-    "All trials are synthetic. Never run custom code or ask for recordings or device IDs. "
+    "Never run custom code or ask for recordings or device IDs. "
     "Live setup requires local consent. Reply in the user's language. "
     "Tool success alone does not mean a check passed or a game was won. "
     "Compare the project ID, entry and original settings with the validated result. "
@@ -162,7 +164,8 @@ SSVEP_TOOLS = [
         "scenario": {"type": "string", "enum": [*SSVEP_SCENARIOS, "all"], "default": "sequence"},
     }),
     tool("rehearse_experiment", "合成演练三轮。带标记时看 validation.passed，原配置通过才在内存拟合。"
-         "preview 另做按轮验证，不拟合最终模型。动作自检请另用 simulate_ssvep_project。", {
+         "preview 另做按轮验证，不拟合最终模型。动作自检请另用 simulate_ssvep_project。"
+         "合成演练无需设备。local_prerequisites 仅供另行接入设备时参考。", {
         "project_id": PROJECT_ID,
         "preview": preview_schema(SETTINGS_SCHEMA, ("min_score", "min_margin")),
         "markers": {"type": "boolean", "default": True,
@@ -468,7 +471,10 @@ def _check_install():
 
 def _check_text(report):
     pairs = report["comparisons"]
-    lines = ["这里只对照临时示例。试算故意提高了门槛，游戏未通关、动作自检和按轮验证未通过，均符合预期。"]
+    lines = [
+        "临时示例中，试算提高了门槛。结果符合预期。",
+        "游戏未通关，动作自检和按轮验证未通过。",
+    ]
     names = {"sequence": "依次选中", "idle": "空闲", "dropout": "断流恢复", "ambiguous": "双目标"}
     for side, label in (("saved", "原作"), ("preview", "试算")):
         game = pairs["game"][side]
@@ -480,13 +486,15 @@ def _check_text(report):
         detail = f"，未通过的场景为{'、'.join(failed)}" if failed else ""
         fit = "已在内存拟合" if marked["fit"] else "未拟合最终模型"
         lines.extend([
+            "",
             f"{label} · 灯塔门槛 {game['threshold']:.0%}，翻页器最低得分 {actions['min_score']:g}",
             f"  灯塔综合演示  {game['stars']}/{game['goal']} 星，{status}",
             f"  翻页动作自检  {count - len(failed)}/{count} 项通过{detail}",
-            f"  带标记实验    按轮正确率 {marked['accuracy']:.0%}，拒判 "
-            f"{marked['abstentions']}/{marked['trials']} 次，{fit}",
+            f"  按轮验证  正确率 {marked['accuracy']:.0%}，拒判 "
+            f"{marked['abstentions']}/{marked['trials']} 次",
+            f"            {fit}",
         ])
-    lines.append("动作自检统计符合预期的场景数，未实际翻页。实验单独验证，未保存模型。")
+    lines.extend(["动作自检统计通过的场景，未实际翻页。", "带标记实验单独验证，未保存模型。"])
     return "\n".join(lines)
 
 

@@ -128,6 +128,24 @@ class ProjectRecoveryTests(unittest.TestCase):
                     self.assertEqual(retry["error"]["code"], "already_exists")
                     self.assertEqual({p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}, before)
 
+    def test_entry_requires_only_the_project_id(self):
+        hint = self.error("validate_project", "private-game/index.html", "invalid_id")
+        self.assertIn("harbor/index.html 填 harbor", hint)
+        self.assertIn("book/main.py 填 book", hint)
+
+    def test_file_occupying_a_project_id(self):
+        root = self.root / "课堂 作品"
+        root.mkdir(parents=True)
+        occupied = root / "private-book"
+        occupied.write_bytes(b"original")
+        for tool in ("create_project", "create_ssvep_project"):
+            reply = server.call_tool(root, tool, {"project_id": occupied.name})
+            error = reply["structuredContent"]["error"]
+            self.assertEqual(error["code"], "already_exists")
+            self.assertIn("文件或目录", error["message"])
+            self.assertNotIn("private", str(reply))
+            self.assertEqual(occupied.read_bytes(), b"original")
+
     def test_missing_page_and_occupied_name(self):
         folder = self.root / "private-book"
         hint = self.error("validate_project", folder.name, "not_found")
@@ -159,6 +177,33 @@ class ProjectRecoveryTests(unittest.TestCase):
             error = reply["structuredContent"]["error"]
             self.assertEqual(error["code"], "invalid_preview")
             self.assertIn(example, error["message"])
+
+    def test_game_copy_matches_preview_without_changing_original(self):
+        def call(tool, name, **options):
+            reply = server.call_tool(self.root, tool, {"project_id": name, **options})
+            self.assertFalse(reply["isError"], reply)
+            return reply["structuredContent"]
+
+        config = {"title": "晚潮 #1", "palette": "sunset", "threshold": 0.818, "goal": 5}
+        change = {"threshold": 0.8340001, "goal": 6}
+        for template in ("lighthouse", "racer"):
+            with self.subTest(template=template):
+                original, copy = template + "-old", template + "-new"
+                created = call("create_project", original, template_id=template, config=config)
+                page = self.root / created["entry"]
+                before = page.read_bytes()
+                saved = call("validate_project", original)
+                self.assertEqual(saved["config"], config)
+                trial = call("simulate_project", original, scenario="all", preview=change)["preview"]
+                rules = {key: trial[key] for key in ("threshold", "goal")}
+                call("create_project", copy, template_id=saved["template_id"], config=saved["config"] | rules)
+                checked = call("validate_project", copy)
+                self.assertEqual(checked["template_id"], template)
+                self.assertEqual(checked["config"], config | change)
+                self.assertEqual(set(trial["results"]), {"mixed", "steady", "poor_quality", "dropout"})
+                self.assertFalse(trial["results"]["mixed"]["completed"])  # Rounding down to 83.4% would win.
+                self.assertEqual(call("simulate_project", copy, scenario="all")["results"], trial["results"])
+                self.assertEqual(page.read_bytes(), before)
 
     def test_workshop_download_names_are_not_project_lookups(self):
         stem = "mynur-lighthouse-a1b2c3d4"

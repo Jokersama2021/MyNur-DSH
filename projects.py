@@ -106,7 +106,7 @@ def _project_id(value):
     if (not isinstance(value, str) or not re.fullmatch(ID_PATTERN, value)
             or _RESERVED.fullmatch(value)):
         hint = _WORKSHOP_HINT if isinstance(value, str) and value.lower().endswith(".html") else ""
-        raise ToolError("invalid_id", "project_id 只填文件夹短名，例如 book/main.py 填 book。"
+        raise ToolError("invalid_id", "project_id 只填文件夹短名，例如 harbor/index.html 填 harbor，book/main.py 填 book。"
                         "需以小写字母开头，限 1–40 位小写字母、数字、_ 或 -，避开设备名。" + hint)
     return value
 
@@ -292,7 +292,7 @@ def _write_project(root, project_id, payloads, *, subfolders=()):
     try:
         directory.mkdir(mode=0o700)
     except FileExistsError:
-        raise ToolError("already_exists", "作品目录已存在，原有文件未改。要使用已有作品，请按原短名核对。"
+        raise ToolError("already_exists", "同名文件或目录已存在，原有文件未改。若是已有作品，请按原短名核对。"
                         "要另建作品，请换一个文件夹短名（project_id）。") from None
     try:
         _check_directory(directory)

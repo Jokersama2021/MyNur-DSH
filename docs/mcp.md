@@ -89,12 +89,18 @@ python -I -B -X utf8 server.py --print-config json
 
 先看 `tools/list` 中 `simulate_project` 的 `scenario` 枚举。若有 `all`，用 `{"project_id":"harbor","scenario":"all"}` 一次对照。按 `results` 下的 `mixed`、`steady`、`poor_quality`、`dropout` 读取 `stars`、`completed`、`completed_at`（未通关为 `null`）。汇总不含 `frames`。若看不到 `all`（如正式版 0.3.2 和早期候选版），请逐项调用。单项返回 36 帧，默认 `mixed`。
 
-**只试算，不改作品。** 若宿主列出 `simulate_project` 的 `preview` 参数，沿用刚核对的短名试算 `{"project_id":"harbor","scenario":"mixed","preview":{"threshold":0.84}}`。综合演示中，默认灯塔原作（60%）第 22 秒集齐 5 星，试算 84% 时第 26 秒集齐。已有作品以实际返回结果为准。可改 `threshold` 或 `goal`，未填项沿用原值。顶层始终是原作。单场看 `preview` 下的 `threshold`、`goal`、`stars`、`completed`、`completed_at`，四场看 `preview.results`。试算不写文件。旧版无此参数时不能试算。要保存新设置，请先确认新短名，再另建副本。
+**只试算，不改作品。** 若宿主列出 `simulate_project` 的 `preview` 参数，沿用刚核对的短名试算 `{"project_id":"harbor","scenario":"mixed","preview":{"threshold":0.84}}`。综合演示中，默认灯塔原作（60%）第 22 秒集齐 5 星，试算 84% 时第 26 秒集齐。已有作品以实际返回结果为准。可改 `threshold` 或 `goal`，未填项沿用原值。顶层始终是原作。单场看 `preview` 下的 `threshold`、`goal`、`stars`、`completed`、`completed_at`，四场看 `preview.results`。试算不写文件。旧版无此参数时不能试算。
+
+**把试算另存为新游戏。** 确认一个未占用的短名，再请助手这样做。
+
+> 把刚才的游戏试算另存为 harbor2。沿用核对返回的 `template_id` 和完整 `config`，只把门槛和星数换成 `preview.threshold`、`preview.goal` 的原始数值。新建后请核对副本，告诉我入口和保留的设置。保留原件。
+
+把 `harbor2` 换成你确认的短名。只给门槛和星数可能丢失原来的标题和配色，省去飞车的 `template_id` 还会得到默认的灯塔。
 
 从输出根目录按工具返回的相对路径打开作品。网页游戏双击 `index.html` 试玩。改标题时保留原件，有两种做法。
 
 - 先核对项目，沿用原模板和其他设置，用新短名另建一份，**保留原门槛精度**。
-- 要**另存单个 HTML**，打开候选版 Connect 的 `MyNur-Lab-*.html` 或候选课堂包的 `Lab.html`，点「打开作品」，选原项目的 `index.html`。若提示门槛取整，确认接受后再继续。改好标题，点「下载作品」。0.3.2 工坊只能重新编辑工坊导出的作品。
+- 要**另存单个 HTML**，打开候选版 Connect 的 `MyNur-Lab-*.html` 或候选课堂包的 `Lab.html`，点「打开作品」，选原项目的 `index.html`。窄窗口下「打开作品」和「下载作品」简写为「打开」和「下载」。若提示门槛取整，确认接受后再继续。改好标题，点「下载作品」。0.3.2 工坊只能重新编辑工坊导出的作品。
 
 Python 作品先运行 `python selftest.py`，想逐帧查看合成判定可用 `python main.py --jsonl`。两者都跳过控制端。
 
@@ -183,7 +189,7 @@ The stable MCP ZIP omits both creation scripts. Skip creation for existing proje
 For a new browser game, use `python create.py harbor` in the same folder. Creation scripts print full paths. Resolve tool entries such as `harbor/index.html` from the output root. Double-click `index.html` to play. To change the title while keeping the original, choose one of these options.
 
 - **Keep the exact threshold.** Validate the project and create a copy with a new ID, keeping the template and other settings.
-- **Save a standalone HTML file.** Open `MyNur-Lab-*.html` from the candidate Connect ZIP or `Lab.html` from the candidate classroom kit. Click 打开作品 and select the project’s `index.html`. If prompted, review the rounded threshold before accepting. Edit the title and click 下载作品. The 0.3.2 editor only reopens editor exports.
+- **Save a standalone HTML file.** Open `MyNur-Lab-*.html` from the candidate Connect ZIP or `Lab.html` from the candidate classroom kit. Click 打开作品 and select the project’s `index.html`. In narrow windows the buttons read 打开 (Open) and 下载 (Download). If prompted, review the rounded threshold before accepting. Edit the title and click 下载作品. The 0.3.2 editor only reopens editor exports.
 
 The example below uses a default lighthouse game named `harbor`. To retest a saved game, replace every `harbor` with its ID and skip creation. If you only have a downloaded HTML file, check it directly with Connect’s `--inspect`. Guessing an ID from the filename could simulate an older project instead.
 
@@ -191,7 +197,13 @@ The example below uses a default lighthouse game named `harbor`. To retest a sav
 
 Check the `scenario` enum for `simulate_project` in `tools/list`. If it includes `all`, send `{"project_id":"harbor","scenario":"all"}`. Each entry under `results` (`mixed`, `steady`, `poor_quality`, `dropout`) gives `stars`, `completed` and `completed_at` (`null` if unfinished). The summary omits `frames`. If `all` is absent, as in 0.3.2 and earlier candidates, request each scenario separately. A single run returns 36 frames and defaults to `mixed`.
 
-**Preview without saving.** If `simulate_project` offers `preview`, use the same ID you just validated in `{"project_id":"harbor","scenario":"mixed","preview":{"threshold":0.84}}`. In the mixed simulation, the default lighthouse earns its fifth star at 22 seconds with the saved 60% threshold and at 26 seconds in the 84% preview. For your own game, use the returned results. Change `threshold` or `goal` temporarily. Omitted settings stay unchanged. Top-level results describe the original. For one scenario, `preview` gives `threshold`, `goal`, `stars`, `completed` and `completed_at`. For all four, read `preview.results`. No files change. Hosts without this parameter cannot preview changes. To save a copy, confirm a new ID first.
+**Preview without saving.** If `simulate_project` offers `preview`, use the same ID you just validated in `{"project_id":"harbor","scenario":"mixed","preview":{"threshold":0.84}}`. In the mixed simulation, the default lighthouse earns its fifth star at 22 seconds with the saved 60% threshold and at 26 seconds in the 84% preview. For your own game, use the returned results. Change `threshold` or `goal` temporarily. Omitted settings stay unchanged. Top-level results describe the original. For one scenario, `preview` gives `threshold`, `goal`, `stars`, `completed` and `completed_at`. For all four, read `preview.results`. No files change. Hosts without this parameter cannot preview changes.
+
+**Save the preview as a new game.** Choose an unused ID and replace `harbor2` below.
+
+> Save the game preview as harbor2. Use the validated original’s `template_id` and full `config`. Replace only the threshold and goal with the exact values from `preview.threshold` and `preview.goal`. Validate the new copy and tell me its entry and settings. Keep the original.
+
+Passing only the threshold and goal can lose the original title and palette. Omitting `template_id` for a racer creates a lighthouse game.
 
 ### Check an existing project
 

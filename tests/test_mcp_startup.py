@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import unicodedata
 import unittest
 from unittest.mock import patch
 
@@ -65,6 +66,11 @@ class Setup(unittest.TestCase):
         self.assertNotIn("试算（preview）通过", status)
         detail = self.run_cli("--check", "--report", "text")
         self.assertTrue(detail.startswith(status))
+        body = detail[len(status):]
+        self.assertIn("试算提高了门槛", body)
+        for line in body.splitlines():
+            columns = sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in line)
+            self.assertLessEqual(columns, 60, line)
         self.assertIn("游戏未通关", detail)
         self.assertIn("动作自检和按轮验证未通过", detail)
         self.assertIn("符合预期", detail)
@@ -414,7 +420,12 @@ def simulate({signature}):
         self.assertIn("synthetic", hello["instructions"][:512])
         self.assertIn("original settings", hello["instructions"])
         self.assertIn("confirm the project", hello["instructions"])
+        for hint in ("writes files", "project_id", "confirm one with the user", "config.title", "skip creation"):
+            self.assertIn(hint, hello["instructions"])
         self.assertIsNone(session.handle(dict(jsonrpc="2.0", method="notifications/initialized")))
+        descriptions = {tool["name"]: tool["description"] for tool in send("tools/list")["result"]["tools"]}
+        for hint in ("无需设备", "local_prerequisites", "另行"):
+            self.assertIn(hint, descriptions["rehearse_experiment"])
         actual = send("prompts/list")["result"]["prompts"]
         self.assertEqual([p["name"] for p in actual], ["mynur_reader", "mynur_game", "mynur_experiment"])
         for prompt in actual:
