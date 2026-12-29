@@ -385,6 +385,36 @@ noscript { display:block; text-align:center; padding:20px }
   dialog { border:2px solid CanvasText }
   #signalsClose,#signalRules button { border:1px solid ButtonText }
 }
+@media print {
+  :root { color-scheme:light; --ink:#111; --sub:#333; --surface:white; --brand:#173d36; --line:#aaa }
+  header:not(.tall), header { position:static; border-bottom:2px solid }
+  #return-lesson, .actions, #notice, #play .bar, .screen, .graph, .graphNote, .bar button, .foot, .mobile,
+  .sample, .check, .themes button[aria-pressed=false], .stepper button, #threshold, .endpoints, #count,
+  #compactPrediction, #compactChange, #advice, dialog[open] { display:none!important }
+  main.wrap:has(#prediction:empty) { display:none }
+  #title:focus-visible { outline:none; caret-color:transparent }
+  main.wrap { display:flex; flex-direction:column; align-items:stretch; gap:22px }
+  .side { order:-1 }
+  .settings, .stepper, .forecast .row { display:block }
+  .side, .forecast, .stepper, #title, .themes button[aria-pressed=true] {
+    padding:0; border:0; box-shadow:none; background:none; min-height:0 }
+  .side .bar, .settings > * { margin:0; padding-block:14px; border:0; border-bottom:1px solid var(--line) }
+  #settings { width:100%; font-size:16pt }
+  #settings::after { content:"草稿记录"; font-size:12pt; margin-left:auto }
+  #title { font-size:12pt; color:#111 }
+  body:has(#download:disabled) #title { display:none }
+  body:has(#download:disabled) label[for=title]::after { content:"（待确认）" }
+  legend { float:left }
+  .themes { display:flex; justify-content:end; margin:0 }
+  #goal, #percent, .themes button[aria-pressed=true] { font-size:14pt; font-weight:600; color:var(--ink) }
+  .forecast h2::before { content:"预测结果" }
+  .forecast svg { display:none }
+  #prediction { font-size:14pt; margin-block:10px; padding:0; background:none }
+  #change { position:static; width:100%; height:auto; clip-path:none; display:grid; font-size:12pt }
+  #change span { display:flex; justify-content:space-between }
+  main::after { content:"此页只记录当前草稿，作品需另行下载并确认保存。";
+    padding-top:16px; border-top:1px solid var(--line); color:var(--sub) }
+}
 </style>
 </head>
 <body>
@@ -1005,9 +1035,26 @@ noscript { display:block; text-align:center; padding:20px }
     undoReset.disabled = true;
     updateLeaveGuard();
   });
+  // Some mobile keyboards resize only the visual viewport.
+  function revealTitle() {
+    if (document.activeElement !== title || holdTitleError) return;
+    const viewport = window.visualViewport;
+    if (viewport?.scale > 1 || !matchMedia('(any-pointer: coarse)').matches) return;
+    const top = Math.max(viewport?.offsetTop || 0, header.getBoundingClientRect().bottom) + 8;
+    const bottom = viewport ? viewport.offsetTop + viewport.height : innerHeight;
+    const field = title.getBoundingClientRect();
+    if (field.bottom <= 0) return;
+    const end = Math.max(field.bottom, byId('error').getBoundingClientRect().bottom);
+    const shift = Math.min(field.top - top, Math.max(0, end + 8 - bottom));
+    if (Math.abs(shift) >= 1) window.scrollBy(0, shift);
+  }
+  window.addEventListener('resize', revealTitle);
+  window.visualViewport?.addEventListener('resize', revealTitle);
+
   function commitTitle(keepNotice = false) {
     games[key].draft.title = title.value;
     refresh(180, keepNotice);
+    if (!byId('error').hidden) revealTitle();
   }
   title.addEventListener('input', event => {
     if (!composingTitle && !event.isComposing) commitTitle();

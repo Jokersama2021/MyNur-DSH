@@ -101,7 +101,10 @@ try {
       await tap('#back');
       const entries = await page.evaluate(() => history.length);
       for (const [game, start] of [['lighthouse','#launch'], ['racer','#go']]) {
-        if (game === 'racer') await tap('[data-game=racer]');
+        if (game === 'racer') {
+          await page.evaluate(() => scrollTo(0,0));
+          await tap('[data-game=racer]');
+        }
         const launch = page.frameLocator('#game').locator(start);
         await launch.waitFor();
         for (const landscape of [false,true]) {
@@ -120,6 +123,33 @@ try {
       await page.setViewportSize({width:390, height:844});
     }
     await jump.waitFor({state:'hidden'});
+    if (width === 320) {
+      // A soft keyboard can leave only a few lines above the keys.
+      await page.setViewportSize({width,height});
+      await page.evaluate(() => scrollTo(0,0));
+      await tap('a[href="#edit"]');
+      await tap('#title');
+      await page.setViewportSize({width,height:248});
+      await page.keyboard.press('Control+a');
+      await page.keyboard.press('Backspace');
+      await page.locator('#error').waitFor();
+      assert(await page.evaluate(() => document.activeElement.id === 'title' &&
+        document.querySelector('#title').getBoundingClientRect().top >= 0 &&
+        document.querySelector('#error').getBoundingClientRect().bottom <= innerHeight),
+        'Keep the active title and its error above the keyboard');
+      await page.keyboard.insertText('星');
+      await page.locator('#error').waitFor({state:'hidden'});
+      assert(await page.isEnabled('#download'));
+      await cdp.send('Input.imeSetComposition', {text:'空', selectionStart:1, selectionEnd:1});
+      assert(await page.isDisabled('#download'));
+      await cdp.send('Input.insertText', {text:'空'});
+      await page.waitForFunction(() => document.querySelector('#game').title.endsWith('星空'));
+      await page.keyboard.press('Tab');
+      await page.evaluate(() => scrollTo(0,0));
+      await page.setViewportSize({width,height});
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      assert.equal(await page.evaluate(() => scrollY), 0, 'Do not scroll back to a blurred title');
+    }
     await page.close();
   }
   assert.deepEqual(errors, []);
