@@ -32,7 +32,7 @@ dsh plugin --profile web add -w "https://github.com/Jokersama2021/MyNur-DSH/rele
 
 ### 想从发现页安装
 
-在实验性插件设置启用「自定义插件索引」，到「发现 → 添加索引源」粘贴下面的地址，搜索 `MyNur`。这是项目维护的固定版本索引，需要 Git 和网络。和本地安装任选一种即可。
+在实验性插件设置启用「自定义插件索引」，到「发现 → 添加索引源」粘贴下面的地址，搜索 `MyNur`。这个索引和上面的安装命令均指向正式版 0.3.2，需要 Git 和网络才能使用索引。任选一种安装方式即可。0.3.2 没有试算功能。使用候选版时，分别看游戏、动作自检和带标记实验的工具参数中是否有 `preview`。
 
 ```text
 https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.2/index.json

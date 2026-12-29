@@ -59,6 +59,14 @@ python connect.py --inspect "我的游戏.html"
 
 把第二行引号里的文件名换成**游戏**路径。跨目录时请用完整的本地路径，避免使用 `..`。也可以传入原项目目录。如果改过目录名，直接选择其中的 `index.html`。第一行只检查安装，第二行才会显示所选游戏的标题、门槛、目标和四组 36 秒合成结果。两步均不连接设备。在断流场景里，恢复后需要重新攒满五秒有效输入。
 
+**离线试算。** 先运行 `python connect.py --help`，确认列出下面两个选项。正式版 0.3.2、固定源码 `c84f34b` 等旧版不支持。把 `作品.html` 换成游戏文件路径。文件里的短名不能自动定位 MCP 项目。
+
+```sh
+python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goal 5
+```
+
+两个选项仅限 `--inspect`。门槛为 0–1（0.84 即 84%），目标为 1–20 的整数。可省略其中一个，沿用原值。原报告后会追加四组试算结果，不改作品，也不连接设备。
+
 从其他目录启动时，用双引号分别括住脚本和游戏的路径。比如，在同时包含「课堂 练习 (2)」和「我的作品」两个文件夹的上级目录中运行下面的命令。请换成自己的两个路径。
 
 ```powershell
@@ -116,6 +124,14 @@ In the mixed simulation, the original earns four stars while the 84% copy earns 
 On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Only the graphical window needs Tk. Without it, use `--inspect` to check the game or `--text` to connect. Pick the game itself. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1. If the search fails or finds no usable source, text mode exits. Check sharing and the optional dependencies, then run the command again.
 
 With Python 3.10+, run `python connect.py --check` to test the installation and `python connect.py --inspect "your-game.html"` to check your own game offline. Standalone games use simulated input.
+
+**Offline preview.** Run `python connect.py --help` first and check for both options below. Older versions, including 0.3.2 and the pinned source `c84f34b`, lack these options. Replace `作品.html` with the path to your game. The ID inside the file cannot locate an MCP project automatically.
+
+```sh
+python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goal 5
+```
+
+Both options require `--inspect`. The threshold ranges from 0 to 1 (0.84 means 84%). The goal is an integer from 1 to 20. Omit either option to keep its original value. Four preview results follow the original report. The file stays unchanged and no device is contacted.
 
 For live input, install the optional requirements and a working liblsl. Verify the device and signal quality in Studio. Enable LSL only with permission on a trusted network. Run `python connect.py`, choose the game and explicitly select the exact source and EEG channel. The controls are in Chinese. Press Start in the game to receive input. Stop the connector before impedance tests and turn off sharing in Studio afterwards. The displayed score is a five-second amplitude measure. Keep the local URL and source ID private.
 

@@ -88,7 +88,7 @@ def levels(rate_hz, batches):
 
 ## 接入 Studio
 
-希望按界面选择时，先看[独立游戏连接包](connect.md)。`python connect.py --inspect "我的游戏.html"` 可以离线核对工坊下载的游戏，改过文件名也可以。连接时，程序核对模板和参数后重新渲染，不会执行输入文件自带的程序。下方命令适合直接在源码目录操作。
+希望按界面选择时，先看[独立游戏连接包](connect.md)。在单独解压的 Connect 包或完整源码中，进入含 `connect.py` 的目录。运行 `python connect.py --inspect "我的游戏.html"` 可以离线核对工坊下载的游戏，改过文件名也可以。连接时，程序核对模板和参数后重新渲染，不会执行输入文件自带的程序。下方命令适合直接在源码目录操作。
 
 1. 用 [MyNur Studio](https://mynur.tech/download/) 选择模拟设备开始采集，先在可信网络里手动开启 LSL 转发。仅勾选要分享的 EEG 通道。使用真实设备时，请先取得被采集人的授权。
 2. 在独立的 Python 环境安装可选依赖。需要可加载的 liblsl，部分系统需单独安装匹配架构的 [liblsl](https://github.com/sccn/liblsl/releases)，可设置 `PYLSL_LIB` 为本机库的完整文件路径。

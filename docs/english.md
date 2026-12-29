@@ -20,7 +20,7 @@ Extract the games ZIP and open either `index.html`. In the lighthouse game, move
 
 To use the plugin, install Python 3.10+ and [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Tested with DSH 0.4.0-rc.1.
 
-Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.3.2.
+Alternatively, enable custom plugin indexes in the experimental plugin settings. Add the following project-maintained index in Discover and search for `MyNur`. This option requires Git and network access and pins version 0.3.2. The stable release has no previews. With a candidate build, check each tool for `preview` before comparing game rules, SSVEP actions or marked experiments.
 
 ```text
 https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.2/index.json

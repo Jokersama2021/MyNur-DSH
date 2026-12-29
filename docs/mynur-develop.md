@@ -15,7 +15,7 @@
 | 非方向自定义命令 | `create_ssvep_project`，`preset=grid`，`config.adapter=console` | 配对等长的 `frequencies_hz` 和 `commands`，再接应用回调。可参考[课堂提词器](stage.md) |
 | 星港灯塔、逐光飞车 | `create_project`，`template_id=lighthouse` 或 `racer` | 标题、配色、星数、阈值 |
 
-作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。不要使用路径、设备名、身份信息。已有作品直接核对，跳过创建。遇 `already_exists` 保留原作，仅在需要新建时另取短名。输出根目录默认为用户主目录下的 `MyNur/Projects`，宿主可以覆盖。说明工具返回的 `entry` 相对于输出根目录，不猜绝对路径。
+作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。不要使用路径、设备名、身份信息。已有作品直接核对，跳过创建。遇 `already_exists` 保留原作，仅在需要新建时另取短名。输出根目录默认为用户主目录下的 `MyNur/Projects`，宿主可以覆盖。说明工具返回的 `entry` 相对于输出根目录，不猜绝对路径。忘记短名时，请用户在本机查看当前作品根目录，只提供所选文件夹的短名和类型。`list_templates` 的示例不能用来推断已有作品。
 
 已有作品报 `not_found` 时，先停止创建。请用户核对输出根目录和原短名。若误选 `Projects/book`，将根目录改回上一级 `Projects`，重启对应的 DSH 配置后用 `book` 重新核对，避免在原作内再建同名目录。
 
@@ -31,10 +31,12 @@
 
 1. 用户要求创建时，用 `mcp__mynur__create_ssvep_project`。翻页示例给 `{"project_id":"book","preset":"reader"}`。四向示例给 `{"project_id":"maze","preset":"grid"}`。默认窗口 2 秒，步长 0.5 秒，连续确认两次。优先调整参数或替换控制端，保留采集、识别、断流复位和验证流程。需要辨认新范式时先明确目标和标签，不虚构算法。
 2. 用 `mcp__mynur__validate_ssvep_project` 和 `{"project_id":"book"}` 核对参数与内核。若失败，解释错误并停止。`controller=custom` 表示控制端由用户修改，不能声称已验证其行为。对比 `template_version` 与试跑的 `simulation_version`。若版本不同，说明只使用旧配置和当前插件进行演练，不能声称验证了旧内核的运行结果。不得执行未知的控制端。不要把插件系统的命令或文件操作绑定给脑电动作。
-3. 用 `mcp__mynur__simulate_ssvep_project` 和 `{"project_id":"book","scenario":"all"}` 一次检查当前配置的 `sequence`、`idle`、`dropout` 和 `ambiguous`。必须读取 `assessment.passed`。`ok=true` 只说明工具运行完成。原作未通过时，查看 `assessment.scenarios` 中各项的 `expected`、`commands` 和 `issues`，说明哪一项的判定命令与预期不同，停在此处。需要细看时用单个场景查看 `actions`、`states` 和 `steps`。只报告合成判定的命令，不声称已实际翻页。持续选中只触发一次，断流后必须重新积满窗口。请用户核对频率、门槛和领先分差，不要擅自降低阈值。
+3. 用 `mcp__mynur__simulate_ssvep_project` 和 `{"project_id":"book","scenario":"all"}` 一次检查当前配置的 `sequence`、`idle`、`dropout` 和 `ambiguous`。必须读取 `assessment.passed`。`ok=true` 只说明工具运行完成。原作未通过时，查看 `assessment.scenarios` 中各项的 `expected`、`commands` 和 `issues`，说明哪一项的判定命令与预期不同，停止自动推进实验。若用户明确要求诊断已有项目，可继续只读对照，仍须先通过项目核对。需要细看时用单个场景查看 `actions`、`states` 和 `steps`。只报告合成判定的命令，不声称已实际翻页。持续选中只触发一次，断流后必须重新积满窗口。请用户核对频率、门槛和领先分差，不要擅自降低阈值。
 
    用户要比较门槛时，确认宿主为 `simulate_ssvep_project` 列出 `preview`，再用 `{"project_id":"book","scenario":"all","preview":{"min_score":1}}` 试算。只接受 `min_score` 和 `min_margin`，均大于 0 且不超过 1。未填项沿用原值，省略 `preview` 或将它设为 `{}` 只返回原作。顶层是原作，`preview` 给出两个生效门槛和同一组合成输入的结果。四项对照分别读 `assessment.passed` 与 `preview.assessment.passed`，单项对照两处的命令和状态。试算失败不代表原作失败。旧版不支持时说明未试算，不改文件或另建项目代试。
-4. 做实验时，用 `mcp__mynur__rehearse_experiment` 和 `{"project_id":"book","markers":true}` 演练带标签路径。默认各目标每轮一次，共三轮。每次整轮留出验证，拒判计为错误。单独说明 `mapping_diagnostic` 中单窗最高分与计划标签的匹配数、总数和拒判数。即使离线分类通过也要核对每个动作。仅当 `validation.passed` 为真才在内存全量拟合。`markers=false` 时只提取特征，`validation=null`，不会训练。常规 CCA 直接比较参考信号，无需训练。绝不把合成结果说成真实准确率、已采集、已保存模型或已验证硬件。
+4. 做实验时，用 `mcp__mynur__rehearse_experiment` 和 `{"project_id":"book","markers":true}` 演练带标签路径。默认各目标每轮一次，共三轮。每次整轮留出验证，拒判计为错误。单独说明 `mapping_diagnostic` 中单窗最高分与计划标签的匹配数、总数和拒判数。即使离线分类通过也要核对每个动作。仅原作 `validation.passed` 为真时在内存全量拟合。`markers=false` 时只提取特征，`validation=null`，不会训练。常规 CCA 直接比较参考信号，无需训练。绝不把合成结果说成真实准确率、已采集、已保存模型或已验证硬件。
+
+   仅在带标记且宿主为 `rehearse_experiment` 列出 `preview` 时试算，例如 `{"project_id":"book","markers":true,"preview":{"min_score":1}}`。门槛范围和空对象规则同上。不支持时说明未试算，不改文件代试。两边用同一种子独立生成相同的合成试次。分别读 `validation` 和 `preview.validation`，对照 `min_accuracy` 和 `min_recall`，按 `classes` 顺序报告召回率和 `abstentions_by_class`。区分动作自检、单窗映射和按轮验证。试算分支始终 `fit=false`，两边都不保存模型或改写作品。
 5. 请用户在生成目录运行 `python selftest.py`。若 `controller=custom`，先说明 `notice` 中的提示。若控制端为空，保留作品，从备份恢复后再试。请用户先在本机审阅 `controls.py`。审阅前只做自检或用 `python main.py --jsonl` 查看合成判定，两者都跳过控制端。使用原版或已审阅的控制端时，自检通过后可运行 `python main.py`。本机实验流程见项目中的 `README.md` 和 `python experiment.py --help`。
 
 ## 用户明确需要设备时
