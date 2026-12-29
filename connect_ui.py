@@ -64,7 +64,7 @@ class Picker:
         self.view.bind("<Configure>", self._resize)
         self.frame.bind("<Configure>", self._content)
         root.bind("<FocusIn>", self._reveal)
-        root.bind("<MouseWheel>", self._wheel)
+        self._bind_wheel(root)
         for key, step in (("<Prior>", -1), ("<Next>", 1)):
             root.bind(key, lambda e, delta=step: self.view.yview_scroll(delta, "pages"))
         root.minsize(min(int(root.winfo_fpixels("3.3i")), root.winfo_screenwidth() - 32), 200)
@@ -76,8 +76,14 @@ class Picker:
             self.scroll.pack(side="right", fill="y", before=self.view)
         self.scroll.set(first, last)
 
+    def _bind_wheel(self, widget):
+        widget.bind("<MouseWheel>", self._wheel)
+        if widget.tk.call("tk", "windowingsystem") == "x11":
+            widget.bind("<Button-4>", self._wheel)
+            widget.bind("<Button-5>", self._wheel)
+
     def _wheel(self, event):
-        self.view.yview_scroll(-1 if event.delta > 0 else 1, "units")
+        self.view.yview_scroll(-1 if event.num == 4 or event.delta > 0 else 1, "units")
         return "break"
 
     def _resize(self, event):
@@ -103,14 +109,18 @@ class Picker:
         if top < y or bottom > y + height:
             self.view.yview_moveto((top if top < y else bottom - height) / self.frame.winfo_height())
 
-    def reset(self, step, escape=None):
+    def reset(self, step, escape=None, *, note=""):
         self.generation += 1
         self.escape = escape or self.close
         for parent in (self.frame, self.bar):
             for child in parent.winfo_children():
                 child.destroy()
         self.view.yview_moveto(0)
-        self.label(f"MyNur   /   {step}", TEAL, face=self.small, space=self.pad)
+        if note:
+            # A long title can push the reason for a failed action off-screen.
+            self.label(note, WARNING, face=self.small, space=self.pad // 2)
+        else:
+            self.label(f"MyNur   /   {step}", TEAL, face=self.small, space=self.pad)
         tk.Frame(self.frame, height=1, width=self.width, bg=HAIRLINE).pack(fill="x", pady=(8, 12))
 
     def label(self, text, color=INK, *, face=None, space=0):
@@ -148,13 +158,11 @@ class Picker:
 
     def review(self, note=""):
         self.session.close()
-        self.reset("01  选择作品")
+        self.reset("01  选择作品", note=note)
         if not self.game:
             self.label("打开你的游戏", face=self.heading)
             self.label("先用合成信号核对作品，不连接设备。", SUBTLE, space=8)
-            if note:
-                self.label(note, WARNING, space=8)
-            else:
+            if not note:
                 self.label("在工坊点「下载作品」，再选择下载的游戏 HTML。", SUBTLE, space=8)
             labs = [p for p in Path(__file__).parent.glob("MyNur-Lab-*.html")
                     if p.is_file() and not p.is_symlink()]
@@ -166,8 +174,6 @@ class Picker:
             return
         self.label(self.game.title, face=self.heading)
         self.label(self.game.summary, SUBTLE, face=self.small, space=4)
-        if note:
-            self.label(note, WARNING, space=8)
         self.label("36 秒合成试跑 · 未连接设备", TEAL, space=14)
         board = tk.Frame(self.frame, bg=PAPER)
         board.pack(fill="x", pady=(4, 0))
@@ -267,7 +273,7 @@ class Picker:
 
         for box in (self.source, self.channel):
             # Scrolling the page must not silently change an input.
-            box.bind("<MouseWheel>", self._wheel)
+            self._bind_wheel(box)
             box.bind("<<ComboboxSelected>>", selected)
         self.actions("打开游戏", start, "返回", self.review)
         self.go.state(["disabled"])

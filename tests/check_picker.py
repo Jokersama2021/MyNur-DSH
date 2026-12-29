@@ -35,6 +35,8 @@ class PickerTest(unittest.TestCase):
 
     def test_failed_replacement_preserves_the_game_and_focuses_the_file_button(self):
         picker = self.picker
+        width, height = (self.root.winfo_pixels(size) for size in ("3.9i", "2.7i"))
+        self.root.geometry(f"{width}x{height}")
         original = picker.game
         wrong = original.path.parent / "Lab.html"
         wrong.write_bytes(b"not a game")
@@ -44,6 +46,10 @@ class PickerTest(unittest.TestCase):
             self.root.update()
             self.assertIs(picker.game, original)
             self.assertIs(self.root.focus_lastfor(), picker.back)
+            notice = next(w for w in picker.frame.winfo_children()
+                          if isinstance(w, tk.Label) and "未更换作品" in w.cget("text"))
+            self.assertLessEqual(notice.winfo_y() + notice.winfo_height(),
+                                 picker.view.canvasy(0) + picker.view.winfo_height())
             picker.browse()
             self.assertIs(picker.game, original)
             discover.assert_not_called()
@@ -137,6 +143,27 @@ class PickerTest(unittest.TestCase):
             show_sources.assert_not_called()
             self.assertEqual(len(callbacks), 1)
             self.assertIsNotNone(picker.game)
+
+    def test_x11_wheel_scrolls_the_page_without_switching_source_or_channel(self):
+        if self.root.tk.call("tk", "windowingsystem") != "x11":
+            self.skipTest("X11 sends wheel events as buttons 4 and 5")
+        self.root.geometry("400x260")
+        picker = self.picker
+        picker.choose([dict(name="MyNur", source_id=k, rate_hz=500, channels=["CH1", "CH2", "CH3"])
+                       for k in ("first", "second", "third")])
+        self.root.update()
+        self.choose(picker.source, 1)
+        self.choose(picker.channel, 1)
+        for widget in (picker.source, picker.channel, picker.frame):
+            for button, direction in ((4, -1), (5, 1)):
+                with self.subTest(widget=widget, button=button):
+                    picker.view.yview_moveto(.22)
+                    self.root.update()
+                    start = picker.view.yview()[0]
+                    widget.event_generate(f"<Button-{button}>", x=2, y=2)
+                    self.root.update()
+                    self.assertEqual((picker.source.current(), picker.channel.current()), (1, 1))
+                    self.assertGreater((picker.view.yview()[0] - start) * direction, 0)
 
     def test_enter_then_escape_cancels_without_discarding_the_game(self):
         picker = self.picker
