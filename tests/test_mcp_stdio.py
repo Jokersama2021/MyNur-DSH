@@ -11,6 +11,7 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
 TIMEOUT = 10
+GAME_SCENARIOS = ("mixed", "steady", "poor_quality", "dropout")
 
 
 class McpStdioTests(unittest.IsolatedAsyncioTestCase):
@@ -108,6 +109,11 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                 title = schema["properties"]["config"]["properties"]["title"]
                 self.assertNotRegex("　 ", title["pattern"])
                 self.assertRegex("星港", title["pattern"])
+            if tool["name"] == "simulate_project":
+                scenario = schema["properties"]["scenario"]
+                self.assertCountEqual(scenario["enum"], (*GAME_SCENARIOS, "all"))
+                self.assertEqual(scenario["default"], "mixed")
+                self.assertTrue(tool["annotations"]["readOnlyHint"])
         templates = (await self.call("list_templates"))["templates"]
         ids = [item.get("id", item.get("template_id")) for item in templates]
         self.assertCountEqual(ids, ["lighthouse", "racer"])
@@ -164,12 +170,13 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.snapshot(), before)
 
     async def test_html_matches_simulation(self):
-        for project, template, title, palette in (
-            ("harbor", "lighthouse", "星港灯塔", "aurora"),
-            ("track", "racer", "落日赛道", "sunset"),
+        for project, template, title, palette, threshold, goal in (
+            ("harbor", "lighthouse", "星港灯塔", "aurora", 0.6, 5),
+            ("track", "racer", "落日赛道", "sunset", 0.6, 5),
+            ("high", "racer", "高门槛", "sunset", 1, 3),
         ):
-            with self.subTest(template=template):
-                config = dict(title=title, palette=palette, threshold=0.6, goal=5)
+            with self.subTest(template=template, project=project):
+                config = dict(title=title, palette=palette, threshold=threshold, goal=goal)
                 created = await self.call(
                     "create_project", project_id=project, template_id=template, config=config,
                 )
@@ -187,19 +194,33 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                 before = self.snapshot()
                 checked = await self.call("validate_project", project_id=project)
                 self.assertIs(checked["valid"], True)
-                for scenario in ("mixed", "steady", "poor_quality", "dropout"):
+                summary = await self.call("simulate_project", project_id=project, scenario="all")
+                self.assertEqual(summary["scenario"], "all")
+                self.assertNotIn("frames", summary)
+                self.assertCountEqual(summary["results"], GAME_SCENARIOS)
+                self.assertEqual((summary["threshold"], summary["goal"]), (threshold, goal))
+                self.assertEqual(self.snapshot(), before)
+                for scenario in GAME_SCENARIOS:
                     with self.subTest(scenario=scenario):
                         run = await self.call(
                             "simulate_project", project_id=project, scenario=scenario,
                         )
                         self.assertEqual(run["frames"], data["scenarios"][scenario])
                         self.assert_frames(run["frames"])
+                        for key in ("source", "window_s", "step_s", "duration_s", "threshold", "goal"):
+                            self.assertEqual(summary[key], run[key], key)
+                        result = summary["results"][scenario]
+                        self.assertEqual(result, {k: run[k] for k in ("stars", "completed", "completed_at")})
+                        if threshold == 1:
+                            self.assertEqual(result["stars"], 0)
+                            self.assertIs(result["completed"], False)
+                            self.assertIsNone(result["completed_at"])
                         expected = "ready" if scenario in ("mixed", "steady") else scenario
                         self.assertIn(expected, {frame["state"] for frame in run["frames"]})
                 self.assertEqual(self.snapshot(), before)
 
     def assert_frames(self, frames):
-        self.assertTrue(frames)
+        self.assertEqual(len(frames), 36)
         for tick, frame in enumerate(frames, 1):
             self.assertEqual(frame["tick"], tick)
             self.assertIn(frame["state"], ("warming", "ready", "poor_quality", "dropout"))
@@ -231,6 +252,8 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
         await self.call("create_project", project_id="demo")
         before = self.snapshot()
         run = await self.call("simulate_project", project_id="demo")
+        self.assertEqual(run, await self.call("simulate_project", project_id="demo", scenario="mixed"))
+        self.assertNotIn("results", run)
         self.assert_frames(run["frames"])
         await self.call("simulate_project", project_id="demo", scenario="unknown", error=True)
         await self.call("create_project", project_id="demo", config={"title": "重名"}, error=True)
@@ -242,6 +265,7 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
         checked = await self.call("validate_project", project_id="demo", error=None)
         if checked.get("ok"):
             self.assertIs(checked["valid"], False)
+        await self.call("simulate_project", project_id="demo", scenario="all", error=True)
         self.assertEqual(self.snapshot(), damaged)
 
 

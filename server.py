@@ -27,12 +27,11 @@ from ssvep_projects import PRESETS, VERSION, catalogue, run_ssvep_tool
 PROTOCOL = "2025-11-25"
 MAX_LINE = 64 * 1024
 INSTRUCTIONS = (
-    "Create local projects only when asked. Start with list_templates. Use ssvep.create_examples.reader "
-    "for page turns or .grid for directions. ssvep.defaults is grid-only. "
-    "Create once, validate, then simulate_ssvep_project with scenario=all. "
-    "Check assessment.passed, not just ok. For HTML games, validate_project then simulate_project. "
-    "Preserve existing work. Never run custom code or ask for recordings or device IDs. Results are "
-    "synthetic. Live setup needs separate local consent. Report failures and the next step in the user's language."
+    "Start with list_templates. Create only on request. Preserve existing work. Use ssvep.create_examples "
+    "for reader or grid. ssvep.defaults is grid-only. Validate, then simulate_ssvep_project with scenario=all "
+    "and check assessment.passed. For games, validate_project then simulate_project with scenario=all "
+    "to compare results. All inputs are synthetic. Never run custom code or request recordings or device IDs. "
+    "Live setup needs local consent. Explain errors and next steps in the user's language."
 )
 
 # Discovery returns text only. Creating anything still takes an explicit tool call.
@@ -45,7 +44,7 @@ PROMPTS = {
     "mynur_game": (
         "做一款可以带走的离线游戏 · Create a game",
         "用 MyNur 做一款叫「晚潮」的星港灯塔游戏，点亮 5 颗星就过关。核对作品，"
-        "用 mixed 和 dropout 分别试跑。报告实际星数和结果，告诉我打开哪个文件、如何换个标题。",
+        "用 scenario=all 对照四种场景的星数和通关时间。告诉我打开哪个文件、如何换个标题。",
     ),
     "mynur_experiment": (
         "对照有无标记的实验 · Rehearse an experiment",
@@ -99,9 +98,10 @@ TOOLS = [
     tool("validate_project", "核对本地作品与模板和合成规则是否一致，不执行 HTML。", {
         "project_id": PROJECT_ID,
     }),
-    tool("simulate_project", "用 5 秒窗、1 秒步长试跑合成场景。只返回模拟帧和进度。", {
+    tool("simulate_project", "用 5 秒窗、1 秒步长试跑游戏。all 返回四种合成场景的星数和通关时间，单项另含逐秒帧。", {
         "project_id": PROJECT_ID,
-        "scenario": {"type": "string", "enum": list(SCENARIOS), "default": "mixed"},
+        "scenario": {"type": "string", "enum": [*SCENARIOS, "all"], "default": "mixed",
+                     "description": "选 all 比较 results 下各场景的 stars、completed、completed_at。未通关时秒数为 null。"},
     }),
 ]
 SSVEP_TOOLS = [
@@ -235,7 +235,7 @@ class Session:
         else:
             name = params.get("name")
             if not isinstance(name, str) or name not in SCHEMAS:
-                return error(request_id, -32602, "Unknown tool")
+                return error(request_id, -32602, "Unknown tool. Use the exact name returned by tools/list.")
             result = call_tool(self.root, name, params.get("arguments", {}))
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
 

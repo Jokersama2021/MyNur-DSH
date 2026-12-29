@@ -59,7 +59,9 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
     assert.equal(result.isError, !!expectedError, `${name}: ${result.error?.message ?? 'unexpected success'}`)
     if (expectedError) return assert.equal(result.error.info.code, expectedError)
     assert.equal(result.value.structuredContent?.ok, true, name)
-    assert.ok(result.content.some(block => block.type === 'text' && block.text.trim()), name)
+    const text = result.content.find(block => block.type === 'text' && block.text.trim())?.text
+    assert.ok(text, name)
+    if (name === 'simulate_project') assert.deepEqual(JSON.parse(text), result.value.structuredContent)
     return result.value.structuredContent
   }
 
@@ -74,8 +76,22 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
     const html = await readFile(page, 'utf8')
     assert.ok(html.includes(title))
     assert.equal((await call('validate_project', { project_id })).valid, true)
-    const { frames } = await call('simulate_project', { project_id, scenario: 'mixed' })
+    const mixed = await call('simulate_project', { project_id })
+    const { frames, stars, completed, completed_at } = mixed
+    assert.equal(mixed.scenario, 'mixed')
     assert.ok(Array.isArray(frames) && frames.length > 0)
+    const all = await call('simulate_project', { project_id, scenario: 'all' })
+    assert.equal(all.scenario, 'all')
+    assert.ok(!('frames' in all))
+    for (const key of ['source', 'window_s', 'step_s', 'duration_s', 'threshold', 'goal']) {
+      assert.ok(key in all)
+      assert.equal(all[key], mixed[key], key)
+    }
+    assert.deepEqual(Object.keys(all.results).sort(), ['dropout', 'mixed', 'poor_quality', 'steady'])
+    for (const summary of Object.values(all.results)) {
+      assert.deepEqual(Object.keys(summary).sort(), ['completed', 'completed_at', 'stars'])
+    }
+    assert.deepEqual(all.results.mixed, { stars, completed, completed_at })
     await call('create_project', { ...args, config: { ...config, title: '另一项目' } }, 'MCP_TOOL_ERROR')
     assert.equal(await readFile(page, 'utf8'), html, `Duplicate creation modified ${project_id}`)
     t.diagnostic(`${template_id} validated, simulated ${frames.length} frames and rejected duplicate creation`)

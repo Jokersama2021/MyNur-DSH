@@ -150,7 +150,8 @@ def _inspect(root, project_id):
         _check_directory(folder)
     except FileNotFoundError:
         raise ToolError("not_found", "找不到指定作品。请核对输出根目录和作品短名。"
-                        "根目录应是作品文件夹的上一级，project_id 只填文件夹名。") from None
+                        "根目录应是作品文件夹的上一级，project_id 只填文件夹名。"
+                        "改动根目录后重启服务再核对，勿同名新建。") from None
     try:
         _check_directory(folder / "ssvep")
         data = _read_regular(folder / "config.json", _CONFIG_LIMIT)

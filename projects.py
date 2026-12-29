@@ -101,7 +101,8 @@ def parse_json(text):
 def _project_id(value):
     if (not isinstance(value, str) or not re.fullmatch(ID_PATTERN, value)
             or _RESERVED.fullmatch(value)):
-        raise ToolError("invalid_id", "作品名需以小写字母开头，限 1–40 位小写字母、数字、_ 或 -，避开设备名。")
+        raise ToolError("invalid_id", "project_id 只填文件夹短名，例如 book/main.py 填 book。"
+                        "需以小写字母开头，限 1–40 位小写字母、数字、_ 或 -，避开设备名。")
     return value
 
 
@@ -262,7 +263,8 @@ def _load(root, project_id):
         _, template_id, config = _load_html(root / project_id / "index.html", project_id)
     except FileNotFoundError:
         raise ToolError("not_found", "找不到 index.html。请核对输出根目录和作品短名。"
-                        "Python 项目请用 validate_ssvep_project。新建时若目录已占用，请换个短名。") from None
+                        "根目录应是作品文件夹的上一级，改动后重启服务再核对，勿同名新建。"
+                        "若要另建作品，请换个短名。Python 项目请用 validate_ssvep_project。") from None
     return template_id, config
 
 
@@ -327,8 +329,8 @@ def run_tool(root: Path, name: str, args: dict) -> dict:
         template_id, config = _load(root, project_id)
         if name == "simulate_project":
             scenario = args.get("scenario", "mixed")
-            if scenario not in SCENARIOS:
-                raise ToolError("invalid_scenario", "请选择列出的四种合成场景之一。")
+            if scenario not in (*SCENARIOS, "all"):
+                raise ToolError("invalid_scenario", "请选 mixed、steady、poor_quality、dropout，或用 all 对照四种场景。")
             result.update(simulate(scenario, config["threshold"], config["goal"]))
         else:
             result["valid"] = True

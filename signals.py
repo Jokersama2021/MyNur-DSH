@@ -34,9 +34,8 @@ def timeline(scenario: str) -> list[dict]:
     return frames
 
 
-def simulate(scenario: str, threshold: float, goal: int) -> dict:
-    """Return the entire tape, including any frames after the first victory."""
-    frames = timeline(scenario)
+def _outcome(frames, threshold, goal):
+    """Count stars up to the first victory, never through the rest of the tape."""
     stars = 0
     completed_at = None
     for frame in frames:
@@ -45,7 +44,12 @@ def simulate(scenario: str, threshold: float, goal: int) -> dict:
             if stars == goal:
                 completed_at = frame["tick"]
                 break
-    return {
+    return {"stars": stars, "completed": completed_at is not None, "completed_at": completed_at}
+
+
+def simulate(scenario: str, threshold: float, goal: int) -> dict:
+    """Return one complete tape or compare outcomes without sending any frames."""
+    result = {
         "source": "synthetic",
         "scenario": scenario,
         "window_s": WINDOW_S,
@@ -53,8 +57,10 @@ def simulate(scenario: str, threshold: float, goal: int) -> dict:
         "duration_s": DURATION_S,
         "threshold": threshold,
         "goal": goal,
-        "stars": stars,
-        "completed": completed_at is not None,
-        "completed_at": completed_at,
-        "frames": frames,
     }
+    if scenario == "all":
+        result["results"] = {name: _outcome(timeline(name), threshold, goal) for name in SCENARIOS}
+    else:
+        frames = timeline(scenario)
+        result.update(_outcome(frames, threshold, goal), frames=frames)
+    return result
