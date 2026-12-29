@@ -74,7 +74,17 @@ try {
 
   // The last question uses 0% but carries the earned 81% to the workshop.
   await page.goto(local('00-Start.html'));
-  for (const id of ['minus','next','minus','minus','minus','next','no']) await enter('#' + id);
+  for (const id of ['minus','next','minus']) await enter('#' + id);
+  // At second 22 the score is 81.8%. Rounding up would miss the deadline.
+  for (const [level, second] of [[82,23],[81,22],[80,22]]) {
+    await enter('#minus');
+    assert.equal(await text('#threshold'), level + '%');
+    assert.equal(await text('#time'), '第 ' + second + ' 秒集齐');
+    assert.equal(await page.locator('#next').isVisible(), level === 81);
+  }
+  assert.equal(await text('#sample'), '81.8%');
+  assert.match(await text('#why'), /不超过.*最大整数/);
+  for (const id of ['plus','next','no']) await enter('#' + id);
   const question = await text('#question');
   const checkAnswer = async () => {
     assert.equal(await text('#question'), question);
