@@ -279,7 +279,7 @@ noscript { display:block; text-align:center; padding:20px }
         <p id="rule" class="explain">每秒看一次合成分数，达到门槛就得 1 星。没有分数时不计星。</p>
       </div>
       <div class="foot">
-        <p>改设置会重新开局。点「打开作品」可选下载的游戏或项目里的 index.html。刷新或关闭前请下载当前游戏。两款都改了，请分别下载。</p>
+        <p>改设置会重新开局。点「打开作品」可选下载的游戏或项目里的 index.html。草稿不会自动保存。刷新或离开前，请分别下载改过的游戏，并在下载列表确认完成。</p>
         <a class="mobile" href="#play">返回试玩</a>
       </div>
     </div>
@@ -309,7 +309,7 @@ noscript { display:block; text-align:center; padding:20px }
   const games = JSON.parse(byId('lab-data').textContent);
   const tabs = document.querySelectorAll('[data-game]');
   const palettes = document.querySelectorAll('[data-palette]');
-  const frame = byId('game'), title = byId('title'), threshold = byId('threshold');
+  const title = byId('title'), threshold = byId('threshold');
   const download = byId('download'), graph = byId('graph'), prediction = byId('prediction');
   const picker = byId('file'), notice = byId('notice'), confirm = byId('confirm');
   // The sticky header can grow by several lines after a download or an error.
@@ -326,7 +326,8 @@ noscript { display:block; text-align:center; padding:20px }
   const decoder = new TextDecoder('utf-8', {fatal:true});
   // Apply a solved classroom setting only on first load. In-page links must
   // never replace a draft, and "Restore defaults" still uses the base game.
-  const lesson = /^#lesson-(81|84)$/.exec(location.hash);
+  // Reserve the fragment for mobile navigation. Keep links from older lessons working.
+  const lesson = /^\?lesson=(81|84)$/.exec(location.search) || /^#lesson-(81|84)$/.exec(location.hash);
   for (const game of Object.values(games)) {
     game.parts = game.parts.map(text => decoder.decode(Uint8Array.from(atob(text), c => c.charCodeAt(0))));
     game.original = lesson ? {...game.data.config, goal:5, threshold:Number(lesson[1]) / 100} : game.data.config;
@@ -417,9 +418,14 @@ noscript { display:block; text-align:center; padding:20px }
     return null;
   }
 
+  // Replacing identical text can make a live region announce it again.
+  function setText(element, text) {
+    if (element.textContent !== text) element.textContent = text;
+  }
+
   function message(text, error = false) {
-    notice.dataset.error = String(error);
-    notice.textContent = text;
+    if (notice.dataset.error !== String(error)) notice.dataset.error = String(error);
+    setText(notice, text);
   }
 
   function downloadName(projectId) {
@@ -474,33 +480,51 @@ noscript { display:block; text-align:center; padding:20px }
     const names = key === 'racer'
       ? {mixed:'混合信号', steady:'稳定信号', poor_quality:'质量不佳', dropout:'信号中断'}
       : {mixed:'综合演示', steady:'稳定信号', poor_quality:'质量较差', dropout:'中途断流'};
-    byId('scenarioName').textContent = names.mixed;
-    byId('advice').textContent = sliderAdvice(games[key].data.scenarios, config, names);
+    setText(byId('scenarioName'), names.mixed);
+    setText(byId('advice'), sliderAdvice(games[key].data.scenarios, config, names));
     const limit = sliderLimit(tape, config.goal);
-    prediction.dataset.short = String(!at);
-    prediction.textContent = at ? '预计第 ' + at + ' 秒集齐 ' + config.goal + ' 星'
-      : '最多 ' + stars + ' 星，' + (limit === null ? '请减少目标星数' : '门槛调至 ' + limit + '% 或更低');
+    if (prediction.dataset.short !== String(!at)) prediction.dataset.short = String(!at);
+    setText(prediction, at ? '预计第 ' + at + ' 秒集齐 ' + config.goal + ' 星'
+      : '最多 ' + stars + ' 星，' + (limit === null ? '请减少目标星数' : '门槛调至 ' + limit + '% 或更低'));
+  }
+
+  // Starting a download cannot tell us whether the browser saved the file.
+  let leaveGuard = false;
+  function confirmLeave(event) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+
+  function updateLeaveGuard() {
+    const changed = Object.values(games).some(game => JSON.stringify(game.draft) !== JSON.stringify(game.original));
+    if (changed === leaveGuard) return;
+    if (changed) window.addEventListener('beforeunload', confirmLeave);
+    else window.removeEventListener('beforeunload', confirmLeave);
+    leaveGuard = changed;
   }
 
   function refresh(delay = 0) {
     // Editing, changing templates or saving takes precedence over a slow file read.
     ++openRequest;
     clearTimeout(timer);
+    updateLeaveGuard();
     const game = games[key], config = game.draft;
     const length = Array.from(config.title).length;
     const valid = validTitle(config.title);
-    byId('count').textContent = length + ' / 32';
-    title.setAttribute('aria-invalid', String(!valid));
-    byId('error').hidden = valid;
-    byId('error').textContent = valid ? '' : '请写 1–32 个可见字符。试玩暂用上一次有效标题。';
+    setText(byId('count'), length + ' / 32');
+    if (title.getAttribute('aria-invalid') !== String(!valid)) title.setAttribute('aria-invalid', String(!valid));
+    const error = byId('error');
+    if (error.hidden !== valid) error.hidden = valid;
+    setText(error, valid ? '' : '请写 1–32 个可见字符。试玩暂用上一次有效标题。');
     download.disabled = !valid;
     message('');
     for (const button of palettes) button.setAttribute('aria-pressed', String(button.dataset.palette === config.palette));
-    byId('goal').textContent = config.goal + ' 星';
+    setText(byId('goal'), config.goal + ' 星');
     byId('minus').disabled = config.goal <= 1;
     byId('plus').disabled = config.goal >= 20;
-    byId('percent').textContent = threshold.value + '%';
-    threshold.setAttribute('aria-valuetext', threshold.value + '%');
+    const percent = threshold.value + '%';
+    setText(byId('percent'), percent);
+    if (threshold.getAttribute('aria-valuetext') !== percent) threshold.setAttribute('aria-valuetext', percent);
     predict(config);
     if (valid) game.lastTitle = config.title;
     const shown = {...config, title:game.lastTitle ?? game.data.config.title};
@@ -508,8 +532,16 @@ noscript { display:block; text-align:center; padding:20px }
     const draw = () => {
       if (next === current) return;
       current = next;
-      frame.title = '试玩 · ' + shown.title;
-      frame.srcdoc = composePreview(game, shown);
+      // Reusing the iframe would put every preview in the tab's Back history.
+      // Clone the sandbox and referrer policy before loading the new preview.
+      const frame = byId('game');
+      const preview = frame.cloneNode(false);
+      preview.title = '试玩 · ' + shown.title;
+      preview.removeAttribute('srcdoc');
+      frame.replaceWith(preview);
+      // Commit a nonzero viewport before the game's first canvas draw.
+      preview.getBoundingClientRect();
+      preview.srcdoc = composePreview(game, shown);
     };
     if (delay) timer = setTimeout(draw, delay);
     else draw();
@@ -570,7 +602,7 @@ noscript { display:block; text-align:center; padding:20px }
     const unsaved = draft !== JSON.stringify(game.original) && draft !== JSON.stringify(config);
     if (!convert && !unsaved) return apply();
     const describe = item => [
-      validTitle(item.title) ? '「' + item.title + '」' : '未命名作品',
+      validTitle(item.title) ? '「' + item.title + '」' : '标题需修改',
       Math.round(item.threshold * 100) + '%', item.goal + ' 星', item.palette === 'aurora' ? '极光' : '晚霞'
     ].join(' · ');
     byId('confirm-title').textContent = convert
@@ -589,7 +621,10 @@ noscript { display:block; text-align:center; padding:20px }
     const lines = [];
     if (unsaved) {
       lines.push('草稿　' + describe(game.draft), (reset ? '默认　' : '打开　') + describe(config));
-      if (key !== next) lines.push('保留后可切回「' + game.data.config.title + '」下载。');
+      if (!validTitle(game.draft.title)) {
+        const back = key === next ? '' : '切回「' + game.data.config.title + '」';
+        lines.push('保留后' + back + '，先修改标题，再下载。');
+      } else if (key !== next) lines.push('保留后可切回「' + game.data.config.title + '」下载。');
     }
     byId('draft-summary').textContent = lines.join('\n');
     byId('cancel').textContent = unsaved ? '保留草稿' : '取消';
@@ -653,7 +688,7 @@ noscript { display:block; text-align:center; padding:20px }
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    message('请在下载列表查看 ' + link.download + '。文件只含当前游戏，可离线试玩。接设备请用 MyNur-Connect。');
+    message('请在下载列表确认 ' + link.download + ' 已下载完成。文件只含当前游戏，可离线试玩。接设备请用 MyNur-Connect。');
   });
   select(key);
   if (lesson) message('已带入课堂设置。两款游戏都是 5 星、' + lesson[1] + '%，试试只改一个条件。');

@@ -8,7 +8,7 @@ Downloads on this page use stable 0.3.2. It can check grid and reader projects c
 
 For a guided lesson in Chinese, [download the offline classroom kit](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Classroom-0.3.2.zip). Extract the entire folder and open `00-Start.html`. The three short challenges include a teacher guide, an editor and a signal replay.
 
-Open the downloaded editor in your browser. Choose a game, change the title and threshold, then download a playable HTML file. The editor is in Chinese and uses simulated input. You can reopen your exported game to keep editing it. The editor does not require Python or hardware.
+Open the editor in your browser, choose a game and change its title or threshold. Drafts aren't saved automatically. Click 下载作品 to download the current game. If you edit both games, download each separately and check that both downloads finish before leaving. Reopen the HTML file to keep editing. The editor uses Chinese labels and simulated input. No Python or hardware is required.
 
 For an optional local LSL connection, [download Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) for stable games and exported copies. To keep the Remix racer's original 84.00001% threshold, [choose Connect 0.3.3-rc.1](connect.md#english). Check the predictions offline, then select the exact source and EEG channel. Signal reception starts when you press Start in the game.
 

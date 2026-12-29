@@ -193,6 +193,44 @@ for (const {key, config, page} of cases) {
                               capture_output=True, timeout=20)
         self.assertEqual(proc.returncode, 0, proc.stderr.decode(errors="replace")[-900:])
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for draft checks")
+    def test_keep_draft_explains_when_the_title_needs_repair(self):
+        logic = re.findall(r"^  function (?:validTitle|nearestPercent|replaceDraft)\(.*?^  }", self.page, re.M | re.S)
+        self.assertEqual(len(logic), 3)
+        script = "\n".join(logic) + r"""
+const assert = require("node:assert/strict");
+const configs = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+const nodes = {}, byId = id => nodes[id] ??= {};
+const form = {}, confirm = {showModal() {}, querySelector: () => form};
+const openRequest = 1, key = "racer";
+const games = {};
+for (const [name, config] of Object.entries(configs)) {
+  games[name] = {data:{config}, original:config, draft:{...config, threshold:0.71}};
+}
+for (const next of ["racer", "lighthouse"]) {
+  for (const [title, valid] of [["  ", false], ["星".repeat(33), false], ["海边练习", true]]) {
+    games[next].draft.title = title;
+    const before = JSON.stringify(games);
+    replaceDraft(next, configs[next]);
+    const [draft, incoming, hint=""] = byId("draft-summary").textContent.split("\n");
+    if (valid) assert(draft.includes(title));
+    else assert.match(draft, /标题.*修改/);
+    assert(incoming.includes(configs[next].title));
+    assert.equal(hint.includes("切回"), next !== key);
+    if (next !== key) assert(hint.includes(configs[next].title));
+    if (!valid) assert.match(hint, /修改标题.*下载/);
+    else {
+      assert.doesNotMatch(hint, /修改标题/);
+      assert.equal(hint.includes("下载"), next !== key);
+    }
+    form.onsubmit({submitter:byId("cancel")});
+    assert.equal(JSON.stringify(games), before);
+  }
+}
+"""
+        configs = {name: game["data"]["config"] for name, game in self.games.items()}
+        subprocess.run(["node", "-e", script], input=json.dumps(configs).encode(), timeout=20, check=True)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js needed for threshold comparison checks")
     def test_conversion_compares_both_results_with_the_python_game(self):
         logic = re.findall(r"^  function (?:forecast|nearestPercent)\(.*?^  }", self.page, re.M | re.S)

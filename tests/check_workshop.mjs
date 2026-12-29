@@ -11,7 +11,7 @@ const {chromium} = createRequire(import.meta.url)('playwright-core');
 const [folder, executablePath] = process.argv.slice(2);
 assert(folder && executablePath, 'Supply an unpacked classroom folder and Chrome path');
 const local = name => pathToFileURL(join(folder, name)).href;
-const browser = await chromium.launch({executablePath, headless:true});
+const browser = await chromium.launch({executablePath, headless:true, chromiumSandbox:true});
 try {
   const context = await browser.newContext({offline:true, acceptDownloads:true,
     viewport:{width:320, height:680}, reducedMotion:'reduce'});
@@ -26,6 +26,12 @@ try {
   const text = selector => page.locator(selector).textContent();
   const title = page.locator('#title');
   const file = page.locator('#file');
+  // Probe cancellation without navigating away from the drafts being tested.
+  const checkLeaveGuard = async expected => {
+    const guarded = await page.evaluate(() =>
+      !window.dispatchEvent(new Event('beforeunload', {cancelable:true})));
+    assert.equal(guarded, expected, 'beforeunload protection');
+  };
   const download = async (game = 'lighthouse') => {
     const [item] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
     const name = item.suggestedFilename();
@@ -49,6 +55,12 @@ try {
     assert((await text('#workshop')).includes(value + '%'));
     await enter('#workshop');
     await page.locator('#download:enabled').waitFor();
+    // A mobile anchor must not replace the classroom setting on reload.
+    await enter('a[href="#edit"]');
+    await page.waitForFunction(() => location.hash === '#edit');
+    await page.reload();
+    await page.locator('#download:enabled').waitFor();
+    await checkLeaveGuard(false);
     for (const game of ['racer','lighthouse']) {
       await enter('[data-game="' + game + '"]');
       assert.equal(await text('#percent'), value + '%');
@@ -56,6 +68,10 @@ try {
       await page.frameLocator('#game').locator('#target').filter({hasText:value+'%'}).waitFor({state:'attached'});
     }
   }
+  // Packages created before the query parameter was introduced linked by fragment.
+  await page.goto(local('Lab.html') + '#lesson-81');
+  await page.locator('#download:enabled').waitFor();
+  assert.equal(await text('#percent'), '81%');
   const work = await download();
   const copy = await download();
   assert.notEqual(work.name, copy.name);
@@ -68,6 +84,33 @@ try {
     });
   };
   await goToSettings();
+
+  // Each redraw must leave Back/Forward for the student's own navigation.
+  const beforeEdit = await page.evaluate(() => history.length);
+  for (const [key, percent] of [['ArrowLeft',80], ['ArrowRight',81]]) {
+    await page.locator('#threshold').press(key);
+    await page.frameLocator('#game').locator('#target').filter({hasText:percent+'%'}).waitFor({state:'attached'});
+  }
+  assert.equal(await page.evaluate(() => history.length), beforeEdit, 'preview added history');
+  await enter('a[href="#play"]');
+  await page.waitForFunction(() => location.hash === '#play');
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(() => location.hash === '#edit');
+  assert.equal(await text('#percent'), '81%');
+  await checkLeaveGuard(false);
+  const originalTitle = await title.inputValue();
+  await checkLeaveGuard(false);
+  await title.fill('');
+  await checkLeaveGuard(true); // Still focused, even though the title is invalid.
+  await enter('[data-game="racer"]');
+  await checkLeaveGuard(true);
+  await page.locator('#threshold').press('ArrowRight');
+  await enter('[data-game="lighthouse"]');
+  await title.fill(originalTitle);
+  await checkLeaveGuard(true); // Only the other template is still dirty.
+  await enter('[data-game="racer"]');
+  await page.locator('#threshold').press('ArrowLeft');
+  await checkLeaveGuard(false);
 
   const checkDraft = async (game, label, percent) => {
     assert.equal(await page.locator('[data-game][aria-pressed="true"]').getAttribute('data-game'), game);
@@ -84,6 +127,7 @@ try {
     await title.blur();
     await checkDraft(game, label, percent);
     const {buffer} = await download(game);
+    await checkLeaveGuard(true);
     const payload = buffer.toString().match(/<script[^>]* id="mynur-data"[^>]*>([^<]+)<\/script>/);
     assert(payload, 'Missing game data in ' + game);
     const {project_id, config} = JSON.parse(payload[1]);
@@ -121,6 +165,7 @@ try {
     if (action === 'Escape') await page.keyboard.press('Escape');
     else await enter('#cancel');
     await dialog.waitFor({state:'hidden'});
+    await checkLeaveGuard(true);
     await checkNotice();
     await checkDraft(...racer);
     await enter('[data-game="lighthouse"]');
@@ -133,6 +178,7 @@ try {
   await enter('#replace');
   await dialog.waitFor({state:'hidden'});
   assert.match(await text('#notice'), /已打开/);
+  await checkLeaveGuard(true); // Replacing the lighthouse did not save the racer.
   assert.deepEqual((await download()).buffer, work.buffer);
 
   // A generated project keeps its own short ID on disk. A classmate gets a
@@ -231,10 +277,22 @@ try {
   // A new status message can grow the sticky header before a resize
   // notification. Keyboard navigation must also work without an observer.
   await page.addInitScript(() => { window.ResizeObserver = undefined; });
-  await page.goto(local('Lab.html'));
+  const leaving = page.waitForEvent('dialog').then(async prompt => {
+    await prompt.accept();
+    assert.equal(prompt.type(), 'beforeunload');
+  });
+  await Promise.all([leaving, page.goto(local('Lab.html'))]);
   await file.setInputFiles(join(folder, 'Lab.html'));
   await page.locator('#notice[data-error="true"]').waitFor();
   await goToSettings();
+  await checkLeaveGuard(false);
+  await title.fill('将被替换的草稿');
+  await file.setInputFiles(fractional);
+  await dialog.waitFor();
+  await enter('#replace');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await text('#percent'), '77%');
+  await checkLeaveGuard(false); // The accepted, rounded copy is the new baseline.
   assert.deepEqual(errors, []);
   console.log('Classroom handoff, project copies, offline downloads and draft protection passed.');
 } finally {

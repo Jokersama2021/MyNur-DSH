@@ -271,7 +271,7 @@ function paint(reason=''){
   el('why').textContent=hint;
   // The final 0% is a counterexample, so keep the second challenge's game setting.
   const carry=good?(stage===2?81:cut):null;
-  el('workshop').href=carry?'Lab.html#lesson-'+carry:'Lab.html';
+  el('workshop').href=carry?'Lab.html?lesson='+carry:'Lab.html';
   el('workshop').textContent=carry?'用 '+carry+'% 打开作品工坊':'打开作品工坊';
   el('next').hidden=!good;
   el('next').textContent=stage===0?'挑战更早通关':stage===1?'最后一题':'再玩一次';
