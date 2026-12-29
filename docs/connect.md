@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 工坊下载的作品 | [正式版 Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) | 下载的游戏 HTML |
 | 正式版项目、示例包的 `harbor` 和 `speed`、「改一局」的灯塔 `tide` | Connect 0.3.2 或 0.3.3-rc.1 | 对应文件夹的 `index.html` |
-| 「改一局」飞车原作，保留 84.00001% | Connect 0.3.3-rc.1 候选包或[固定源码 c84f34b](https://github.com/Jokersama2021/MyNur-DSH/archive/c84f34b897f470dd8cb8d4910271454293f4dde6.zip) | `sprint/index.html` |
+| 「改一局」飞车原作，保留 84.00001% | Connect 0.3.3-rc.1 候选包或[固定源码 a036811](https://github.com/Jokersama2021/MyNur-DSH/archive/a036811605e8a824fb35edf710cbcfd987cd541e.zip) | `sprint/index.html` |
 
 **正式版打不开飞车原作？** 改名或选整个目录都无效。要保留原门槛，解压上表中的候选包或源码，用该目录里的 `connect.py` [直接核对原作](#从终端核对作品)，无需再按包内旧链接下载源码。也可以另存一份 84% 的副本给正式版用。
 
@@ -59,7 +59,7 @@ python connect.py --inspect "我的游戏.html"
 
 把第二行引号里的文件名换成**游戏**路径。跨目录时请用完整的本地路径，避免使用 `..`。也可以传入原项目目录。如果改过目录名，直接选择其中的 `index.html`。第一行只检查安装，第二行才会显示所选游戏的标题、门槛、目标和四组 36 秒合成结果。两步均不连接设备。在断流场景里，恢复后需要重新攒满五秒有效输入。
 
-**离线试算。** 先运行 `python connect.py --help`，确认列出下面两个选项。正式版 0.3.2、固定源码 `c84f34b` 等旧版不支持。把 `作品.html` 换成游戏文件路径。文件里的短名不能自动定位 MCP 项目。
+**离线试算。** 先运行 `python connect.py --help`，确认列出下面两个选项。固定源码 `a036811` 支持这两个选项，正式版 0.3.2 和早期候选版不支持。把 `作品.html` 换成游戏文件路径。文件里的短名不能自动定位 MCP 项目。
 
 ```sh
 python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goal 5
@@ -107,7 +107,7 @@ python connect.py
 
 If you already have Connect 0.3.3-rc.1, use its `connect.py` for all the games below. For stable games and Lab downloads, you can also use [Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip). Select the game HTML or the project's `index.html`. The Remix lighthouse original (`tide`) works directly.
 
-To keep the racer's exact **84.00001%** threshold, open `sprint/index.html` with Connect 0.3.3-rc.1. Use the candidate Connect ZIP if you have it, or extract the [pinned source ZIP (c84f34b)](https://github.com/Jokersama2021/MyNur-DSH/archive/c84f34b897f470dd8cb8d4910271454293f4dde6.zip) and run the commands below from the extracted folder containing `connect.py`. Use that copy of the script even if the bundled guide links to an earlier archive.
+To keep the racer's exact **84.00001%** threshold, open `sprint/index.html` with Connect 0.3.3-rc.1. Use the candidate Connect ZIP if you have it, or extract the [pinned source ZIP (a036811)](https://github.com/Jokersama2021/MyNur-DSH/archive/a036811605e8a824fb35edf710cbcfd987cd541e.zip) and run the commands below from the extracted folder containing `connect.py`. Use that copy of the script even if the bundled guide links to an earlier archive.
 
 Double-click a downloaded game to play it. To edit it again, open `MyNur-Lab-*.html` from the Connect ZIP, click 重新编辑 (0.3.2) or 打开作品 (0.3.3-rc.1) and select the game.
 
@@ -125,7 +125,7 @@ On Windows, extract the entire ZIP and open PowerShell in the folder containing 
 
 With Python 3.10+, run `python connect.py --check` to test the installation and `python connect.py --inspect "your-game.html"` to check your own game offline. Standalone games use simulated input.
 
-**Offline preview.** Run `python connect.py --help` first and check for both options below. Older versions, including 0.3.2 and the pinned source `c84f34b`, lack these options. Replace `作品.html` with the path to your game. The ID inside the file cannot locate an MCP project automatically.
+**Offline preview.** Run `python connect.py --help` first and check for both options below. The pinned source `a036811` supports both options. Version 0.3.2 and early candidate builds lack them. Replace `作品.html` with the path to your game. The ID inside the file cannot locate an MCP project automatically.
 
 ```sh
 python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goal 5

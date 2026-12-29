@@ -4,6 +4,8 @@
 
 ## 先选项目
 
+若技能可见却找不到 `mcp__mynur__list_templates`，先说明工具尚不可用。请用户确认 DSH 使用 Python 3.10+，可将插件设置 `python` 或环境变量 `MYNUR_HARNESS_PYTHON` 指向本机已有、可信的解释器文件绝对路径，不附加参数，重启 DSH 后再查。
+
 调用 `mcp__mynur__list_templates`。正常时没有 `output_root_error`。若有，即使列出了模板也不要新建。请用户按提示修正输出根目录，重启对应的 DSH 配置，再次核对。`server.py --check` 只测试临时项目。
 
 笼统的「做一个脑机控制项目」默认选 `grid`，明确是合成数据。想要打开浏览器就能玩，选 `lighthouse`。不要猜设备型号、通道、来源 ID 或训练效果。
