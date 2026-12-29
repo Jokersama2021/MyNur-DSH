@@ -1,10 +1,17 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, extname, isAbsolute, join, parse } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const name = 'mynur-games'
 export const inject = ['mcpManager']
+
+function pluginError(message) {
+  const error = new Error(message)
+  // Hosts can print the stack, including the local installation directory.
+  error.stack = error.message
+  return error
+}
 
 function fullyQualified(value) {
   // On Windows isAbsolute also accepts paths rooted on the current drive.
@@ -14,10 +21,10 @@ function fullyQualified(value) {
 
 function absolute(value, setting) {
   if (!fullyQualified(value)) {
-    throw new Error(`MyNur: ${setting} must be a fully qualified absolute path.`)
+    throw pluginError(`MyNur: ${setting} must be a fully qualified absolute path.`)
   }
   if (setting === 'outputRoot' && process.platform === 'win32' && !/^[A-Za-z]:[\\/]/.test(value)) {
-    throw new Error('MyNur: outputRoot must be a local absolute path with a drive letter.')
+    throw pluginError('MyNur: outputRoot must be a local absolute path with a drive letter.')
   }
   return value
 }
@@ -27,7 +34,13 @@ function interpreter(python) {
   if (process.platform !== 'win32') return ['python3']
   // Prefer the Windows launcher to the Store's python.exe alias.
   const launcher = (process.env.PATH || '').split(delimiter)
-    .filter(fullyQualified).map(dir => join(dir, 'py.exe')).find(file => existsSync(file))
+    .filter(fullyQualified).map(dir => join(dir, 'py.exe')).find(file => {
+      try {
+        return statSync(file).isFile()
+      } catch {
+        return false
+      }
+    })
   return launcher ? [launcher, '-3'] : ['python.exe']
 }
 
@@ -49,9 +62,7 @@ function checkInterpreter(command) {
     const extensions = process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD'
     if (extensions.split(';').some(ext => /^\.[a-z0-9]+$/i.test(ext) && possibleInterpreter(command + ext))) return
   }
-  const error = new Error('MyNur: Choose an existing interpreter file for python or MYNUR_HARNESS_PYTHON and restart DSH.')
-  error.stack = error.message
-  throw error
+  throw pluginError('MyNur: Choose an existing interpreter file for python or MYNUR_HARNESS_PYTHON and restart DSH.')
 }
 
 export function apply(ctx, config = {}) {
@@ -67,7 +78,7 @@ export function apply(ctx, config = {}) {
   const paths = { python: command, 'plugin installation': server, outputRoot: output }
   for (const [setting, path] of Object.entries(paths)) {
     if (/\$\{[^}]*\}/.test(path)) {
-      throw new Error(`MyNur: DSH treats \${…} as a template. Choose a path without this pattern for ${setting}.`)
+      throw pluginError(`MyNur: DSH treats \${…} as a template. Choose a path without this pattern for ${setting}.`)
     }
   }
   if (python !== undefined) checkInterpreter(command)
@@ -86,10 +97,7 @@ export function apply(ctx, config = {}) {
       content = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
       if (!content.trim()) throw new Error('Empty guide')
     } catch {
-      const error = new Error('MyNur: Cannot read the bundled mynur-develop guide. Reinstall the complete plugin.')
-      // Hosts may print the stack, which includes the local installation directory.
-      error.stack = error.message
-      throw error
+      throw pluginError('MyNur: Cannot read the bundled mynur-develop guide. Reinstall the complete plugin.')
     }
     scope.skills.register({
       name: 'mynur-develop',

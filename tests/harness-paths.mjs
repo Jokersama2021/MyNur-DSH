@@ -14,6 +14,11 @@ const python = join(tools, windows ? 'custom-wrapper.exe' : 'custom-wrapper')
 writeFileSync(python, '')
 const outputRoot = windows ? 'D:/我的 作品 (2)' : '/我的 作品 (2)'
 
+// Hosts may show the full stack, including the plugin installation path.
+const pluginError = hint => error => error instanceof Error &&
+  error.stack === error.message && error.message.includes(hint) &&
+  !/private|SAMPLE|index\.m?js|file:\/\/|[\r\n]/i.test(error.message)
+
 function register(config, env = {}, applyPlugin = apply) {
   const saved = process.env
   process.env = { MYNUR_HARNESS_PYTHON: python, MYNUR_HARNESS_OUTPUT: outputRoot, ...env }
@@ -59,19 +64,17 @@ test('reject a missing local interpreter before registration without exposing it
     () => register({ python: missing }),
     () => register({}, { MYNUR_HARNESS_PYTHON: missing }),
   ]) {
-    assert.throws(run, error => error.message.includes('MYNUR_HARNESS_PYTHON') &&
-      !/private-missing/.test(error.message + error.stack))
+    assert.throws(run, pluginError('MYNUR_HARNESS_PYTHON'))
   }
   assert.throws(() => register({ python: join(tools, '${private}.exe') }),
-    error => error.message.includes('template') && !error.message.includes('private'))
+    pluginError('template'))
 })
 
 test('reject a directory as the explicit interpreter', () => {
   for (const name of ['private-folder.exe', 'private-folder']) {
     const dir = join(tools, name)
     mkdirSync(dir)
-    assert.throws(() => register({ python: dir }), error =>
-      error.message.includes('MYNUR_HARNESS_PYTHON') && !error.message.includes('private-folder'))
+    assert.throws(() => register({ python: dir }), pluginError('MYNUR_HARNESS_PYTHON'))
   }
 })
 
@@ -82,10 +85,10 @@ test('allow Windows sibling wrappers without treating PATHEXT entries as paths',
   mkdirSync(command)
   assert.equal(register({ python: command }, { PATHEXT: '.CMD' }).command, command)
   writeFileSync(join(command, '.cmd'), '')
-  assert.throws(() => register({ python: command + '\\' }, { PATHEXT: '.CMD' }), /MYNUR_HARNESS_PYTHON/)
+  assert.throws(() => register({ python: command + '\\' }, { PATHEXT: '.CMD' }), pluginError('MYNUR_HARNESS_PYTHON'))
   writeFileSync(command + '.other.cmd', '')
   writeFileSync(join(command, 'other.cmd'), '')
-  assert.throws(() => register({ python: command }, { PATHEXT: '.\\other.cmd;.other.cmd' }), /MYNUR_HARNESS_PYTHON/)
+  assert.throws(() => register({ python: command }, { PATHEXT: '.\\other.cmd;.other.cmd' }), pluginError('MYNUR_HARNESS_PYTHON'))
 })
 
 test('leave extensionless Windows commands to the launcher', { skip: !windows }, () => {
@@ -99,12 +102,11 @@ test('reject DSH placeholders in the plugin installation path before registratio
   const file = join(dir, 'index.mjs')
   copyFileSync(new URL('../index.js', import.meta.url), file)
   const plugin = await import(pathToFileURL(file))
-  assert.throws(() => register({}, {}, plugin.apply),
-    error => error.message.includes('plugin') && !error.message.includes('SAMPLE'))
+  assert.throws(() => register({}, {}, plugin.apply), pluginError('plugin'))
   if (windows) {
     writeFileSync(join(dir, 'py.exe'), '')
     assert.throws(() => register({}, { MYNUR_HARNESS_PYTHON: '', PATH: dir }),
-      error => error.message.includes('python') && !error.message.includes('SAMPLE'))
+      pluginError('python'))
   }
 })
 
@@ -118,6 +120,20 @@ test('use the platform fallback for empty environment variables and no launcher'
   assert.equal(server.command, windows ? 'python.exe' : 'python3')
   assert.equal(server.args[0], '-I')
   assert.equal(server.args.at(-1), join(homedir(), 'MyNur', 'Projects'))
+})
+
+test('skip directories named py.exe during Windows launcher discovery', { skip: !windows }, () => {
+  const dirs = ['first', 'second'].map(name => join(tools, name))
+  for (const dir of dirs) mkdirSync(join(dir, 'py.exe'), { recursive: true })
+  const launcher = join(tools, 'py.exe')
+  writeFileSync(launcher, '')
+  const discover = paths => register({}, { MYNUR_HARNESS_PYTHON: '', PATH: paths.join(';') })
+  const selected = discover([...dirs, tools])
+  assert.equal(selected.command, launcher)
+  assert.equal(selected.args[0], '-3')
+  const fallback = discover(dirs)
+  assert.equal(fallback.command, 'python.exe')
+  assert.equal(fallback.args[0], '-I')
 })
 
 test('skip current-drive paths when looking for py.exe', { skip: !windows }, t => {
@@ -136,7 +152,7 @@ test('skip current-drive paths when looking for py.exe', { skip: !windows }, t =
 for (const [setting, variable] of [['python', 'MYNUR_HARNESS_PYTHON'], ['outputRoot', 'MYNUR_HARNESS_OUTPUT']]) {
   test('explicit invalid ' + setting + ' never falls back to the environment', () => {
     for (const value of ['', '   ', null, false, 0]) {
-      assert.throws(() => register({ [setting]: value }), error => error.message.includes(setting))
+      assert.throws(() => register({ [setting]: value }), pluginError(setting))
     }
   })
 
@@ -151,7 +167,7 @@ for (const [setting, variable] of [['python', 'MYNUR_HARNESS_PYTHON'], ['outputR
         () => register({ [setting]: path }),
         () => register({}, { [variable]: path }),
       ]) {
-        assert.throws(run, error => error.message.includes(setting) && !error.message.includes('private'))
+        assert.throws(run, pluginError(setting))
       }
     }
   })
@@ -174,15 +190,19 @@ test('a missing or unreadable skill guide is only reported when skills mount, wi
   mkdirSync(docs)
   for (const bytes of [null, '', '  \n\t', Buffer.from([0xff])]) {
     if (bytes !== null) writeFileSync(join(docs, 'mynur-develop.md'), bytes)
-    assert.throws(() => mount({ skills: { register: assert.fail } }),
-      error => /reinstall/i.test(error.message) && !/private-guide/.test(error.message + error.stack))
+    assert.throws(() => mount({ skills: { register: assert.fail } }), pluginError('Reinstall'))
   }
 })
 
-test('preserve skills service registration errors', () => {
+test('preserve host registration errors and their stacks', () => {
   const failure = new Error('registration failed')
+  const stack = failure.stack
+  const unchanged = error => error === failure && error.stack === stack
+  assert.throws(() => apply({
+    mcpManager: { register() { throw failure } },
+  }, { python, outputRoot }), unchanged)
   assert.throws(() => apply({
     mcpManager: { register() {} },
     inject: (_, mount) => mount({ skills: { register() { throw failure } } }),
-  }, { python, outputRoot }), error => error === failure)
+  }, { python, outputRoot }), unchanged)
 })
