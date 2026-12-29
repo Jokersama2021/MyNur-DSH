@@ -36,9 +36,55 @@ try {
     const [item] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
     const name = item.suggestedFilename();
     assert.match(name, new RegExp(`^mynur-${game}-[a-f0-9]{8}[.]html$`));
-    assert((await text('#notice')).includes(name));
+    const hint = await text('#notice');
+    assert(hint.includes(name));
+    assert.match(hint, /实际保存名.*取消.*重新下载/);
     return {name, mimeType:'text/html', buffer:readFileSync(await item.path())};
   };
+
+  // Browser history can restore form values without restoring the running demo.
+  await page.goto(local('00-Start.html'));
+  await enter('a[href="Replay.html"]');
+  await page.locator('#scenario').selectOption('idle');
+  await page.locator('#slider').press('End');
+  const checkIdle = async step => {
+    assert.equal(await page.inputValue('#scenario'), 'idle');
+    assert.equal(await page.inputValue('#slider'), String(step));
+    assert.equal(await text('#command'), 'python main.py --scenario idle --jsonl');
+    assert.equal(await text('#index'), '第 ' + step + ' / 6 步 · 已发 0 条指令');
+  };
+  await checkIdle(6);
+  await page.goBack();
+  await page.locator('#workshop').waitFor();
+  await page.goForward();
+  await checkIdle(6);
+  await enter('#prev');
+  await checkIdle(5);
+
+  // The last question uses 0% but carries the earned 81% to the workshop.
+  await page.goto(local('00-Start.html'));
+  for (const id of ['minus','next','minus','minus','minus','next','no']) await enter('#' + id);
+  const question = await text('#question');
+  const checkAnswer = async () => {
+    assert.equal(await text('#question'), question);
+    assert.equal(await text('#threshold'), '0%');
+    assert.equal(await page.inputValue('#cursor'), '15');
+    assert.equal(await page.getAttribute('#no','aria-pressed'), 'true');
+    assert(await page.locator('#next').isVisible());
+    assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html?lesson=81');
+  };
+  await checkAnswer();
+  await enter('#workshop');
+  await page.locator('#download:enabled').waitFor();
+  assert.equal(await text('#percent'), '81%');
+  await page.goBack();
+  await checkAnswer();
+  await page.reload();
+  await checkAnswer();
+  await enter('#reset');
+  assert.equal(await text('#threshold'), '85%');
+  assert.equal(await page.inputValue('#cursor'), '26');
+  assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html');
 
   for (const [step, value, second] of [[1,84,26], [2,81,22], [3,81,22]]) {
     await page.goto(local('00-Start.html'));
@@ -308,6 +354,21 @@ try {
     assert.equal(prompt.type(), 'beforeunload');
   });
   await Promise.all([leaving, page.goto(local('Lab.html'))]);
+  // Back may restore the imported work or start fresh. Never mix the two.
+  await file.setInputFiles(work);
+  await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
+  await checkLeaveGuard(false);
+  await page.goto(local('00-Start.html'));
+  await page.goBack({waitUntil:'commit'});
+  await page.locator('#download:enabled').waitFor();
+  const slider = await page.inputValue('#threshold');
+  const labelBeforeSave = await text('#percent');
+  const {buffer:returned} = await download();
+  const saved = JSON.parse(returned.toString().match(/id="mynur-data">([^<]+)<\/script>/)[1]);
+  assert.equal(saved.config.threshold, Number(slider) / 100);
+  assert.equal(labelBeforeSave, slider + '%');
+  assert.equal(await text('#percent'), labelBeforeSave);
+
   await file.setInputFiles(join(folder, 'Lab.html'));
   await page.locator('#notice[data-error="true"]').waitFor();
   await goToSettings();

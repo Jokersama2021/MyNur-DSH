@@ -153,7 +153,7 @@ sup{font-size:.7em}
   <div class="legend" aria-hidden="true"><span><i></i>达标</span><span><i></i>未达标</span><span><i></i>无分数</span><span><i></i>门槛</span></div>
   <div class="seek">
     <button id="prev" type="button" aria-label="前一秒"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1 3 6l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-    <input type="range" id="cursor" min="1" max="36" step="1" value="26" aria-label="查看每秒的分数">
+    <input type="range" id="cursor" autocomplete="off" min="1" max="36" step="1" value="26" aria-label="查看每秒的分数">
     <button id="later" type="button" aria-label="后一秒"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
   </div>
 </figure>
@@ -195,12 +195,30 @@ for(let i=0;i<5;i++){
   star.appendChild(shape);el('win').insertBefore(star,el('total'));stars.push(star);
 }
 const percent=s=>Number((100*s).toFixed(1))+'%';
-let stage=0,cut=85,answer=null;
+// Keep only this exercise's progress on the current entry, never in the URL.
+function readProgress(){
+  try{
+    const saved=history.state?.mynurLesson;
+    if(!saved)return;
+    const {stage,cut,answer,tick}=saved;
+    if(![0,1,2].includes(stage)||!Number.isInteger(cut)||cut<0||cut>100)return;
+    if(!Number.isInteger(tick)||tick<1||tick>last)return;
+    if(stage===2 ? cut!==0||![null,true,false].includes(answer) : answer!==null)return;
+    return {stage,cut,answer,tick};
+  }catch{} // Some local viewers restrict the History API.
+}
+function saveProgress(){
+  try{
+    history.replaceState({mynurLesson:{stage,cut,answer,tick:Number(point.value)}},'');
+  }catch{} // The exercise still works in memory.
+}
+const saved=readProgress();
+let {stage,cut,answer}=saved??{stage:0,cut:85,answer:null};
 const isHit=f=>f.score!==null&&f.score>=cut/100;
 const toScore=f=>f.score===null?'无分数':percent(f.score);
 const note=f=>f.score===null?({warming:'等待连续信号',poor_quality:'质量较差',dropout:'信号中断'})[f.state]:
               !isHit(f)?'低于门槛':f.score===cut/100?'恰好达标':'高于门槛';
-function showAt(tick){
+function showAt(tick,save=true){
   const t=Math.max(1,Math.min(last,tick));
   const frame=frames[t-1];
   point.value=String(t);
@@ -211,8 +229,9 @@ function showAt(tick){
   el('sample').textContent=toScore(frame);
   el('state').textContent=note(frame);
   point.setAttribute('aria-valuetext',[line,toScore(frame),note(frame)].join('，'));
+  if(save)saveProgress();
 }
-function paint(reason=''){
+function paint(reason='',restoreTick){
   const awarded=frames.filter(isHit);
   const n=Math.min(awarded.length,5);
   const win=awarded[4]?.tick;
@@ -278,17 +297,33 @@ function paint(reason=''){
   el('options').hidden=stage!==2;
   el('yes').setAttribute('aria-pressed',String(answer===true));
   el('no').setAttribute('aria-pressed',String(answer===false));
-  showAt(reason==='stage'||(stage!==2&&good)?[26,22,15][stage]:Number(point.value));
+  const tick=reason==='stage'||(stage!==2&&good)?[26,22,15][stage]:Number(point.value);
+  showAt(restoreTick??tick,restoreTick===undefined);
+}
+function showQuestion(){
+  el('question').textContent=[title,'能在第 22 秒集齐五颗星吗？','断流时，0% 的门槛能得星吗？'][stage];
+  el('goal').textContent=[original,'最迟在第 22 秒通关。满足这个条件的最高整数门槛是多少？','看看第 15 秒。信号已经中断，这一秒会被计入总分吗？'][stage];
 }
 function move(i){
   stage=i;cut=[85,84,0][i];answer=null;
-  el('question').textContent=[title,'能在第 22 秒集齐五颗星吗？','断流时，0% 的门槛能得星吗？'][i];
-  el('goal').textContent=[original,'最迟在第 22 秒通关。满足这个条件的最高整数门槛是多少？','看看第 15 秒。信号已经中断，这一秒会被计入总分吗？'][i];
+  showQuestion();
   paint('stage');
   el('question').focus({preventScroll:true});
   if(el('question').getBoundingClientRect().top<0)el('question').scrollIntoView({block:'start'});
 }
-point.addEventListener('input',()=>showAt(Number(point.value)));
+// Do not exhaust browser history rate limits during a single slider drag.
+point.addEventListener('input',()=>showAt(Number(point.value),false));
+// A held arrow key fires change on every repeat, unlike a pointer drag.
+let repeating=false;
+point.addEventListener('keydown',event=>{if(event.repeat)repeating=true});
+point.addEventListener('change',()=>{if(!repeating)saveProgress()});
+function finishRepeat(){
+  if(!repeating)return;
+  repeating=false;
+  saveProgress();
+}
+point.addEventListener('keyup',finishRepeat);
+point.addEventListener('blur',finishRepeat);
 el('prev').onclick=()=>showAt(Number(point.value)-1);
 el('later').onclick=()=>showAt(Number(point.value)+1);
 graph.addEventListener('click',event=>{
@@ -306,7 +341,8 @@ el('yes').onclick=()=>{answer=true;paint('stage')};
 el('no').onclick=()=>{answer=false;paint('stage')};
 el('reset').onclick=()=>move(0);
 el('next').onclick=()=>move((stage+1)%3);
-paint('stage');
+if(saved)showQuestion();
+paint('stage',saved?.tick??26);
 })();
 </script>
 </body></html>

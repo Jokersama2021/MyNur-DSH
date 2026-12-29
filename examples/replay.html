@@ -17,7 +17,7 @@
 * { box-sizing:border-box }
 body { margin:0; font-family:var(--font-sans,system-ui,"PingFang SC","Microsoft YaHei",sans-serif); color:var(--ink);
   font-size:15px; line-height:1.55; font-variant-numeric:tabular-nums; text-rendering:optimizeLegibility }
-main { max-width:966px; margin:auto; padding-block:12px 20px }
+main { max-width:966px; margin:auto; padding:12px 6px 20px }
 [hidden] { display:none!important }
 h1,h2,p { margin:0 }
 button,select,input { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation }
@@ -32,7 +32,7 @@ button svg { width:17px; height:17px; stroke:currentColor; stroke-width:1.75; fi
 header { padding-block:3px 17px; margin-bottom:17px; border-bottom:1px solid var(--line) }
 .mark { display:inline-flex; align-items:center; gap:7px; font-family:Georgia,"Times New Roman",serif; font-size:25px; letter-spacing:-1px; line-height:1 }
 .mark svg { width:32px; height:32px; color:var(--leaf) }
-h1 { display:flex; align-items:center; gap:14px; font-size:15px; white-space:nowrap; font-weight:530 }
+h1 { display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:15px; white-space:nowrap; font-weight:530 }
 small,.fine { color:var(--sub); font-size:13px }
 .origin { display:flex; align-items:center; gap:7px }
 .origin::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--leaf) }
@@ -139,7 +139,7 @@ footer { color:var(--sub); font-size:12px; margin-top:10px }
     <button id="grid" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18M12 3v18"/></svg>四向棋盘</button>
   </div>
   <label class="scenario"><span>输入场景</span>
-    <select id="scenario" aria-label="输入场景">
+    <select id="scenario" autocomplete="off" aria-label="输入场景">
       <option value="sequence">依次选择</option><option value="dropout" selected>中途断流</option>
       <option value="ambiguous">目标竞争</option><option value="idle">无目标</option>
     </select>
@@ -248,13 +248,13 @@ footer { color:var(--sub); font-size:12px; margin-top:10px }
     <p id="reason"></p>
     <div class="line"><span class="label">各目标 CCA 得分</span><small id="cutoff"></small></div>
     <div id="scores"></div>
-    <div class="line metrics"><span>领先分差 <strong id="margin">—</strong></span>
+    <div class="line metrics"><span title="按舍入前的得分计算">领先分差 <strong id="margin">—</strong></span>
       <span class="fine" id="minimum"></span></div>
   </section>
 </div>
 <section class="transport" aria-label="播放控制">
   <div class="line step"><span id="index"></span><span class="time" id="time"></span></div>
-  <input id="slider" type="range" aria-label="跳到指定一步" min="1" step="1" value="1">
+  <input id="slider" autocomplete="off" type="range" aria-label="跳到指定一步" min="1" step="1" value="1">
   <div class="actions">
     <button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-mark" fill="currentColor" d="M6 4v16l14-8Z"/></svg><span id="play-label">播放</span></button>
     <button id="prev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5v14L8 12Z"/></svg>上一步</button>
@@ -332,8 +332,18 @@ function stopTimer() {
   if (timer !== null) clearInterval(timer);
   timer = null;
 }
-function show(step) {
+function savePosition() {
+  // Do not add Back entries or change history during navigation away.
+  if (document.hidden) return;
+  try {
+    const last = history.state?.mynurReplay;
+    if (last?.mode!==mode || last.scene!==scene || last.index!==index)
+      history.replaceState({mynurReplay:{mode,scene,index}}, "");
+  } catch {} // Some offline viewers disable history access.
+}
+function show(step,save=true) {
   index = clamp(step, frames.length-1);
+  if (save) savePosition();
   const frame = frames[index];
   const pos = positionAt(template, frames, index);
   const [state, reason] = explain(frame,config,pos.run,scene);
@@ -377,7 +387,7 @@ function show(step) {
   // Announce the settled frame once, never every tick or the frame before a seek.
   if (timer===null) write("readout",state + "。" + reason + " " + where);
 }
-function setup(name,initial=false) {
+function setup(name,step=0) {
   stopTimer();
   mode = name;
   scene = byId("scenario").value;
@@ -416,7 +426,7 @@ function setup(name,initial=false) {
   write("origin","输入为 " + config.sample_rate_hz + " Hz 双通道合成数据。回放用一秒展示一步，右侧时间为模拟时间。");
   write("command","python main.py --scenario " + scene + " --jsonl");
   // Start the first view on the first scored window. Reset always goes to step 1.
-  show(initial ? Math.max(0,frames.findIndex(f=>f.scores.length)) : 0);
+  show(step===null ? Math.max(0,frames.findIndex(f=>f.scores.length)) : step);
 }
 for (let x=0;x<5;x++) for (let y=0;y<5;y++) {
   const point=document.createElementNS("http://www.w3.org/2000/svg","circle");
@@ -435,12 +445,31 @@ function jump(target) { stopTimer(); show(target); }
 byId("prev").onclick = () => jump(index-1);
 byId("next").onclick = () => jump(index+1);
 byId("reset").onclick = () => jump(0);
-byId("slider").oninput = event => jump(Number(event.target.value)-1);
+// A drag can produce dozens of input events. Only its final value belongs in history.
+byId("slider").oninput = event => {
+  stopTimer();
+  show(Number(event.target.value)-1,false);
+};
+let repeating=false;
+byId("slider").onkeydown = event => { repeating=event.repeat; };
+byId("slider").onchange = () => { if (!repeating) savePosition(); };
+byId("slider").onkeyup = byId("slider").onblur = () => {
+  if (repeating) savePosition();
+  repeating=false;
+};
 byId("scenario").onchange = () => setup(mode);
 for (const id of ["reader","grid"]) byId(id).onclick = ()=> { if(id!==mode) setup(id); };
 document.addEventListener("visibilitychange",()=> { if(document.hidden && timer!==null) jump(index); });
 write("version","MyNur-DSH  " + payload.version);
-setup("reader",true);
+// Keep only a validated position, never the playing state.
+let saved;
+try { saved = history.state?.mynurReplay; } catch {}
+if (saved && ["reader","grid"].includes(saved.mode) && typeof saved.scene==="string" &&
+    Array.isArray(payload.templates[saved.mode].scenarios[saved.scene]) && Number.isInteger(saved.index) &&
+    saved.index>=0 && saved.index<payload.templates[saved.mode].scenarios[saved.scene].length) {
+  byId("scenario").value = saved.scene;
+  setup(saved.mode,saved.index);
+} else setup("reader",null);
 </script>
 </body>
 </html>

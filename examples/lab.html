@@ -275,7 +275,7 @@ noscript { display:block; text-align:center; padding:20px }
       </div>
       <div>
         <div class="row"><label class="field" for="threshold">得星门槛</label><output id="percent" for="threshold"></output></div>
-        <input id="threshold" type="range" min="0" max="100" step="1" value="60" aria-describedby="advice rule">
+        <input id="threshold" autocomplete="off" type="range" min="0" max="100" step="1" value="60" aria-describedby="advice rule">
         <div class="row fine endpoints"><span>0%</span><span>100%</span></div>
         <p id="advice" class="explain"></p>
         <p id="rule" class="explain">每秒看一次合成分数，达到门槛就得 1 星。没有分数时不计星。</p>
@@ -723,7 +723,7 @@ noscript { display:block; text-align:center; padding:20px }
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    message('请在下载列表确认 ' + link.download + ' 已下载完成。文件只含当前游戏，可离线试玩。接设备请用 MyNur-Connect。');
+    message('仅下载当前游戏，建议文件名 ' + link.download + '。请在下载列表按实际保存名确认。若已取消，可重新下载，别覆盖原件。');
   });
   select(key);
   if (lesson) message('已带入课堂设置。两款游戏都是 5 星、' + lesson[1] + '%，试试只改一个条件。');
