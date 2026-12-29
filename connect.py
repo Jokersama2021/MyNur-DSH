@@ -37,7 +37,7 @@ NO_SOURCES = ("未找到可用来源。请在 Studio 核对采集和 LSL 共享�
               "来源 ID 要唯一，EEG 通道需有名称和微伏单位。")
 NO_LSL = ("查找失败。请按 README.md 检查当前 Python 环境的 pylsl 和 liblsl，再重试。"
           "双击游戏 HTML 仍可离线试玩。")
-BAD_GAME = "未通过作品校验。请回到工坊点「下载作品」，选择新下载的游戏 HTML，不要用浏览器另存网页。"
+BAD_GAME = "未通过作品校验。请选择原版游戏项目的 index.html 或在工坊点「下载作品」，不要用浏览器另存网页。"
 MISSING_GAME = "找不到作品，文件可能已移动或改名。请从下载目录或新位置重新选择游戏 HTML。"
 CHANGED_GAME = "游戏已移动或内容有变，请重新选择文件。"
 
@@ -95,11 +95,11 @@ def _game_hint(path):
     """Use names only to explain a failed validation. Never open another file."""
     name = path.name.lower()
     if name.endswith(".zip"):
-        return "请先完整解压 ZIP。打开作品工坊，点「下载作品」，再选择下载的游戏 HTML。"
+        return "请先解压 ZIP，选择游戏的 index.html。用工坊时先点「下载作品」。"
     if name == "lab.html" or (name.startswith("mynur-lab-") and name.endswith(".html")):
         return "选到的是作品工坊。请在工坊点「下载作品」，再来选择下载的游戏 HTML。"
     if name in ("00-start.html", "replay.html"):
-        return "这是课堂练习或回放页。请打开课堂包里的 Lab.html，点「下载作品」，再选择游戏 HTML。"
+        return "这是课堂页面。请打开 Lab.html，点「下载作品」，再选游戏。"
     if path.suffix.lower() != ".html":
         return "请选择下载的游戏 HTML 或含 index.html 的原版作品目录。课堂包请先打开 Lab.html 下载作品。"
     return BAD_GAME
@@ -288,7 +288,7 @@ def main(argv=None):
     mode.add_argument("--inspect", action="store_true", help="只核对游戏并试跑合成输入")
     mode.add_argument("--text", action="store_true", help="在终端按编号选择")
     mode.add_argument("--gui", action="store_true", help="打开本机选择窗口")
-    parser.add_argument("game", nargs="?", metavar="GAME", help="工坊下载的游戏 HTML 或 MyNur 游戏目录")
+    parser.add_argument("game", nargs="?", metavar="GAME", help="工坊下载的游戏、项目的 index.html 或游戏目录")
     args = parser.parse_args(argv)
     if args.inspect and not args.game:
         parser.exit(2, "--inspect 需要游戏 HTML 或项目目录。\n")

@@ -2,12 +2,14 @@
 
 **先离线玩。** 解压到新目录，双击 `MyNur-Lab-*.html`。选「星港灯塔」或「逐光飞车」，改名字、得星门槛或通关目标，再下载游戏。可以把游戏发给同学，也可以回工坊继续编辑。单独打开游戏文件只使用合成分数。没有设备的同学到这一步就能玩。
 
-**有设备再连接。** [下载独立连接包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)。 连接器在你的电脑上运行。无需安装 DeepSeek Harness、配置 MCP 或登录模型。公开包不含 [MyNur Studio](https://mynur.tech/download/)。
+**已有游戏项目？** 用 DSH、MCP 或 Python 生成灯塔、飞车后，可以直接在连接器里选项目的 `index.html`。示例游戏包里的 `harbor` 和 `speed` 也适用。核对作品时不需要先在工坊转存。
+
+**有设备再连接。** [下载独立连接包](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip)。连接器在你的电脑上运行。无需安装 DeepSeek Harness、配置 MCP 或登录模型。公开包不含 [MyNur Studio](https://mynur.tech/download/)。
 
 ## Windows 第一次打开
 
 1. 右键单击连接包 ZIP，选「全部解压」。打开能看到 `connect.py` 和 `README.md` 的那一层文件夹。不要在压缩包预览里运行。
-2. 双击 `MyNur-Lab-*.html`。改好游戏后点「下载作品」，记下下载位置。双击下载的游戏就能用合成分数试玩，这一步不需要 Python。
+2. 已有游戏可跳过这一步。双击 `MyNur-Lab-*.html`，改好游戏后点「下载作品」，记下下载位置。双击下载的游戏就能用合成分数试玩，这一步不需要 Python。
 3. 要核对作品或连接设备，请回到含 `connect.py` 的文件夹。在文件资源管理器地址栏输入 `powershell` 并按回车。逐行运行下面的命令。
 
 ```powershell
@@ -44,7 +46,7 @@ python connect.py --inspect "我的游戏.html"
 py -3 ".\课堂 练习 (2)\connect.py" --inspect ".\我的作品\mynur-racer-1a23bc45 (2).html"
 ```
 
-请使用工坊直接下载的游戏文件。连接器会核对模板、参数和合成数据，再用本地模板重建游戏。文件改名没关系。工坊本身、用浏览器另存的网页、手动改过程序的文件或不同版本的模板可能无法使用。找不到原版时请重新导出。不要打开来源不明的网页或运行其中的代码。
+连接器会核对模板、参数和合成数据，再用本地模板重建游戏。文件改名没关系。工坊本身、用浏览器另存的网页、手动改过程序的文件或不同版本的模板可能无法使用。找不到原版时请重新导出。不要打开来源不明的网页或运行其中的代码。
 
 ## 本机连接
 
@@ -73,6 +75,8 @@ python connect.py
 - 需要多目标控制时，请使用 [SSVEP 翻页器与四向控制项目](https://github.com/Jokersama2021/MyNur-DSH#直接用-python)。这两款网页游戏使用单通道振幅控制。
 
 ## English
+
+Have a lighthouse or racer project from DSH, MCP, Python or the example games ZIP? Select the original `index.html` in Connect. You can inspect the project directly without copying it through the Lab.
 
 On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Choose a downloaded game, even if renamed, instead of the Lab, a classroom page or the ZIP. Quote each full path when running from another folder. Use `--text` without a filename to paste a path and retry if necessary.
 

@@ -67,7 +67,9 @@ class Picker:
         self._bind_wheel(root)
         for key, step in (("<Prior>", -1), ("<Next>", 1)):
             root.bind(key, lambda e, delta=step: self.view.yview_scroll(delta, "pages"))
-        root.minsize(min(int(root.winfo_fpixels("3.3i")), root.winfo_screenwidth() - 32), 200)
+        # Leave room for a wrapped error above the fixed actions on high-DPI displays.
+        min_height = min(root.winfo_pixels("1.8i"), root.winfo_screenheight() - 100)
+        root.minsize(min(root.winfo_pixels("3.3i"), root.winfo_screenwidth() - 32), max(200, min_height))
 
     def _scroll(self, first, last):
         if float(first) <= 0 and float(last) >= 1:
@@ -163,7 +165,7 @@ class Picker:
             self.label("打开你的游戏", face=self.heading)
             self.label("先用合成信号核对作品，不连接设备。", SUBTLE, space=8)
             if not note:
-                self.label("在工坊点「下载作品」，再选择下载的游戏 HTML。", SUBTLE, space=8)
+                self.label("选工坊下载的游戏，或项目里的 index.html。", SUBTLE, space=8)
             labs = [p for p in Path(__file__).parent.glob("MyNur-Lab-*.html")
                     if p.is_file() and not p.is_symlink()]
             if len(labs) == 1:
@@ -196,7 +198,7 @@ class Picker:
             cell.grid(row=index // columns, column=index % columns, sticky="ew", padx=(0, 3), pady=1)
 
     def browse(self):
-        path = filedialog.askopenfilename(parent=self.root, title="选择作品工坊下载的游戏",
+        path = filedialog.askopenfilename(parent=self.root, title="选择下载的游戏或项目里的 index.html",
                                           filetypes=(("游戏 HTML", "*.html *.HTML"),))
         if path:
             self.select(path)
