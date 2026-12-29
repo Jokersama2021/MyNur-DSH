@@ -279,7 +279,7 @@ noscript { display:block; text-align:center; padding:20px }
         <p id="rule" class="explain">每秒看一次合成分数，达到门槛就得 1 星。没有分数时不计星。</p>
       </div>
       <div class="foot">
-        <p>改设置会重新开局。点「打开作品」，选下载的游戏或项目里的 index.html。下载会另存一份。</p>
+        <p>改设置会重新开局。点「打开作品」可选下载的游戏或项目里的 index.html。刷新或关闭前请下载当前游戏。两款都改了，请分别下载。</p>
         <a class="mobile" href="#play">返回试玩</a>
       </div>
     </div>
@@ -314,12 +314,15 @@ noscript { display:block; text-align:center; padding:20px }
   const picker = byId('file'), notice = byId('notice'), confirm = byId('confirm');
   // The sticky header can grow by several lines after a download or an error.
   const header = document.querySelector('header');
-  if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => {
-      const offset = Math.ceil(header.getBoundingClientRect().height) + 10;
-      document.documentElement.style.setProperty('--header-offset', offset + 'px');
-    }).observe(header);
+  function offsetHeader() {
+    const offset = Math.ceil(header.getBoundingClientRect().height) + 10;
+    document.documentElement.style.setProperty('--header-offset', offset + 'px');
   }
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(offsetHeader).observe(header);
+  }
+  // A keyboard jump may precede the first resize callback after a notice.
+  for (const link of document.querySelectorAll('a.mobile')) link.addEventListener('click', offsetHeader);
   const decoder = new TextDecoder('utf-8', {fatal:true});
   // Apply a solved classroom setting only on first load. In-page links must
   // never replace a draft, and "Restore defaults" still uses the base game.
@@ -635,6 +638,7 @@ noscript { display:block; text-align:center; padding:20px }
       return message('选到了' + (work.lesson ? '课堂练习' : '信号回放') + '页。请在工坊点「下载作品」，再选下载的游戏 HTML。', true);
     }
     if (!work) return message('未通过作品校验。请选择工坊下载的灯塔或飞车 HTML，或原版项目的 index.html。', true);
+    if (notice.dataset.error === 'true') message('');
     replaceDraft(work.key, work.config, {project:work.project});
   });
   download.addEventListener('click', () => {
@@ -649,7 +653,7 @@ noscript { display:block; text-align:center; padding:20px }
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    message('请在下载列表查看 ' + link.download + '。离线试玩用合成信号，接设备请用 MyNur-Connect。');
+    message('请在下载列表查看 ' + link.download + '。文件只含当前游戏，可离线试玩。接设备请用 MyNur-Connect。');
   });
   select(key);
   if (lesson) message('已带入课堂设置。两款游戏都是 5 星、' + lesson[1] + '%，试试只改一个条件。');

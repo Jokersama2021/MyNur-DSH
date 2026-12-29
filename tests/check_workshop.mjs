@@ -26,10 +26,10 @@ try {
   const text = selector => page.locator(selector).textContent();
   const title = page.locator('#title');
   const file = page.locator('#file');
-  const download = async () => {
+  const download = async (game = 'lighthouse') => {
     const [item] = await Promise.all([page.waitForEvent('download'), enter('#download')]);
     const name = item.suggestedFilename();
-    assert.match(name, /^mynur-lighthouse-[a-f0-9]{8}\.html$/);
+    assert.match(name, new RegExp(`^mynur-${game}-[a-f0-9]{8}[.]html$`));
     assert((await text('#notice')).includes(name));
     return {name, mimeType:'text/html', buffer:readFileSync(await item.path())};
   };
@@ -60,25 +60,79 @@ try {
   const copy = await download();
   assert.notEqual(work.name, copy.name);
   assert.deepEqual(work.buffer, copy.buffer);
-  await enter('a[href="#edit"]');
-  await page.waitForFunction(() => {
-    const top = document.querySelector('#edit .bar').getBoundingClientRect().top;
-    return location.hash === '#edit' && top < innerHeight && top >= document.querySelector('header').getBoundingClientRect().bottom;
-  });
+  const goToSettings = async () => {
+    await enter('a[href="#edit"]');
+    await page.waitForFunction(() => {
+      const top = document.querySelector('#edit .bar').getBoundingClientRect().top;
+      return location.hash === '#edit' && top < innerHeight && top >= document.querySelector('header').getBoundingClientRect().bottom;
+    });
+  };
+  await goToSettings();
 
-  for (const [name, hint] of [['Replay.html','信号回放'], ['00-Start.html','课堂练习'], ['Lab.html','工坊本身']]) {
-    await title.fill('保留我的草稿');
+  const checkDraft = async (game, label, percent) => {
+    assert.equal(await page.locator('[data-game][aria-pressed="true"]').getAttribute('data-game'), game);
+    assert.equal(await title.inputValue(), label);
+    assert.equal(await page.inputValue('#threshold'), String(percent));
+    assert.equal(await text('#percent'), percent + '%');
+  };
+  const lighthouse = ['lighthouse', '保留我的草稿', 80];
+  const racer = ['racer', '飞车练习', 82];
+  for (const [game, label, percent] of [lighthouse, racer]) {
+    await enter(`[data-game="${game}"]`);
+    await page.locator('#threshold').press(percent < 81 ? 'ArrowLeft' : 'ArrowRight');
+    await title.fill(label);
+    await title.blur();
+    await checkDraft(game, label, percent);
+    const {buffer} = await download(game);
+    const payload = buffer.toString().match(/<script[^>]* id="mynur-data"[^>]*>([^<]+)<\/script>/);
+    assert(payload, 'Missing game data in ' + game);
+    const {project_id, config} = JSON.parse(payload[1]);
+    assert.equal(project_id, 'mynur-' + game);
+    assert.equal(config.title, label);
+    assert.equal(config.threshold, percent / 100);
+  }
+
+  await enter('[data-game="lighthouse"]');
+  await checkDraft(...lighthouse);
+  await enter('[data-game="racer"]');
+  await checkDraft(...racer);
+
+  for (const [name, hint] of [['Replay.html','信号回放'], ['00-Start.html','课堂练习']]) {
     await file.setInputFiles(join(folder, name));
     await page.locator('#notice').filter({hasText:hint}).waitFor();
-    assert.equal(await title.inputValue(), '保留我的草稿');
+    await checkDraft(...racer);
+  }
+  // The title has already lost focus. A late change triggered by the modal
+  // would otherwise clear the error and mask the regression.
+  const dialog = page.locator('#confirm');
+  for (const action of ['cancel', 'Escape']) {
+    await file.setInputFiles(join(folder, 'Lab.html'));
+    await page.locator('#notice[data-error="true"]').filter({hasText:'工坊本身'}).waitFor();
+    const error = await text('#notice');
+    const checkNotice = async () => {
+      assert.notEqual(await page.getAttribute('#notice', 'data-error'), 'true');
+      assert(!(await text('#notice')).includes(error));
+    };
+    await file.setInputFiles(work);
+    await dialog.waitFor();
+    await checkNotice();
+    await checkDraft(...racer);
+    assert((await text('#question')).includes(lighthouse[1]));
+    if (action === 'Escape') await page.keyboard.press('Escape');
+    else await enter('#cancel');
+    await dialog.waitFor({state:'hidden'});
+    await checkNotice();
+    await checkDraft(...racer);
+    await enter('[data-game="lighthouse"]');
+    await checkDraft(...lighthouse);
+    await enter('[data-game="racer"]');
+    await checkDraft(...racer);
   }
   await file.setInputFiles(work);
-  await page.locator('#confirm').waitFor();
-  await page.keyboard.press('Escape');
-  assert.equal(await title.inputValue(), '保留我的草稿');
-  await file.setInputFiles(work);
-  await page.locator('#confirm').waitFor();
+  await dialog.waitFor();
   await enter('#replace');
+  await dialog.waitFor({state:'hidden'});
+  assert.match(await text('#notice'), /已打开/);
   assert.deepEqual((await download()).buffer, work.buffer);
 
   // A generated project keeps its own short ID on disk. A classmate gets a
@@ -170,11 +224,17 @@ try {
   await file.setInputFiles(copy);
   await page.waitForFunction(() => !!window.finishRead);
   await enter('[data-game="racer"]');
-  await title.fill('换成飞车');
   await page.evaluate(() => window.finishRead());
   await page.waitForFunction(() => window.readDone);
-  assert.equal(await title.inputValue(), '换成飞车');
+  await checkDraft(...racer);
   assert.equal(await page.locator('#confirm').isVisible(), false);
+  // A new status message can grow the sticky header before a resize
+  // notification. Keyboard navigation must also work without an observer.
+  await page.addInitScript(() => { window.ResizeObserver = undefined; });
+  await page.goto(local('Lab.html'));
+  await file.setInputFiles(join(folder, 'Lab.html'));
+  await page.locator('#notice[data-error="true"]').waitFor();
+  await goToSettings();
   assert.deepEqual(errors, []);
   console.log('Classroom handoff, project copies, offline downloads and draft protection passed.');
 } finally {
