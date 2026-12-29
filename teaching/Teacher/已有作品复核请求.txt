@@ -1,10 +1,10 @@
-请用 MyNur 核对已有的 harbor6，确认是极光配色的灯塔游戏「星港灯塔」、门槛 83%、目标 6 星，找不到或不符就停下，吻合后用综合演示只读试算 84%（仍为 6 星），比较星数和通关时间，未通关请注明，不支持试算就只报原作，不新建、不改文件。
+用 MyNur 核对已有的 harbor6 项目。确认是灯塔游戏，标题「星港灯塔」、配色极光（aurora）、门槛 83%、目标 6 星。找不到或不符就停下。核对通过后，用综合演示只读试算门槛 84%，保持 6 星目标。比较原作和试算的星数与通关时间，未通关请注明。不支持试算就只报原作。不新建、不改文件。
 
 已有作品复核 · DSH / MCP
-上面整段可复制。若首页改过「示例短名」，请先把 harbor6 换成创建成功时的短名。
+已有项目请跳过创建。将上段的 harbor6 换成实际项目短名，核对原作设置后复制整段。只有工坊下载的 HTML，请改看「命令与请求.txt」第四项，用 Connect 离线核验。
 
 先在本机核对位置
-若入口是 我的 作品\harbor6\index.html，输出根目录就选「我的 作品」的完整绝对路径。DSH 的 outputRoot 和 MCP 的 --output-root 应指向同一个父目录。改后重启客户端。翻页器也选 book 的上一级。遇到同名或找不到时先核对目录，不要补建。无需发送路径、文件或日志。
+若入口是 我的 作品\harbor6\index.html，请把 DSH 的 outputRoot 或 MCP 的 --output-root 设为「我的 作品」的完整绝对路径。翻页器也选 book 的上一级。改后重启所用客户端。遇到重名或找不到时，先核对父目录和短名，不要补建。只发送请求，不发路径、文件或日志。
 
 已有翻页器 · 复制下一段，按需替换 book
 用 MyNur 核对已有的 book，确认 10 Hz 上一页、12 Hz 下一页，不符或找不到就停下。只用合成数据做正常、空闲、断流恢复、双目标四项自检，再演练带标记实验。动作自检和实验各把最低得分临时调到 1，对照原作和试算，列出各场命令与通过情况、按轮验证准确率和拒判数。不支持试算的项只查原作。不新建、不写文件、不运行控制端、不接设备。
@@ -16,14 +16,14 @@
 0.3.2 不支持试算。其他版本逐项检查 preview 参数，缺少时保留原作，不另建副本代试。
 
 RECHECK EXISTING PROJECTS · DSH / MCP
-If you chose a different name on the start page, replace harbor6 before copying.
+Skip creation. Use the actual project ID in place of harbor6 and check the original settings before copying. For a standalone Workshop HTML file, use Connect offline as described in step 4 of 命令与请求.txt.
 
-Check my existing MyNur project harbor6. Confirm a lighthouse titled 星港灯塔 with the aurora palette, 83% threshold and six-star goal. Stop if missing or mismatched. Compare the mixed run with a temporary 84% preview, keeping six stars. Report stars and winning seconds or say the goal was missed. If preview is unavailable, report only the original. Do not create or change files.
+Check my existing MyNur project harbor6. Confirm a lighthouse titled 星港灯塔 with the aurora palette, 83% threshold and six-star goal. Stop if missing or mismatched. Compare the original and a temporary 84% preview using the same mixed signal and six-star goal. For each, report the star count and time to reach the goal, or say it was missed. If preview is unavailable, report only the original. Do not create or change files.
 
-For 我的 作品\harbor6\index.html, set DSH outputRoot and MCP --output-root to the same absolute path ending in 我的 作品. Restart after changes. For the reader, use the parent of book. If names clash or a project is missing, check the folder locally. Keep paths, files and logs private.
+For 我的 作品\harbor6\index.html, set DSH outputRoot or MCP --output-root to the absolute path ending in 我的 作品. For the reader, use the parent of book. Restart your client after changes. If names clash or a project is missing, check the parent folder and ID locally. Do not recreate the project. Keep paths, files and logs private.
 
 Existing reader · Replace book if needed, then copy
-Check my existing MyNur reader book. Confirm 10 Hz previous and 12 Hz next. Stop if missing or mismatched. Use synthetic input only. Test normal input, idle, dropout recovery and simultaneous targets, then rehearse a marked experiment. For each tool, compare the original with a temporary minimum score of 1 if supported. Report commands and pass status per scenario, then validation accuracy across runs and abstentions. Do not create projects, write files, run the controller or connect devices.
+Check my existing MyNur reader book. Confirm 10 Hz previous and 12 Hz next. Stop if missing or mismatched. Use synthetic input only. Test normal input, idle, dropout recovery and simultaneous targets, then rehearse a marked experiment. For each tool, compare the original with a temporary minimum score of 1 if supported. Otherwise, report only the original for that tool. Report commands and pass status per scenario, then validation accuracy across runs and abstentions. Do not create projects, write files, run the controller or connect devices.
 
 Teacher check · Default examples
 Lighthouse   83% wins six stars at 26 s. At 84%, five stars fall short.

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-dA3J25J8RUHE9Ty6oJmY96ZKBuyXuLA+gLc4MQetEY8='; script-src 'sha256-4mNjkJpRON9te4gOP2v/qa50BfMQQSgv44u99A2Y76s='; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-k1DaDW6Cque/Lrm9Xncoi1yRj/0Whe6++jy9RMfcG4o='; script-src 'sha256-2qSQq0uKb8V1y3hMZFduVyOjI+AKWHpwjXbtjahS9Qk='; form-action 'none'; base-uri 'none'">
 <title>MyNur · 离线工作台 / Offline workspace</title>
 <style>
 :root{--paper:#f6f8f5;--ink:#0c3337;--ink2:#486461;--line:#cbdad3;--sea:#006651;--mist:#e3f2e9;--focus:#0758b2;--surface:white;color-scheme:light dark}
@@ -115,10 +115,72 @@ code{font: .92em/1.5 Consolas,monospace}
  #lang-zh:checked~.shell .swzh,#lang-en:checked~.shell .swen{text-decoration:underline;text-underline-offset:4px}
  #lang-zh:focus-visible~.shell .swzh,#lang-en:focus-visible~.shell .swen{outline:3px solid Highlight}
 }
+.review{margin:18px 0 0;border:1px solid var(--line);background:var(--surface);border-radius:14px;scroll-margin-top:12px}
+.review [hidden]{display:none!important}
+.review summary{display:flex;align-items:center;gap:12px;padding:13px 19px;cursor:pointer;color:var(--sea);list-style:none;border-radius:inherit}
+.review summary::-webkit-details-marker{display:none}
+.review summary:hover,.kinds label:hover{background:var(--mist)}
+.review summary strong{font-size:1.04rem}
+.review summary .arr{width:21px;height:21px}
+.review .for-client{font:.84rem/1.5 Consolas,monospace;letter-spacing:.025em;color:var(--ink2)}
+.review .expand{margin-left:auto}
+.review[open] .expand{transform:rotate(180deg)}
+.review-body{padding:0 20px 8px}
+.review-body a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px;color:var(--sea);font-size:.9rem;font-weight:600}
+.review fieldset{margin:0;border:0;padding:0;min-width:0}
+.review legend{padding:0;font-size:.92rem;color:var(--ink2)}
+.review label{font-size:.95rem;font-weight:640}
+#review-tool{border-block:1px solid var(--line);padding:16px 0 20px}
+.kinds{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.kinds label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;border-radius:9px;border:1px solid var(--line);padding:6px 13px}
+.kinds input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--sea)}
+.kinds label:has(:checked){color:var(--sea);border-color:currentColor;background:var(--mist)}
+.review :is(summary,button,textarea,input):focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+#project-review{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);align-items:start;gap:14px clamp(20px,3vw,40px);margin-top:12px}
+.request-heading,.project-settings>label,.project-input,.review button{display:flex;align-items:center;gap:10px}
+.request-heading,.project-settings>label{min-height:48px;justify-content:space-between}
+.project-input,#review-output{margin-top:6px}
+.review textarea{display:block;resize:vertical;min-width:0;width:100%;border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:11px 12px;font:inherit;font-size:.96rem;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+.review textarea::placeholder{color:var(--ink2);opacity:1}
+#project-id{font:1rem/1.4 Consolas,monospace;min-height:46px;field-sizing:content;max-height:7em;resize:none}
+#project-id[aria-invalid=true]{border-color:currentColor}
+#review-output{field-sizing:content;min-height:7.8em}
+.review button{min-height:44px;border:1px solid var(--sea);border-radius:9px;padding:7px 13px;cursor:pointer;background:var(--sea);color:var(--surface);font:inherit;font-size:.92rem;font-weight:650;flex-shrink:0}
+.review button:hover:not(:disabled){text-decoration:underline;text-underline-offset:4px}
+.review button:active:not(:disabled){box-shadow:inset 0 0 0 2px var(--surface)}
+.review button:disabled{color:var(--ink2);background:var(--paper);border-color:var(--line);cursor:default}
+.review button .arr{width:17px;height:17px}
+#review-clear{background:transparent;color:var(--sea)}
+.review-body p{font-size:.9rem;color:var(--ink2);margin-top:8px;max-width:78ch}
+#review-error:empty,#review-status:empty{margin:0}
+#review-error:not(:empty),#review-status:not(:empty){font-weight:600;color:var(--sea)}
+#review-error:not(:empty){padding-left:9px;border-left:3px solid #bf782a;color:var(--ink)}
+#html-review{margin-top:20px}
+.cmd-label{display:block;margin-top:14px}
+#inspect-command{font:.95rem/1.5 Consolas,monospace;margin:6px 0 2px;field-sizing:content;min-height:3.25rem;direction:ltr}
+#review-copy[aria-busy=true]{background:var(--surface);color:var(--sea)}
+@media(max-width:800px){
+ #project-review{grid-template-columns:minmax(0,1fr);gap:10px}
+ .project-settings>label{min-height:32px}
+}
+@media(max-width:520px){
+ .review summary{gap:9px;padding:13px}.review .for-client{display:none}
+ .review-body{padding:0 13px 5px}
+ .kinds{display:grid;grid-template-columns:minmax(0,1fr)}
+ .request-heading{flex-wrap:wrap}
+ .review button{padding:6px 10px}
+ #review-output{min-height:10em}
+}
+@media(forced-colors:active){
+ .review button,.review textarea,.kinds label{border-color:ButtonText}
+ .kinds input:checked{outline:1px solid Highlight;outline-offset:2px}
+ #review-error:not(:empty){border-color:CanvasText}
+ .review button:disabled{border-color:GrayText;color:GrayText}
+}
 @page{size:A4;margin:17mm}
 @media print{
  :root{--paper:white;--ink:black;--ink2:#263f3d;--sea:#094f44;--line:#7a9991}
- .shell{width:100%}a,.switch,.art,.hero::before,.line,.paths,.more{display:none!important}
+ .shell{width:100%}a,.switch,.art,.hero::before,.line,.paths,.more,.review{display:none!important}
  .hero{color:black;min-height:0;background:white;border-block:1px solid var(--line);padding:0;border-radius:0}
  .hello{width:100%;padding:7mm 0 3mm}.lead,.byline{color:#1e3c3d}
  .print{display:block}.print p{margin-block:1em}.print code{display:block;font-size:.95rem;color:#0a5148}
@@ -229,7 +291,7 @@ code{font: .92em/1.5 Consolas,monospace}
    <a class="path" href="Offline/从这里开始.html#tools" data-entry="tools">
     <span class="icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7.3 6-5.2 6 5.2 6m9.4-12 5.2 6-5.2 6M13.8 3l-3.6 18"/></svg></span>
     <span class="body"><strong><span class="label"><span lang="zh-CN">开发工具</span><span lang="en">Developer tools</span></span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></strong>
-    <span class="blurb"><span lang="zh-CN">先在本机创建作品。用 DSH 或 MCP 试算前，请看下方「本机接入说明」。</span><span lang="en">Create a local project. Read the setup guide below before trying previews in DSH or MCP.</span></span></span>
+    <span class="blurb"><span lang="zh-CN">新建作品或试算。已有项目可在下方生成 DSH / MCP 只读请求。</span><span lang="en">Create a project or try a preview. For existing work, use the read-only request below.</span></span></span>
    </a>
   </div>
  </section>
@@ -246,12 +308,67 @@ code{font: .92em/1.5 Consolas,monospace}
    <a download href="Offline/MyNur-MCP-0.3.3-rc.1.zip">MCP<span lang="zh-CN">压缩包</span><span lang="en">ZIP</span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 20h16"/></svg></a>
   </div>
  </div>
+ <details class="review" id="review">
+  <summary>
+   <svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M8 13l3 3 5-5"/></svg>
+   <strong><span lang="zh-CN">核对已有作品</span><span lang="en">Check an existing project</span></strong>
+   <span class="for-client">DSH / MCP</span>
+   <svg class="arr expand" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+  <div class="review-body">
+   <div id="review-tool" hidden>
+    <fieldset>
+     <legend><span lang="zh-CN">你手里有什么？</span><span lang="en">What do you have?</span></legend>
+     <div class="kinds">
+      <label><input type="radio" name="project-kind" id="kind-game" autocomplete="off" checked><span lang="zh-CN">游戏项目</span><span lang="en">Game folder</span></label>
+      <label><input type="radio" name="project-kind" id="kind-reader" autocomplete="off"><span lang="zh-CN">SSVEP 项目</span><span lang="en">SSVEP folder</span></label>
+      <label><input type="radio" name="project-kind" id="kind-html" autocomplete="off"><span lang="zh-CN">单个 HTML</span><span lang="en">One HTML file</span></label>
+     </div>
+    </fieldset>
+    <div id="project-review">
+     <div class="project-settings">
+      <label for="project-id"><span lang="zh-CN">作品短名</span><span lang="en">Project ID</span></label>
+      <div class="project-input">
+       <textarea id="project-id" rows="1" aria-describedby="id-help review-error" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" dir="ltr"></textarea>
+       <button type="button" id="review-clear" hidden><span lang="zh-CN">清空</span><span lang="en">Clear</span></button>
+      </div>
+      <p id="review-error" role="status" aria-atomic="true"></p>
+      <p id="id-help"><span lang="zh-CN">只填作品文件夹的短名，不要粘贴路径。确认客户端已指向它的上一级目录。</span><span lang="en">Use the folder name only. Keep the path private. Point your client to the parent folder.</span></p>
+      <p><span lang="zh-CN">例如 <code>我的作品 / <b>harbor6</b></code>，只填 <code>harbor6</code>。</span><span lang="en">For <code>Projects / <b>harbor6</b></code>, enter <code>harbor6</code>.</span></p>
+     </div>
+     <div class="project-request">
+      <div class="request-heading">
+       <label for="review-output"><span lang="zh-CN">只读请求</span><span lang="en">Read-only request</span></label>
+       <button type="button" id="review-copy" disabled>
+        <svg viewBox="0 0 24 24" class="arr" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1v1"/></svg>
+        <span id="copy-action"><span lang="zh-CN">复制请求</span><span lang="en">Copy request</span></span>
+       </button>
+      </div>
+      <textarea id="review-output" readonly rows="5" aria-describedby="review-send" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p id="review-status" role="status" aria-atomic="true"></p>
+      <p id="review-send"><span lang="zh-CN">核对文字后，粘贴到已接入 MyNur 的客户端发送。本页不会打开作品或发送请求。</span><span lang="en">Review the text, then paste it into a client with MyNur enabled. This page never opens projects or sends requests.</span></p>
+     </div>
+    </div>
+    <div id="html-review" hidden>
+     <strong><span lang="zh-CN">用 Connect 离线核对文件</span><span lang="en">Inspect the file offline with Connect</span></strong>
+     <p><span lang="zh-CN">工坊下载的单个 HTML 没有项目目录，不要从文件名猜短名。解压 Connect，在 <code>connect.py</code> 所在目录打开 PowerShell。</span><span lang="en">A single HTML file is not a project folder. Do not guess an ID from its name. Extract Connect and open PowerShell beside <code>connect.py</code>.</span></p>
+     <p><span lang="zh-CN">下方命令会核对游戏设置并用合成信号试算，不改原作。把引号中的示例换成本机文件路径，路径中的单引号写两次。需要 Python 3.10 或更高版本。</span><span lang="en">This checks settings and runs a simulation without changing your game. Replace the example with your local file path, doubling any single quotes in it. Requires Python 3.10 or later.</span></p>
+     <label class="cmd-label" for="inspect-command"><span lang="zh-CN">PowerShell 离线核对命令</span><span lang="en">Offline PowerShell command</span></label>
+     <textarea id="inspect-command" class="command" readonly rows="2" spellcheck="false" autocomplete="off">python -I -B -X utf8 connect.py --inspect 'C:\MyNur\workshop83.html' --show-settings</textarea>
+     <a href="Offline/MyNur-Connect-0.3.3-rc.1.zip" download><span lang="zh-CN">保存 Connect 压缩包</span><span lang="en">Save the Connect ZIP</span></a>
+    </div>
+   </div>
+   <noscript><p><span lang="zh-CN">启用 JavaScript 可按短名生成只读请求。也可直接打开下方示例。</span><span lang="en">Enable JavaScript to prepare a request or open the examples below.</span></p></noscript>
+   <a href="Teacher/已有作品复核请求.txt"><span lang="zh-CN">查看复核与试算示例（含教师答案）</span><span lang="en">Review and simulation examples (includes answers)</span></a>
+  </div>
+ </details>
  <section class="print">
   <p><span lang="zh-CN">完整解压工作台，双击入口。按下表打开文件。</span><span lang="en">Extract the workspace and open these files from the same folder.</span><code>00-Start.html</code></p>
   <p><span lang="zh-CN">试玩，或进入「开发工具」使用 MCP 与 DSH。</span><span lang="en">Play a round or choose 开发工具 for the MCP and DSH examples.</span><code>Offline/从这里开始.html</code></p>
   <p><span lang="zh-CN">教师备课与投屏。含示例答案，请勿转发整包。</span><span lang="en">Teacher materials include answers. Keep the full workspace private.</span><code>Teacher/Start-Teacher.html</code></p>
   <p><span lang="zh-CN">在本机开始练习，打开学生入口。</span><span lang="en">Open the student entry for local practice.</span><code>Student/00-Open.html</code></p>
   <p><span lang="zh-CN">只把这一份 ZIP 发给学生。完整解压后打开 00-Open.html。</span><span lang="en">Share only this ZIP with students. Extract it and open 00-Open.html.</span><code>Teacher/MyNur-Student-Kit-82f3514d.zip</code></p>
+  <p><span lang="zh-CN">已有作品的复核与试算示例，含教师答案。</span><span lang="en">Existing project checks and simulations. Includes teacher answers.</span><code>Teacher/已有作品复核请求.txt</code></p>
  </section>
 </main>
 <footer><span><span lang="zh-CN">候选版</span><span lang="en">Release candidate</span> <code>0.3.3-rc.1　·　82f3514d</code></span>
@@ -259,11 +376,153 @@ code{font: .92em/1.5 Consolas,monospace}
 </div><script>(() => {
   const links = [...document.querySelectorAll('a[data-entry]')];
   const english = document.getElementById('lang-en');
-  const local = links.filter(a => ['teacher', 'student'].includes(a.dataset.entry));
+  const localizedLinks = links.filter(a => ['teacher', 'student'].includes(a.dataset.entry));
+  const find = id => document.getElementById(id);
+  const panel = find('review');
+  const project = find('project-id');
+  const request = find('review-output');
+  const copy = find('review-copy');
+  const action = find('copy-action');
+  const status = find('review-status');
+  const error = find('review-error');
+  const clear = find('review-clear');
+  const local = (zh, en) => english.checked ? en : zh;
+  let revision = 0;
+  let writing = false;
+
+  // Use the same literal short names as projects.py. Never derive one from a path.
+  function issue(id) {
+    if (!id) return '';
+    if (/[\\/.:]/.test(id)) return local(
+      '请只填短名。只有 HTML 文件时，请选「单个 HTML」。',
+      'Enter just the folder name. For an HTML file, choose “One HTML file”.');
+    if (!/^[a-z][a-z0-9_-]{0,39}$/.test(id)) return local(
+      '短名为 1–40 位，以小写英文字母开头，只用小写字母、数字、下划线或短横线。',
+      'Use 1–40 characters. Start with a lowercase English letter. Use only a–z, 0–9, _ and -.');
+    if (/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(id)) return local(
+      '这是保留名称。请核对原项目的短名。','Reserved name. Check the original project ID.');
+    return '';
+  }
+
+  function promptFor(id, reader) {
+    const tool = reader ? 'validate_ssvep_project' : 'validate_project';
+    const fields = reader
+      ? local('内核与参数校验结果、控制端类型、各频率对应的命令和注意事项',
+              'core and settings validity, controller type, frequency-to-command mapping and warnings')
+      : local('校验结果、游戏类型、标题、配色、门槛和目标星数',
+              'validity, game type, title, palette, threshold and star goal');
+    return local(
+      '只读核对已有作品。只用 MyNur 的 ' + tool + '，project_id 为 "' + id + '"。只报' + fields +
+        '。失败只报错误码并停止。不新建、不写文件、不运行作品、不试算、不接设备，不显示本机路径。',
+      'Read-only check. Use only MyNur’s ' + tool + ' with project_id "' + id + '". Report only ' + fields +
+        '. On failure, give only the error code and stop. Do not create, write, run or simulate projects, access devices or show local paths.');
+  }
+
+  function copyLabel() {
+    action.textContent = writing
+      ? local('选中请求','Select request')
+      : local('复制请求','Copy request');
+  }
+
+  function manualCopy(pending = false) {
+    if (document.activeElement === copy) {
+      request.focus();
+      request.select();
+    }
+    if (pending) {
+      status.textContent = local('上次复制还在等待。请等它结束后再复制，以免剪贴板保留旧请求。',
+        'Wait for the previous copy to finish before copying again. It could overwrite the new text.');
+      return;
+    }
+    status.textContent = local('请手动复制上方请求。可用 Ctrl+C、⌘C 或长按复制。',
+      'Copy the request manually with Ctrl+C, ⌘C or touch and hold.');
+  }
+
+  function renderRequest() {
+    revision++;
+    const html = find('kind-html').checked;
+    const reader = find('kind-reader').checked;
+    const id = project.value;
+    const problem = html ? '' : issue(id);
+    find('html-review').hidden = !html;
+    find('project-review').hidden = html;
+    clear.hidden = !id;
+    project.placeholder = reader ? 'book' : 'harbor6';
+    project.setAttribute('aria-invalid', String(!!problem));
+    error.textContent = problem;
+    status.textContent = '';
+    request.placeholder = local('填写作品短名后，在这里核对请求。','Enter a project ID to preview the request here.');
+    request.value = id && !problem && !html ? promptFor(id, reader) : '';
+    copy.disabled = !request.value;
+    copyLabel();
+    if (writing && request.value) {
+      status.textContent = local(
+        '上次复制仍在等待。请等它结束后再复制当前请求。',
+        'A previous copy is pending. Wait for it to finish, then copy this request.');
+    }
+  }
+  find('review-tool').hidden = false;
+  find('inspect-command').addEventListener('focus', event => event.target.select());
+  project.addEventListener('input', renderRequest);
+  project.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      if (!copy.disabled) copy.focus();
+    }
+  });
+  clear.addEventListener('click', () => {
+    project.value = '';
+    project.focus();
+    renderRequest();
+  });
+  panel.querySelectorAll('input[type=radio]').forEach(radio => radio.addEventListener('change', renderRequest));
+  panel.addEventListener('toggle', () => {
+    revision++;
+    status.textContent = '';
+    if (panel.open && panel.getBoundingClientRect().bottom > innerHeight) {
+      panel.scrollIntoView({block:'start'});
+    }
+  });
+  addEventListener('pagehide', () => { revision++; });
+  copy.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  });
+  copy.addEventListener('click', async () => {
+    const value = request.value;
+    if (!value || !panel.open) return;
+    if (writing) {
+      revision++;
+      manualCopy(true);
+      return;
+    }
+    const token = ++revision;
+    writing = true;
+    copyLabel();
+    copy.setAttribute('aria-busy','true');
+    status.textContent = local('正在复制…','Copying…');
+    try {
+      await navigator.clipboard.writeText(value);
+      if (token === revision && panel.open) {
+        status.textContent = local('已复制。请在自己的客户端核对后发送。','Copied. Review the request in your client before sending.');
+      }
+    } catch {
+      if (token !== revision || !panel.open) return;
+      manualCopy();
+    } finally {
+      writing = false;
+      copyLabel();
+      copy.removeAttribute('aria-busy');
+      // A pending system write cannot be cancelled when the user edits the ID.
+      if (token !== revision && panel.open && request.value) {
+        status.textContent = local('请重新复制当前请求，发送前核对短名。','Copy the current request again and check its ID before sending.');
+      }
+    }
+  });
   function syncLanguage() {
+    renderRequest();
     document.documentElement.lang = english.checked ? 'en' : 'zh-CN';
     document.title = english.checked ? 'MyNur · Offline workspace' : 'MyNur · 离线工作台';
-    for (const a of local) a.setAttribute('href', a.getAttribute('href').split('#')[0] + (english.checked ? '#en' : ''));
+    for (const a of localizedLinks) a.setAttribute('href', a.getAttribute('href').split('#')[0] + (english.checked ? '#en' : ''));
   }
   document.querySelectorAll('input.language').forEach(radio => radio.addEventListener('change', syncLanguage));
   addEventListener('pageshow', syncLanguage);

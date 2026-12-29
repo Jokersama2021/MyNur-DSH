@@ -21,6 +21,8 @@ Open a PDF to preview or download it. No installation is needed. Project the que
 
 在仓库根目录用 Python 3.10 或更高版本运行。请给输出目录取个新名字，不要提前创建。路径含空格时请加引号，例如 `"dist/课堂 2"`。请先构建再打开页面，源码目录里不放生成的 ZIP 和游戏运行文件。
 
+若 Windows 上的 `python` 打开商店，请在 PowerShell 中把命令开头的 `python` 换成 `& '已安装的 python.exe 完整路径'`，保留原参数。
+
 ```sh
 python -B teaching/build.py dist/lesson
 ```
@@ -52,9 +54,15 @@ python -B teaching/build.py dist/workspace --plugin dsh-mynur-0.3.3-rc.1.tgz
 
 完整解压 `MyNur-Workspace-82f3514d.zip` 后打开最外层 `00-Start.html`。接入工具前请读 `Offline/本机接入.txt`。在带有 `--plugin` 的命令末尾加上 `--unpack`，构建完成后即可直接打开输出目录下的 `00-Start.html`。组包脚本只接受已核对的插件字节，哈希见 `build.py`。若 npm 版本或源文件导致打包内容变化，可以省略 `--plugin` 先生成两份课堂材料。每个 ZIP 都有独立的 SHA-256 清单。
 
+### 核对自己的作品
+
+完整工作台首页展开「核对已有作品」。按文件夹类型选择游戏或 SSVEP，填作品短名。页面只在本地生成核对请求。检查文字，再复制到已经接入 MyNur 的客户端。若复制受限，可选中请求手动复制。
+
+只拿到工坊导出的单个 HTML 时，选「单个 HTML」，按说明用 Connect 离线核对。不要从文件名猜项目短名。
+
 ## English
 
-Run the first command from the repository root with Python 3.10 or later. Choose a folder that does not exist yet. Put paths with spaces in quotes, for example `"dist/My Lesson"`. Distribute only the student ZIP. Extract the entire archive and open `00-Open.html`. Keep one worksheet tab open while trying the activities. Reopening the link starts a blank copy.
+Run the first command from the repository root with Python 3.10 or later. Choose a folder that does not exist yet. Put paths with spaces in quotes, for example `"dist/My Lesson"`. If `python` opens the Microsoft Store, replace it in PowerShell with `& 'full path to your installed python.exe'` and keep all arguments. Distribute only the student ZIP. Extract the entire archive and open `00-Open.html`. Keep one worksheet tab open while trying the activities. Reopening the link starts a blank copy.
 
 **Resume later.** In the HTML worksheet, select **Save draft**. Check for the downloaded JSON file before closing. Use **Open draft** to continue. Replacing existing answers requires confirmation. You can undo the import until your next edit. Drafts have a 512 KB limit. There is no autosave. Leave out personal details and keep drafts private. Print all pages with headers and footers off. PDFs cannot be imported.
 
@@ -64,4 +72,18 @@ Add `--unpack` to either build command to open `Student/00-Open.html` and `Teach
 
 The npm and Python commands under the full workspace heading build the optional workspace with the checked DSH package and all seven offline kits. Extract the entire `MyNur-Workspace-82f3514d.zip` into a new folder and open the outermost `00-Start.html`. If you used `--unpack`, open that page directly in the output folder. The builder does not launch a browser. Read the bilingual setup guide in the Offline folder before configuring a client. Setup is optional and no hardware is used for this lesson.
 
+Open **Check an existing project** on the workspace home page. Choose the folder type and enter its short ID. This prepares text locally. Check the request and copy it to your configured MyNur client. If you have a standalone Workshop file, choose **One HTML file** for offline Connect instructions.
+
 The games, guide and handouts use the repository's [license](../LICENSE) and [notice](../NOTICE).
+
+## 离线回归 · Offline checks
+
+在仓库根目录运行。浏览器检查需本机已有 Node.js、可由脚本加载的 `playwright-core` 和 Chrome 或 Edge。将示例中的浏览器路径换成本机可执行文件的完整路径。以下示例假定完整工作台已解压至 `dist/workspace`。
+
+Run from the repository root. Browser checks use a locally available Node.js, `playwright-core` and a Chromium browser. Replace the example executable path. Use an extracted workspace for both checks, or run the worksheet check alone with an extracted student folder.
+
+```sh
+python -B -m unittest discover -s teaching
+node teaching/check-worksheet.mjs dist/workspace/Student "C:/Program Files/Google/Chrome/Application/chrome.exe"
+node teaching/check-review.mjs dist/workspace "C:/Program Files/Google/Chrome/Application/chrome.exe"
+```

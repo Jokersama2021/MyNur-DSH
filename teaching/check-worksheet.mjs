@@ -36,6 +36,7 @@ try {
   async function worksheet(hash='') {
     const page = await context.newPage();
     page.on('pageerror', e=>errors.push(e.message));
+    page.on('console', m=>{if(m.type()==='error')errors.push(m.text())});
     await page.goto(url+hash);
     assert.equal(await page.locator('html').getAttribute('lang'),hash ? 'en' : 'zh-CN');
     assert.deepEqual(await values(page),blank);
@@ -176,13 +177,9 @@ try {
     const page = await worksheet('#en');
     await page.locator('main textarea').last().fill(prior[14]);
     const status = page.locator('#draft-status');
-    const before = await status.innerText();
     const buffer = Buffer.isBuffer(invalid) ? invalid : Buffer.from(JSON.stringify(invalid));
     await openFile(page,{name:label+'.json',mimeType:'application/json',buffer});
-    await page.waitForFunction(before=>{
-      const text = document.querySelector('#draft-status').innerText;
-      return text!==before && text.trim() && !/^(reading|loading|opening)/i.test(text.trim());
-    },before);
+    await page.locator('#draft-status[data-problem]').waitFor({state:'visible'});
     assert(await status.isVisible(),label);
     assert.match(await status.innerText(),/[a-z]/i,label);
     assert(await page.locator('#draft-dialog').isHidden(),label);

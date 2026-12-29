@@ -1,38 +1,40 @@
 MyNur   ·   开发工具示例   ·   82f3514d   ·   English below
 
-命令适用于 Windows PowerShell 和 Python 3.10 以上版本（含 3.10）。请只复制命令或请求正文。工作台的配套工具在 Offline 文件夹。单独拿到讲义时，请另备相同版本的工具包。
-这些是教师扩展活动。学生只需使用离线网页，不用 Python 或客户端。
+教师选做　·　Windows PowerShell 和 Python 3.10+。工具在工作台的 Offline 文件夹。只有讲义时，请另备同版本工具包。学生只需离线网页。
+已有项目请直接看「已有作品复核请求.txt」，不用重新创建。只有工坊下载的 HTML 请跳到第四项。
+若 python 打开 Microsoft Store，请在 PowerShell 中仅把命令开头的 python 换成 & '已安装的 Python 3.10+ 的 python.exe 完整路径'，其余参数不变。路径内的单引号写两次。
 
 一、检查 MCP 包
-将配套候选包 MyNur-MCP-0.3.3-rc.1.zip 完整解压到新目录，在同时含 server.py 和 create.py 的目录运行。公开版 0.3.2 缺少 create.py，也不支持 --report 或试算。自检只用临时项目。
+将 MyNur-MCP-0.3.3-rc.1.zip 完整解压到新目录。在同时含 server.py 和 create.py 的目录打开 PowerShell。自检只用临时项目。正式版 0.3.2 缺少 create.py，也不支持 --report 或试算。
 
 python -I -B -X utf8 server.py --check --report text
 
 二、创建示例
-仅在希望新建游戏时运行。在同一目录使用空闲短名，保留已有文件。
+仅在需要新游戏时运行一次。在第一项的目录中操作，保留引号和空格。
 
-python -B create.py harbor6 --output-root ".\我的 作品" --threshold 0.83 --goal 6
+python -B create.py harbor6 --output-root '.\我的 作品' --threshold 0.83 --goal 6
 
-重名或中断时停下，保留原目录。已有项目请看「已有作品复核请求.txt」。要另建才把本条命令和第三项请求中的 harbor6 换成同一个新短名，勿重命名原目录。
-也可在离线合集的「开发工具」改一次示例短名，从那里复制更新后的命令和请求。
-创建成功后，将 DSH 的 outputRoot 或 MCP 的 --output-root 设为当前目录下「我的 作品」的完整绝对路径，重启客户端。只发送短名，不发送路径。
+重名或中断就停下，保留原目录。若确需另建，选一个未用短名，同时替换创建命令和第三项请求中的 harbor6。
+也可在离线合集的「开发工具」改一次示例短名，从那里复制更新后的命令和请求。此处的文字不会联动。
+成功后核对命令输出的入口路径。若末尾是 我的 作品\harbor6\index.html，作品父目录就是本次解压目录下的「我的 作品」。
 
-三、对已核对的示例做只读试算
-在支持 preview 的 DSH 或 MCP 客户端中发送。若不支持试算，只报原作，不另建副本代试。
+三、用客户端只读复核
+在本机把 DSH 的 outputRoot 或 MCP 的 --output-root 设为上述父目录的完整绝对路径，重启所用客户端。将下段的 harbor6 换成创建成功时的短名，直接发给助手。不要选 MCP 的新建提示。请勿发送路径、文件或日志。
 
-用 MyNur 核对已有的 harbor6 项目。确认是灯塔游戏，标题「星港灯塔」、配色极光（aurora）、门槛 83%、目标 6 星。如果不符，请停下让我确认。核对通过后，用综合演示只读试算门槛 84%，保持原目标。列出原作和试算各得几星、能否通关。不要创建或改写作品。
+用 MyNur 核对已有的 harbor6 项目。确认是灯塔游戏，标题「星港灯塔」、配色极光（aurora）、门槛 83%、目标 6 星。找不到或不符就停下。核对通过后，用综合演示只读试算门槛 84%，保持 6 星目标。比较原作和试算的星数与通关时间，未通关请注明。不支持试算就只报原作。不新建、不改文件。
 
 四、只有工坊导出的单页
-完整解压 Connect，在含 connect.py 的目录操作。把引号内的整段路径替换为游戏的实际本地路径。
+将 MyNur-Connect-0.3.3-rc.1.zip 完整解压，在含 connect.py 的目录打开 PowerShell。引号中的示例换成本机游戏文件的完整路径。保留两端英文单引号，路径内的单引号写两次。
 
-python -B connect.py --inspect ".\我的游戏.html" --show-settings
+python -I -B -X utf8 connect.py --inspect '.\我的游戏.html' --show-settings
 
 这条命令仅用于离线检查。候选版的 --show-settings 会在原有报告后附上模板与配色。
-旧版若不识别这个参数，请去掉它，保留 --inspect。不要把工坊下载的文件名当作项目短名。
+旧版若不识别这个参数，只去掉 --show-settings。不要用下载文件名或报告里的短名在 DSH 或 MCP 中查找同名作品。
 
 OPTIONAL TEACHER TOOLS   ·   Windows PowerShell and Python 3.10+
+If python opens the Microsoft Store, replace just the initial python in PowerShell with & 'full path to your installed Python 3.10+ python.exe'. Keep the arguments and double any single quotes in the path.
 
-Students need only the offline pages. Tools are in Offline or available separately. Existing project? See 已有作品复核请求.txt. Workshop HTML only? Skip to 4.
+Students need only the offline pages. Use the tools in Offline or obtain matching versions separately. For an existing project, skip creation and see 已有作品复核请求.txt. For a standalone Workshop HTML file, go straight to 4.
 
 1   Check the MCP package
 Extract MyNur-MCP-0.3.3-rc.1.zip to a new folder. Open PowerShell beside server.py and create.py. This check uses temporary projects. Release 0.3.2 lacks create.py, --report and previews.
@@ -42,18 +44,18 @@ python -I -B -X utf8 server.py --check --report text
 2   Create a new example only
 Run once in the same folder. Keep the quotes and spacing.
 
-python -B create.py harbor6 --output-root ".\我的 作品" --threshold 0.83 --goal 6
+python -B create.py harbor6 --output-root '.\我的 作品' --threshold 0.83 --goal 6
 
-If creation stops or the name is taken, keep the folder intact. For a new project, change harbor6 in both the command and prompt to the same unused name.
+If creation fails or the name is taken, stop and keep the folder intact. To create another project, choose an unused ID and replace harbor6 in both the command and the prompt. Changing the ID on the offline page does not update this text file.
 
-3   Preview the saved example without edits
-For 我的 作品\harbor6\index.html, set DSH outputRoot or MCP --output-root to the full local path ending in 我的 作品. Restart the client. If missing, recheck the parent folder and name before retrying. Keep paths, files and logs private. Send only this prompt with your chosen name.
+3   Check the saved example without edits
+Check the path printed on success. For 我的 作品\harbor6\index.html, set DSH outputRoot or MCP --output-root to the absolute path of 我的 作品 inside the extracted folder. Restart your client. Replace harbor6 with the ID you created and send the prompt below. Skip the MCP prompts for creating projects. Keep paths, files and logs private.
 
-Check my existing MyNur project harbor6. Confirm a lighthouse titled 星港灯塔 with the aurora palette, 83% threshold and six-star goal. Stop if missing or mismatched. Compare the mixed run with a temporary 84% preview, keeping six stars. Report stars and winning seconds or say the goal was missed. If preview is unavailable, report only the original. Do not create or change files.
+Check my existing MyNur project harbor6. Confirm a lighthouse titled 星港灯塔 with the aurora palette, 83% threshold and six-star goal. Stop if missing or mismatched. Compare the original and a temporary 84% preview using the same mixed signal and six-star goal. For each, report the star count and time to reach the goal, or say it was missed. If preview is unavailable, report only the original. Do not create or change files.
 
 4   Check a standalone Workshop game offline
-Extract MyNur-Connect-0.3.3-rc.1.zip fully. Open PowerShell beside connect.py. Replace the entire path inside the quotes with your local game path.
+Extract MyNur-Connect-0.3.3-rc.1.zip fully. Open PowerShell beside connect.py. Use the full local path to the game. Keep the surrounding single quotes and double any single quotes in the path.
 
-python -B connect.py --inspect ".\我的游戏.html" --show-settings
+python -I -B -X utf8 connect.py --inspect '.\我的游戏.html' --show-settings
 
---show-settings adds the template and palette. If an older version rejects it, remove only --show-settings. A downloaded filename is not a project ID.
+--show-settings adds the template and palette. If an older version rejects it, remove only --show-settings. Do not use the filename or an ID in the report to look up a project in DSH or MCP.
