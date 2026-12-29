@@ -200,7 +200,7 @@ noscript { display:block; text-align:center; padding:20px }
       <span class="origin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2.4-7L13 20l2.8-11 2 5H22"/></svg>合成信号 · 离线运行</span>
       <div class="files">
         <input id="file" type="file" accept=".html,.htm,text/html" hidden>
-        <button id="reopen" title="选择之前从工坊下载的作品 HTML，仅在本机读取"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h8v3M3 19h16l3-8H6z"/></svg>重新编辑</button>
+        <button id="reopen" title="选择工坊作品或 MyNur 游戏项目的 index.html，仅在本机读取"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h8v3M3 19h16l3-8H6z"/></svg>打开作品</button>
         <button id="download" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载作品</button>
       </div>
     </div>
@@ -264,7 +264,7 @@ noscript { display:block; text-align:center; padding:20px }
         <p id="rule" class="explain">每秒看一次合成分数，达到门槛就得 1 星。没有分数时不计星。</p>
       </div>
       <div class="foot">
-        <p>改设置会重新开局。下载的 HTML 可以离线玩，也能用「重新编辑」在本机打开。</p>
+        <p>改设置会重新开局。点「打开作品」，选下载的游戏或项目里的 index.html。下载会另存一份。</p>
         <a class="mobile" href="#play">返回试玩</a>
       </div>
     </div>
@@ -341,8 +341,9 @@ noscript { display:block; text-align:center; padding:20px }
       && (mode === 'reopen' || /[^\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Mark}\u2800]/u.test(value));
   }
 
-  function readWork(games, text) {
-    // Never parse the document as HTML. Accept only a complete canonical Lab export.
+  function readWork(games, text, filename = '') {
+    // Never load the selected document as HTML. Match the entire local template,
+    // configuration and synthetic tape, including for DSH and MCP project files.
     if (text.includes('<script type="application/json" id="lab-data">')) return {editor:true};
     if (text.includes('<script type="application/json" id="values">') &&
         text.includes('<title>第五颗星 · MyNur 体验课</title>')) return {lesson:true};
@@ -354,16 +355,33 @@ noscript { display:block; text-align:center; padding:20px }
       if (!page.startsWith(head) || !page.endsWith(tail)) continue;
       const raw = page.slice(head.length, -tail.length);
       if (raw.length > 32768) return null;
-      let options;
-      try { options = JSON.parse(raw)?.config; } catch { return null; }
+      let data;
+      try { data = JSON.parse(raw); } catch { return null; }
+      const options = data?.config;
       if (typeof options?.title !== 'string') return null;
       const {title, threshold, goal, palette} = options;
       if (!validTitle(title, 'reopen') || !['aurora', 'sunset'].includes(palette)
           || !Number.isInteger(goal) || goal < 1 || goal > 20
-          || !Number.isFinite(threshold) || threshold < 0 || threshold > 1
-          || threshold !== Math.round(threshold * 100) / 100) return null;
+          || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) return null;
       const config = {title, threshold, goal, palette};
-      if (compose(game, config) === page) return {key, config};
+      if (threshold === Math.round(threshold * 100) / 100 && compose(game, config) === page) {
+        return {key, config};
+      }
+      const id = data.project_id;
+      if (!/^index(?: \([0-9]+\))?\.html$/i.test(filename) || typeof id !== 'string'
+          || !/^[a-z][a-z0-9_-]{0,39}$/.test(id) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(id)) return null;
+      const project = {parts:game.parts, data:{...game.data, project_id:id}};
+      const expected = compose(project, config);
+      if (expected !== page) {
+        // Python also emits 0.0/1.0 for floats and uses e-05 rather than 0.00001.
+        let number;
+        if (Number.isInteger(threshold)) number = Object.is(threshold, -0) ? '-0.0' : threshold + '.0';
+        else if (threshold < 0.0001) number = threshold.toExponential().replace(/e-(\d)$/, 'e-0$1');
+        else return null;
+        if (expected.replace('"threshold":' + threshold + ',', '"threshold":' + number + ',') !== page) return null;
+      }
+      // Keep only the four editable values. Never copy a project ID into a class download.
+      return {key, config, project:true};
     }
     return null;
   }
@@ -411,12 +429,15 @@ noscript { display:block; text-align:center; padding:20px }
     return '集齐 ' + config.goal + ' 星，滑杆门槛向下取整。' + '\n' + lines.join('\n');
   }
 
+  function forecast(frames, level, goal) {
+    const hits = frames.filter(f => f.score !== null && f.score >= level);
+    return {hits, at:hits[goal - 1]?.tick ?? null, stars:Math.min(goal, hits.length)};
+  }
+
   function predict(config) {
-    let stars = 0, at = 0;
-    tape.forEach(({score, tick}, index) => {
-      const hit = score !== null && score >= config.threshold;
-      bars[index].className = hit ? 'hit' : score === null ? 'gap' : '';
-      if (hit && ++stars === config.goal) at = tick;
+    const {hits, at, stars} = forecast(tape, config.threshold, config.goal);
+    tape.forEach((frame, index) => {
+      bars[index].className = hits.includes(frame) ? 'hit' : frame.score === null ? 'gap' : '';
     });
     graph.style.setProperty('--cut', Math.round(config.threshold * 100) + '%');
     const names = key === 'racer'
@@ -493,27 +514,53 @@ noscript { display:block; text-align:center; padding:20px }
     refresh(110);
   });
   threshold.addEventListener('change', () => refresh());
-  function replaceDraft(next, config, reset = false) {
+  function nearestPercent(level) {
+    // Compare against the midpoint in signal units: 0.145 * 100 falls just below 14.5.
+    const lower = Math.floor(level * 100);
+    return level >= (lower + .5) / 100 ? lower + 1 : lower;
+  }
+
+  function replaceDraft(next, config, {reset = false, project = false} = {}) {
     const game = games[next];
+    const percent = nearestPercent(config.threshold);
+    const convert = project && config.threshold !== percent / 100;
+    const originalLevel = config.threshold;
+    if (convert) config = {...config, threshold:percent / 100};
     const apply = () => {
       game.original = config;
       game.draft = {...config};
       game.lastTitle = game.data.config.title;
       select(next);
       if (!validTitle(config.title)) message('已打开旧版作品。请先补上可见标题，再下载新作品。', true);
+      else if (project) message('已复制「' + config.title + '」的设置。下载会生成新作品，原项目不变。');
       else if (!reset) message('已打开「' + config.title + '」。继续修改后可下载新作品。');
     };
     const draft = JSON.stringify(game.draft);
-    if (draft === JSON.stringify(game.original) || draft === JSON.stringify(config)) return apply();
+    const unsaved = draft !== JSON.stringify(game.original) && draft !== JSON.stringify(config);
+    if (!convert && !unsaved) return apply();
     const describe = item => [
       validTitle(item.title) ? '「' + item.title + '」' : '未命名作品',
       Math.round(item.threshold * 100) + '%', item.goal + ' 星', item.palette === 'aurora' ? '极光' : '晚霞'
     ].join(' · ');
-    byId('question').textContent = '草稿　' + describe(game.draft) + '\n'
-      + (reset ? '默认　' : '打开　') + describe(config) + '\n\n'
-      + (key === next ? '想先下载当前草稿，请选「保留草稿」。'
-         : '想先下载草稿，请选「保留草稿」，再切到「' + game.data.config.title + '」。');
-    byId('replace').textContent = reset ? '恢复默认' : '替换草稿';
+    byId('confirm-title').textContent = convert ? '用 ' + percent + '% 继续编辑？' : '替换这份草稿？';
+    const lines = [];
+    if (convert) {
+      const result = level => {
+        const {at, stars} = forecast(game.data.scenarios.mixed, level, config.goal);
+        const label = level.toLocaleString('zh-CN', {style:'percent', maximumSignificantDigits:17});
+        return label + '　' + (at ? '第 ' + at + ' 秒达标' : '最多 ' + stars + ' 星');
+      };
+      lines.push('工坊按整数百分比调节，原文件不变。', '',
+        '合成试跑 · 目标 ' + config.goal + ' 星', '原作　' + result(originalLevel), '副本　' + result(config.threshold));
+    }
+    if (unsaved) {
+      if (convert) lines.push('');
+      lines.push('草稿　' + describe(game.draft), (reset ? '默认　' : '打开　') + describe(config));
+      if (key !== next) lines.push('', '想先下载草稿，请选「保留草稿」，再切到「' + game.data.config.title + '」。');
+    }
+    byId('question').textContent = lines.join('\n');
+    byId('cancel').textContent = unsaved ? '保留草稿' : '取消';
+    byId('replace').textContent = reset ? '恢复默认' : unsaved ? '替换草稿' : '使用副本';
     // Opening the dialog can itself blur the title and flush its last change.
     confirm.showModal();
     const request = openRequest;
@@ -524,7 +571,7 @@ noscript { display:block; text-align:center; padding:20px }
 
   byId('reset').addEventListener('click', () => {
     ++openRequest;
-    replaceDraft(key, games[key].data.config, true);
+    replaceDraft(key, games[key].data.config, {reset:true});
   });
   byId('reopen').addEventListener('click', () => {
     ++openRequest;
@@ -544,7 +591,7 @@ noscript { display:block; text-align:center; padding:20px }
       if (request !== openRequest) return;
       if (bytes.byteLength >= 4 && new DataView(bytes).getUint32(0) === 0x504b0304) return message(zipHint, true);
       const text = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(bytes);
-      work = readWork(games, text);
+      work = readWork(games, text, file.name);
     } catch {
       if (request !== openRequest) return;
       return message('读取失败，请重新选择本机的作品 HTML 文件。', true);
@@ -553,8 +600,8 @@ noscript { display:block; text-align:center; padding:20px }
     if (work?.lesson || work?.replay) {
       return message('选到了' + (work.lesson ? '课堂练习' : '信号回放') + '页。请在工坊点「下载作品」，再选下载的游戏 HTML。', true);
     }
-    if (!work) return message('未通过作品校验，请选择工坊下载的灯塔或飞车 HTML。文件名可以改。', true);
-    replaceDraft(work.key, work.config);
+    if (!work) return message('未通过作品校验。请选择工坊下载的灯塔或飞车 HTML，或原版项目的 index.html。', true);
+    replaceDraft(work.key, work.config, {project:work.project});
   });
   download.addEventListener('click', () => {
     refresh();

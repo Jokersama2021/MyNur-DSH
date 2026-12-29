@@ -15,6 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from projects import _config, _payload, _render, _template
+from signals import simulate
 from tools.build_classroom import lesson
 from tools.replay_frames import render_replay
 
@@ -150,6 +151,74 @@ for (const crypto of [undefined, {getRandomValues() {throw Error("offline viewer
 }
 """
         subprocess.run(["node", "-e", script], input=helper.encode(), timeout=20, check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for project import checks")
+    def test_index_files_from_python_can_lend_only_verified_settings(self):
+        logic = re.findall(r"^  function (?:compose|validTitle|readWork)\(.*?^  }", self.page, re.M | re.S)
+        script = "\n".join(logic) + r"""
+const assert = require("node:assert/strict");
+const {games, cases} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+for (const game of Object.values(games)) {
+  game.parts = game.parts.map(part => Buffer.from(part, "base64").toString("utf8"));
+}
+for (const {key, config, page} of cases) {
+  assert.equal(readWork(games, page, "renamed.html"), null);
+  for (const file of ["index.html","INDEX.HTML","index (2).html"]) {
+    const imported = readWork(games, page.replaceAll("\n","\r\n"), file);
+    assert.deepEqual(imported, {key, config, project:true});
+    assert(!compose(games[key], imported.config).includes('"project_id":"group-5"'));
+  }
+  for (const invalid of [
+    page + " ", page.replace("<script>", "<script>/* changed */"),
+    page.replace('"tick":1', '"tick":2'), page.replace('"goal":', '"goal":1,"goal":'),
+    page.replace('"score":null', '"score":0'), page.replace('"config":', '"extra":0,"config":'),
+    ...["con","lpt8","aux","COM1","ab/c","private folder","a".repeat(41)].map(id =>
+      page.replace('"group-5"', JSON.stringify(id)))
+  ]) assert.equal(readWork(games, invalid, "index.html"), null);
+}
+"""
+        cases = []
+        for key in self.games:
+            for level in (0, 0.0, -0.0, 0.00001, 1e-9, 0.07, 0.29, 0.765, 0.85, 1, 1.0):
+                config = _config(key, {"title": "海</script>港&", "palette": "sunset",
+                                       "goal": 6, "threshold": level})
+                cases.append({"key": key, "config": config,
+                              "page": _render("group-5", key, config).decode("utf-8")})
+        proc = subprocess.run(["node", "-e", script], input=json.dumps({"games": self.games, "cases": cases}).encode(),
+                              capture_output=True, timeout=20)
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode(errors="replace")[-900:])
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for threshold comparison checks")
+    def test_conversion_compares_both_results_with_the_python_game(self):
+        logic = re.findall(r"^  function (?:forecast|nearestPercent)\(.*?^  }", self.page, re.M | re.S)
+        self.assertEqual(len(logic), 2)
+        script = "\n".join(logic) + r"""
+const assert = require("node:assert/strict");
+const {games, cases} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+for (let n=0; n<100; ++n) {
+  assert.equal(nearestPercent((10*n+5)/1000), n+1);
+  assert.equal(nearestPercent((10*n+4)/1000), n);
+}
+for (const {data:{scenarios}} of Object.values(games)) {
+  for (const [level, pct, goal, original, copy] of cases) {
+    assert.equal(nearestPercent(level), pct);
+    for (const [input, expected] of [[level, original], [pct/100, copy]]) {
+      const {stars, at} = forecast(scenarios.mixed, input, goal);
+      assert.deepEqual([stars, at], expected);
+    }
+  }
+}
+"""
+        def result(level, goal):
+            game = simulate("mixed", level, goal)
+            return [game["stars"], game["completed_at"]]
+
+        cases = [[level, pct, goal, result(level, goal), result(pct / 100, goal)]
+                 for level, pct in [(0, 0), (0.145, 15), (0.765, 77), (0.818, 82), (0.852, 85),
+                                    (0.853, 85), (0.995, 100), (1, 100)]
+                 for goal in range(1, 21)]
+        subprocess.run(["node", "-e", script], input=json.dumps({"games": self.games, "cases": cases}).encode(),
+                       timeout=20, check=True)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js needed for preview checks")
     def test_preview_uses_selected_scenarios_integer_limit_without_changing_exports(self):

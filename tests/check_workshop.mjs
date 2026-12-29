@@ -81,6 +81,41 @@ try {
   await enter('#replace');
   assert.deepEqual((await download()).buffer, work.buffer);
 
+  // A generated project keeps its own short ID on disk. A classmate gets a
+  // new Lab copy, including after an explicit fractional-threshold conversion.
+  const index = {name:'index.html', mimeType:'text/html',
+    buffer:Buffer.from(work.buffer.toString().replace('"project_id":"mynur-lighthouse"', '"project_id":"test-team"'))};
+  await file.setInputFiles(index);
+  await page.locator('#notice').filter({hasText:'已复制'}).waitFor();
+  assert.deepEqual((await download()).buffer, work.buffer);
+  const fractional = {...index, buffer:Buffer.from(index.buffer.toString().replace('"threshold":0.81', '"threshold":0.765'))};
+  await file.setInputFiles(fractional);
+  await page.locator('#confirm').waitFor();
+  assert.match(await text('#question'), /76\.5%/);
+  assert.match(await text('#confirm-title'), /77%/);
+  await enter('#cancel');
+  assert.equal(await text('#percent'), '81%');
+  await file.setInputFiles({...index,
+    buffer:Buffer.from(index.buffer.toString().replace('"threshold":0.81', '"threshold":0.818'))});
+  await page.locator('#confirm').waitFor();
+  assert.match(await text('#question'), /原作\s+81\.8%.*第 22 秒达标/);
+  assert.match(await text('#question'), /副本\s+82%.*第 23 秒达标/);
+  await page.keyboard.press('Escape');
+  assert.equal(await text('#percent'), '81%');
+  await title.fill('原草稿');
+  await file.setInputFiles(fractional);
+  await page.locator('#confirm').waitFor();
+  assert.match(await text('#question'), /原草稿/);
+  await enter('#replace');
+  assert.equal(await text('#percent'), '77%');
+  const edited = await download();
+  assert.deepEqual(edited.buffer, Buffer.from(work.buffer.toString().replace('"threshold":0.81', '"threshold":0.77')));
+  await file.setInputFiles(edited);
+  await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
+  await file.setInputFiles({...index, buffer:Buffer.from(index.buffer.toString().replace('"tick":1', '"tick":2'))});
+  await page.locator('#notice').filter({hasText:'未通过作品校验'}).waitFor();
+  assert.equal(await text('#percent'), '77%');
+
   // Deliberately deliver an older read after the student has moved to another game.
   await page.evaluate(() => {
     const read = File.prototype.arrayBuffer;
@@ -100,7 +135,7 @@ try {
   assert.equal(await title.inputValue(), '换成飞车');
   assert.equal(await page.locator('#confirm').isVisible(), false);
   assert.deepEqual(errors, []);
-  console.log('Classroom handoff, offline downloads and draft protection passed.');
+  console.log('Classroom handoff, project copies, offline downloads and draft protection passed.');
 } finally {
   await browser.close();
 }
