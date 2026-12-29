@@ -267,6 +267,7 @@ footer { margin:7px 6px 22px; font-size:13px }
   .transport { padding-block:10px; margin-top:10px }
   .step { row-gap:4px }
 }
+@media(max-width:389px) { .origin span { display:none } }
 @media(max-width:365px) {
   .origin { font-size:11px; gap:6px }
   .origin::before { width:6px; height:6px; box-shadow:none }
@@ -357,6 +358,11 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
   details p { max-width:none; margin:4px 0 }
   #command { font-weight:bold; color:var(--ink) }
 }
+@media print and (min-aspect-ratio:3/4) {
+  .data,.transport { margin-top:6px; padding-block:6px }
+  details { margin-top:6px; line-height:1.3 }
+  details p { margin:2px 0 }
+}
 </style>
 </head>
 <body>
@@ -368,7 +374,7 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
       </button>
       <h1><span class="mark"><svg viewBox="0 0 36 36" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="27" r="2"/></g></svg>MyNur</span>从信号到动作</h1>
     </div>
-  <small class="origin">合成信号回放</small>
+  <small class="origin">合成回放<span>· 不接设备</span></small>
 </div></header>
 <main>
   <noscript><p>本页暂时无法播放。若文件在压缩包里，请先解压。用已启用 JavaScript 的浏览器打开 Replay.html。</p></noscript>
@@ -484,9 +490,9 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
   </section>
   <section class="data" aria-label="当前窗口的判定">
     <div class="line">
-      <span class="eyebrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg>当前判定</span>
+      <span class="eyebrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg>原得分线 <span id="base-line"></span></span>
       <span id="position" aria-hidden="true"></span>
-      <button id="compare" type="button" aria-controls="trial-note" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg><span id="compare-label">对比得分线 1</span></button>
+      <button id="compare" type="button" aria-description="用同一段合成信号，只把得分线调到 1，比较累计指令数" aria-controls="trial-note" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg><span id="compare-label">对比得分线 1</span></button>
     </div>
     <div class="line result"><h2 id="state"></h2><span id="count"></span></div>
     <p id="reason"></p>
@@ -499,7 +505,7 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
         </div>
         <div id="trial-totals">
           <p><span><b>原设置</b>得分线 <span id="original-line"></span></span><span><strong id="original-total"></strong> 条</span></p>
-          <p><span><b>试算</b>得分线 1.00</span><span><strong id="trial-total"></strong> 条</span></p>
+          <p><span><b>试算</b>仅改为 1.00</span><span><strong id="trial-total"></strong> 条</span></p>
         </div>
       </div>
       <p><span id="trial-reason"></span><span id="trial-now"></span></p>
@@ -531,12 +537,12 @@ noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); b
   <div id="readout" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></div>
 </section>
 <details>
-  <summary>这一步如何判定？得分线调到 1 会怎样？</summary>
+  <summary>这一步如何判定？0 条指令说明什么？</summary>
   <p id="strict"></p>
   <p>点关键步可直接跳转。在页面空白处按空格播放或暂停，按左右方向键逐步查看。</p>
   <p id="rule"></p>
   <p id="origin"></p>
-  <p>这里只统计合成信号下的判定，不运行控制端。空闲时没有指令符合预期。发生断流时，还要看信号恢复后能否再次触发。</p>
+  <p>0 条表示截至这一步还没发出指令，不能据此判断设备是否正常。这里只统计合成信号下的判定，不运行控制端。空闲时没有指令符合预期。发生断流时，还要看信号恢复后能否再次触发。</p>
   <p>回放读取 Python 示例的合成结果，不连接设备。CCA 得分表示样本和参考信号的相关程度，不能用来判断信号质量或真人识别准确率。</p>
   <p>在对应的默认示例目录运行下方命令，复现当前场景的原设置。得分线调到 1 仅用于试算。</p>
   <code id="command"></code>
@@ -646,7 +652,7 @@ function show(step,save=true,announce=true) {
     ? "画面和确认次数显示原设置。用同一段合成输入试算，只把得分线调到 1。" + trial + "截至这一步，" + comparison
     : comparison);
   byId("trial-summary").hidden = peak >= 1;
-  write("trial-step","同一输入·第 " + (index+1) + " 步累计指令");
+  write("trial-step","同一信号·第 " + (index+1) + " 步累计指令");
   // Until the stricter gate can pass, the first original command is the first difference.
   const first = peak < 1 ? prefix.findIndex(f=>f.state==="active" && f.command) : -1;
   const difference = byId("first-diff");
@@ -673,8 +679,8 @@ function show(step,save=true,announce=true) {
   const summary = frame.score===null ? state : "原设置" + decision;
   write("trial-now",peak < 1 ? summary + "。" : "");
   write("trial-reason",peak >= 1 ? comparison :
-    "画面和确认次数按原设置。"
-    + (frame.score === null ? "没有得分，均不发指令。" : "最高分低于 1，试算不发指令。"));
+    "画面与确认按原设置。本步"
+    + (frame.score === null ? "没有得分，均无新指令。" : "最高分低于 1，试算不发指令。"));
   for (const link of byId("landmarks").children) {
     link.setAttribute("aria-current",link.value===String(index+1) ? "step" : "false");
   }
@@ -747,6 +753,7 @@ function setup(name,step=0) {
   for (const id of ["reader","grid"]) put(id,"aria-pressed",mode===id);
   put("shop","display",mode==="reader"?"inline":"none");
   put("board","display",mode==="grid"?"inline":"none");
+  write("base-line",config.min_score.toFixed(2));
   write("cutoff","得分线 " + config.min_score.toFixed(2));
   write("minimum","至少 " + config.min_margin.toFixed(2));
   byId("slider").max = frames.length;
@@ -893,6 +900,8 @@ function finishSeek() {
   if (pendingSeek && !slider.disabled) show(index);
 }
 const slider = byId("slider");
+// Settle held keys before a pointer can preview an uncommitted position.
+slider.onpointerdown = finishSeek;
 slider.onkeydown = event => {
   if (/^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/.test(event.key)) seekKey = event.key;
 };

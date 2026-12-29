@@ -31,6 +31,11 @@ try {
     await page.goto(url.href);
     if (playing) await page.locator('#play').tap();
     const range = page.locator('#'+id);
+    const handoff = gesture.startsWith('drag-key');
+    if (handoff) {
+      await range.focus();
+      await page.keyboard.down('ArrowRight');
+    }
     await range.scrollIntoViewIfNeeded();
     const box = await range.boundingBox();
     const value = async ()=>Number(await range.inputValue());
@@ -49,6 +54,11 @@ try {
     });
     await send('Start',[x,y]);
     assert.equal(await value(),initial,label+' moved before intent');
+    if (handoff) {
+      const messages = await page.evaluate(()=>window.announcements.splice(0));
+      assert.equal(messages.length,1,label);
+      assert(messages[0].startsWith('第 '+initial+' 步，'));
+    }
     if (gesture==='vertical') {
       for (const dy of [10,55,135]) await send('Move',[x,y-dy]);
     } else if (gesture==='pinch') {
@@ -60,6 +70,7 @@ try {
     } else if (gesture==='delayed-cancel') {
       await page.clock.runFor(1000); // A cancellation must not undo this tick.
     }
+    if (handoff) await page.keyboard.up('ArrowRight');
     if (replay) assert.deepEqual(await page.evaluate(()=>window.announcements),[],label+' preview');
     if (gesture==='drag-play') {
       const preview = await value();
@@ -67,7 +78,7 @@ try {
       assert.equal(await value(),preview,'Space lost the previewed step');
     }
     await send(gesture.endsWith('cancel')?'Cancel':'End');
-    const seek = gesture==='tap' || gesture==='drag' || gesture==='drag-play';
+    const seek = gesture==='tap' || gesture==='drag-key' || gesture==='drag' || gesture==='drag-play';
     const settled = await value();
     if (seek) assert.notEqual(settled,initial,label);
     else assert.equal(settled,initial+Number(gesture==='delayed-cancel'),label);
@@ -96,6 +107,8 @@ try {
   await check('slider','current',true);
   await check('slider','delayed-cancel',true);
   await check('slider','drag-play',true);
+  await check('slider','drag-key-cancel',false);
+  await check('slider','drag-key',false);
 
   // Switch by keyboard before releasing a mouse drag on the previous timeline.
   await page.setViewportSize({width:1366,height:860});

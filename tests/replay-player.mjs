@@ -124,6 +124,7 @@ for (const mode of ["reader","grid"]) {
     get("scenario").value=scene;
     get("scenario").onchange();
     checkStopped(1);
+    assert.equal(get("base-line").textContent,config.min_score.toFixed(2));
     const steps = scene==="dropout" ? [5,7,14] : scene!=="sequence" ? [4] :
       mode==="grid" ? [5,12,19,26] : [5,12];
     const landmarks = get("landmarks").children;
@@ -173,6 +174,8 @@ for (const mode of ["reader","grid"]) {
         if (i===4) assert.equal(diff.onclick,null);
       } else assert.match(get("no-diff").textContent,i===frames.length-1 ? /全程/ : /尚无/);
       assert(get("trial-reason").textContent.includes(reasonKey));
+      assert.match(get("trial-step").textContent,/同一信号.*累计指令/);
+      if (frames[i].score===null && pos.sent) assert.match(get("trial-reason").textContent,/本步.*无新指令/);
       const now = get("trial-now")?.textContent;
       assert(now,"Show the original decision alongside the comparison on short screens");
       if (scene==="ambiguous" && frames[i].score!==null) assert.match(now,/分差不足/);
@@ -272,6 +275,7 @@ async function checkBrowser(executablePath) {
     await page.locator("#slider").press("ArrowRight");
     await step(8);
     const compare = page.locator("#compare");
+    assert.match(await compare.getAttribute("aria-description"),/同一段合成信号.*得分线调到 1.*累计指令/);
     const wasShown = await compare.getAttribute("aria-pressed");
     assert.match(wasShown,/^(true|false)$/);
     await compare.press("Space");
