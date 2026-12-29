@@ -58,7 +58,10 @@ def render_replay(*, html=False, portable=False):
                     _portable_scores(frame, template["config"])
     payload = json.dumps(replay, allow_nan=False, separators=(",", ":"))
     if html:
+        from tools.build_lab import with_lesson_return, with_range_touch
+
         template = (ROOT / "examples" / "replay.html").read_text(encoding="utf-8")
+        template = with_range_touch(with_lesson_return(template))
         key = "__MYNUR_REPLAY__"
         if template.count(key) != 1:
             raise ValueError("expected one replay placeholder")

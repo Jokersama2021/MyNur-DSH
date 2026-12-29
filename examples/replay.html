@@ -6,135 +6,264 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>MyNur · 从信号到动作</title>
 <style>
-:root { color-scheme:light dark; --ink:var(--foreground,#16342e); --sub:var(--muted-foreground,#516962);
-  --surface:var(--card,#fff); --line:var(--border,#d8e0dc); --track:var(--secondary,#e8eeeb);
-  --forest:#155846; --leaf:#14705a; --rust:#9f521a; --ring-color:var(--ring,#118463); --round:var(--radius,15px);
-  --mono:var(--font-mono,ui-monospace,"SFMono-Regular",Consolas,monospace) }
+:root {
+  color-scheme:light dark;
+  --paper:#f3f7f5; --ink:#102f33; --sub:#45625f; --surface:#fff; --line:#d6e3df;
+  --track:#e6efeb; --forest:#086957; --leaf:#086957; --tint:#e6f5ee; --alert:#fff2d9;
+  --rust:#904600; --gold:#cc7c1c; --ring:#2073ad; --round:17px;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+}
 @media(prefers-color-scheme:dark) {
-  :root { --ink:var(--foreground,#e3efeb); --sub:var(--muted-foreground,#abc1ba); --surface:var(--card,#162521);
-    --line:var(--border,#3b5049); --track:var(--secondary,#253934); --leaf:#7fd5b6; --rust:#f7bb86; --ring-color:#8aded4 }
+  :root { --paper:#0c2022; --surface:#132e31; --ink:#effaf4; --sub:#b1c9c2; --line:#335352;
+    --track:#274445; --leaf:#89dfc4; --tint:#16473d; --alert:#50391f; --rust:#ffcf85; --ring:#9ed6ff }
 }
 * { box-sizing:border-box }
-body { margin:0; font-family:var(--font-sans,system-ui,"PingFang SC","Microsoft YaHei",sans-serif); color:var(--ink);
-  font-size:15px; line-height:1.55; font-variant-numeric:tabular-nums; text-rendering:optimizeLegibility }
-main { max-width:966px; margin:auto; padding:12px 6px 20px }
 [hidden] { display:none!important }
+body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums; text-rendering:optimizeLegibility }
+main,.mast { width:min(1096px,calc(100% - 64px)); margin:auto }
 h1,h2,p { margin:0 }
 button,select,input { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation }
-button,select { min-height:42px; padding:6px 14px; background:var(--surface); border-radius:9px; border:1px solid var(--line) }
-button { display:inline-flex; justify-content:center; align-items:center; gap:7px; font-weight:550 }
-button:disabled { opacity:.46; cursor:default }
-button:not(:disabled):hover, select:hover { border-color:var(--leaf) }
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible {
-  outline:3px solid var(--ring-color); outline-offset:3px; scroll-margin-block:7px
-}
-button:active:not(:disabled) { transform:translateY(1px) }
-button svg { width:17px; height:17px; stroke:currentColor; stroke-width:1.75; fill:none; stroke-linecap:round; stroke-linejoin:round }
+button,select { min-height:42px; padding:6px 15px; background:var(--surface); border-radius:10px; border:1px solid var(--line) }
+button { display:inline-flex; justify-content:center; align-items:center; gap:8px; font-weight:600; line-height:1.35 }
+button:disabled { opacity:.48; cursor:default }
+button:not(:disabled):hover,select:hover { border-color:var(--leaf) }
+:focus-visible { outline:3px solid var(--ring); outline-offset:3px; scroll-margin-block:10px }
+button svg,.icon { flex:none; width:18px; height:18px; stroke:currentColor; stroke-width:1.75; fill:none; stroke-linecap:round; stroke-linejoin:round }
 .line { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
-header { padding-block:3px 17px; margin-bottom:17px; border-bottom:1px solid var(--line) }
-.mark { display:inline-flex; align-items:center; gap:7px; font-family:Georgia,"Times New Roman",serif; font-size:25px; letter-spacing:-1px; line-height:1 }
-.mark svg { width:32px; height:32px; color:var(--leaf) }
-h1 { display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:15px; white-space:nowrap; font-weight:530 }
-small,.fine { color:var(--sub); font-size:13px }
-.origin { display:flex; align-items:center; gap:7px }
-.origin::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--leaf) }
-.toolbar { margin-bottom:14px }
-.mode { display:flex; align-items:center; gap:4px; padding:3px; border-radius:11px; background:var(--track) }
-.mode button { background:none; border-color:transparent; color:var(--sub); min-height:36px; padding:5px 14px; font-size:14px }
-.mode [aria-pressed=true] { background:var(--surface); color:var(--ink); box-shadow:0 1px 4px #0a272315; border-color:var(--line) }
-label.scenario { font-size:14px; display:flex; gap:10px; align-items:center; color:var(--sub) }
-select { min-width:140px; color:var(--ink); font-weight:560; padding-inline:12px }
-.inspect { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:clamp(18px,3.4vw,38px); align-items:stretch }
-.scene { border-radius:var(--round); overflow:hidden; background:#0b332e; color:#f6eedb; display:flex; flex-direction:column; min-width:0 }
-.art { display:flex; align-items:center; flex:1; position:relative; overflow:hidden; background:#113932 }
+header { background:var(--surface); border-bottom:1px solid var(--line) }
+.mast { min-height:69px; padding-block:9px }
+.mark { display:inline-flex; align-items:center; gap:7px; font:normal 28px/1 Georgia,"Times New Roman",serif; letter-spacing:-1px }
+.mark svg { width:34px; height:34px; color:var(--leaf) }
+.mark::after { content:""; height:22px; border-right:1px solid var(--line); margin-left:12px }
+h1 { display:flex; align-items:center; gap:18px; font-size:17px; font-weight:600; letter-spacing:.02em }
+small,.fine,.time,footer { color:var(--sub); font-size:14px }
+.origin,.eyebrow,.shortcut,.label { display:flex; align-items:center; gap:8px }
+.origin::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--leaf); box-shadow:0 0 0 4px var(--tint) }
+.toolbar { margin:21px 0 16px }
+.mode { display:flex; align-items:center; gap:4px; padding:4px; border-radius:13px; background:var(--track) }
+.mode button { background:none; border-color:transparent; color:var(--sub); min-height:38px; padding:5px 17px; border-radius:9px }
+.mode [aria-pressed=true] { background:var(--surface); color:var(--leaf); box-shadow:0 1px 5px #0a272322 }
+label.scenario { display:flex; align-items:center; gap:12px; color:var(--sub) }
+select { min-width:158px; color:var(--ink); font-weight:600; padding-inline:14px }
+.inspect { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:18px }
+.scene,.data,.transport { border-radius:var(--round); min-width:0; box-shadow:0 3px 10px #173c3506 }
+.data,.transport { background:var(--surface); border:1px solid var(--line) }
+.scene { overflow:hidden; background:#0c3436; color:#ffefc7; display:flex; flex-direction:column }
+.art { display:flex; flex:1; position:relative; background:#103833; align-items:center }
 .art>svg { display:block; width:100%; height:auto }
-.folio { color:#fffaec; position:absolute; top:14px; left:17px; right:17px; display:flex; justify-content:space-between; align-items:center;
-  font-size:13px; font-weight:540; letter-spacing:.04em; text-shadow:0 1px 6px #031d1a }
-.folio span:last-child { font-family:var(--mono); font-size:12px; letter-spacing:0 }
-.caption { padding:15px 20px 19px; background:#133d34; border-top:1px solid #c8ead228 }
-.caption h2 { font-family:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif; font-size:23px; font-weight:600; letter-spacing:.06em }
-.caption p { margin-top:4px; color:#dfebdc; font-size:14px; letter-spacing:.02em; min-height:3.1em }
-.data { display:flex; flex-direction:column; justify-content:center; padding:7px 0; min-width:0 }
-.label { font-size:13px; color:var(--sub) }
-#state { font-weight:650; font-size:clamp(21px,3vw,27px); letter-spacing:-.02em; line-height:1.29 }
+.folio { position:absolute; top:14px; left:17px; right:17px; display:flex; justify-content:space-between; align-items:center;
+  font-size:14px; font-weight:550; color:white; text-shadow:0 1px 6px #031d1a }
+.folio span:last-child { font-size:13px; padding:3px 10px; border-radius:8px; background:#081d23a8 }
+.caption { padding:15px 24px 18px; border-top:1px solid #c8ead228 }
+.caption h2 { font:600 24px/1.5 "Songti SC","STSong","Noto Serif CJK SC",serif; letter-spacing:.06em }
+.caption p { margin-top:5px; color:#e6f3ef; font-size:15px; min-height:3.1em }
+.data { display:flex; flex-direction:column; padding:20px 26px 21px }
+.eyebrow { font-weight:600; font-size:15px; color:var(--leaf) }
+#compare { min-height:35px; font-size:14px; padding:5px 10px; color:var(--leaf) }
+#compare[aria-pressed=true] { border-color:var(--leaf); background:var(--tint) }
+.result { margin-top:16px; gap:6px }
+#state { font-weight:700; font-size:clamp(23px,2.1vw,30px); line-height:1.3 }
 #state[data-alert=true] { color:var(--rust) }
-#reason { color:var(--sub); margin:9px 0 15px; min-height:3.1em; font-size:14px }
-#count { font:500 13px var(--mono) }
-#scores { display:grid; gap:9px; margin:8px 0 16px }
-.score { display:grid; gap:3px 9px; align-items:baseline; grid-template-columns:45px 1fr auto; font-size:13px }
-.score span:first-child,.score output { font-family:var(--mono); letter-spacing:-.04em }
-.score span:nth-child(2) { color:var(--sub) }
-.score b { background:var(--track); height:7px; border-radius:2px; grid-column:1/-1; position:relative }
-.score b::before { content:""; display:block; background:#91aba1; width:var(--fill); height:100%; border-radius:2px }
+#count { background:var(--tint); color:var(--leaf); border-radius:8px; padding:4px 10px; font-size:14px; font-weight:600 }
+#state[data-alert=true]+#count { background:var(--alert); color:var(--rust) }
+#reason { margin:9px 0 12px; min-height:3.1em; font-size:16px; color:var(--sub) }
+#trial-note { margin-bottom:12px; font-size:14px; color:var(--sub) }
+#trial-totals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:5px 0 7px }
+#trial-totals p { display:flex; align-items:center; justify-content:space-between; gap:0 6px; flex-wrap:wrap;
+  padding:7px 12px; border-radius:10px; background:var(--tint); color:var(--leaf) }
+#trial-totals p+p { background:var(--alert); color:var(--rust) }
+#trial-totals b { display:block }
+#trial-totals strong { font:600 26px/1.2 var(--mono) }
+#trial-totals span+span { white-space:nowrap }
+#trial-reason { text-wrap:pretty }
+#trial-step { color:var(--ink); font-weight:600 }
+.chart { display:flex; flex-direction:column; flex:1; justify-content:space-between; padding-top:15px; border-top:1px solid var(--line) }
+.label { font-size:15px; font-weight:600 }
+#cutoff { display:flex; align-items:center; gap:7px; color:var(--rust) }
+#cutoff::before { content:""; border-left:3px solid var(--gold); height:13px }
+#scores { display:grid; gap:15px 25px; margin:12px 0 18px }
+#scores:has(.score:nth-child(3)) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.score { display:grid; gap:5px 10px; align-items:baseline; grid-template-columns:49px 1fr auto; font-size:15px }
+.score span:first-child,.score output { font-family:var(--mono); letter-spacing:-.02em }
+.score span:first-child { color:var(--sub) }
+.score.best { color:var(--leaf); font-weight:650 }
+.score b { background:var(--track); height:9px; border-radius:6px; grid-column:1/-1; position:relative }
+.score b::before { content:""; display:block; background:#87a69e; width:var(--fill); height:100%; border-radius:inherit }
 .score.best b::before { background:var(--leaf) }
-.score b::after { content:""; background:var(--sub); position:absolute; left:var(--cut); top:-2px; width:1px; height:11px }
-.metrics { font-size:13px; padding-top:12px; border-top:1px solid var(--line); gap:5px }
-.metrics strong { font-family:var(--mono); color:var(--ink); font-weight:500 }
-.transport { margin-block:18px 12px; padding-block:14px 4px; border-top:1px solid var(--line) }
-.step { font-size:14px }
-.step strong { font-size:15px; font-weight:640 }
-.time { font:13px var(--mono); color:var(--sub) }
-input[type=range] { display:block; width:100%; margin:0 0 4px; height:34px; accent-color:var(--leaf) }
-.actions { display:flex; gap:8px; flex-wrap:wrap }
-.actions button { font-size:14px }
-#play { background:var(--forest); color:white; border-color:transparent; min-width:98px }
-#reset { margin-left:auto }
-details { margin-top:14px; border-top:1px solid var(--line); padding-block:12px 0; font-size:13px; color:var(--sub) }
-summary { cursor:pointer; width:fit-content; padding-block:4px; color:var(--ink); font-weight:560 }
+.score b::after { content:""; background:var(--gold); position:absolute; left:var(--cut); top:-3px; width:3px; height:15px; border-radius:3px; box-shadow:0 0 0 1px var(--surface) }
+.metrics { padding-top:13px; border-top:1px solid var(--line); gap:5px }
+.metrics strong { font:600 17px var(--mono); color:var(--ink); margin-left:6px }
+.transport { margin:18px 0 0; padding:16px 24px 18px }
+.step { font-weight:600 }
+.time { font-family:var(--mono); font-weight:400; order:2 }
+input[type=range] { display:block; width:100%; margin:0; height:34px; accent-color:var(--leaf) }
+.track { position:relative; margin:3px 0 11px }
+#ticks { position:absolute; inset:0 8px; pointer-events:none }
+#ticks i { position:absolute; left:var(--at); top:24px; width:7px; height:7px; transform:translateX(-50%) rotate(45deg);
+  background:var(--leaf); border-radius:1px }
+#ticks i.warn { background:var(--gold); transform:translateX(-50%); border-radius:50% }
+.cues,.actions,#landmarks { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.cues { font-size:14px; color:var(--sub); font-weight:400 }
+#landmarks button { background:var(--tint); color:var(--leaf); border:1px solid transparent; font-size:14px; padding:4px 10px; min-height:33px; gap:6px }
+#landmarks .warn { background:var(--alert); color:var(--rust) }
+#landmarks button[aria-current=step],#landmarks button:hover { border-color:currentColor }
+.actions button { min-height:44px }
+#play { background:var(--forest); color:white; min-width:112px; border:1px solid transparent }
+#play:hover { background:#075647 }
+.shortcut { font-size:13px; color:var(--sub); margin-left:auto }
+kbd { font:inherit; line-height:1.4; border:1px solid var(--line); border-bottom-width:2px; padding:1px 7px; border-radius:6px; background:var(--paper) }
+details { margin:14px 0 6px; padding:0 6px; font-size:14px; color:var(--sub) }
+summary { cursor:pointer; width:fit-content; padding-block:7px; color:var(--ink); font-weight:600 }
 details p { margin:8px 0; max-width:80ch }
-code { font-family:var(--mono); overflow-wrap:anywhere; word-break:break-word }
-footer { color:var(--sub); font-size:12px; margin-top:10px }
-@media(min-width:750px) { main { width:calc(100% - 48px); padding-block:28px } }
-@media(max-width:620px) {
-  main { padding-block:6px 10px }
-  .inspect { grid-template-columns:minmax(0,1fr); gap:12px }
-  header { margin-bottom:8px; padding-bottom:8px }
-  h1 { font-size:14px; gap:9px }
-  .origin { font-size:12px }
-  .mark { font-size:22px }
+code { font-family:var(--mono); overflow-wrap:anywhere }
+footer { margin:7px 6px 22px; font-size:13px }
+@media(min-width:731px) {
+  .data:has(#compare[aria-pressed=true]) #reason { min-height:0 }
+  .data:has(#compare[aria-pressed=true]) .result { margin-top:9px }
+}
+@media(max-width:1000px) {
+  main,.mast { width:calc(100% - 36px) }
+  .inspect { grid-template-columns:1fr 1fr; gap:14px }
+  .data { padding:15px 18px }
+  #trial-totals p { padding:6px 8px; text-align:center; flex-direction:column }
+  #trial-note { font-size:13px }
+  #scores { gap:9px 15px }
+  .score { grid-template-columns:39px 1fr auto; gap:5px; font-size:13px }
+  .caption { padding:14px 18px }
+  .shortcut { display:none }
+  .cues>span { display:none }
+  #reset { margin-left:auto }
+}
+@media(max-width:730px) {
+  main,.mast { width:min(560px,calc(100% - 24px)) }
+  .mast { min-height:56px }
+  h1 { font-size:15px; gap:10px }
+  .mark { font-size:23px; gap:5px }
+  .mark::after { margin-left:5px; height:17px }
   .mark svg { width:27px; height:27px }
-  .art>svg { height:clamp(150px,49vw,250px) }
-  .folio { top:10px }
-  .caption { padding:8px 16px 12px; min-height:72px }
-  .caption h2,.caption p { display:inline }
-  .caption h2 { font-size:17px; margin-right:.7em }
-  .caption p { margin-top:2px; font-size:13px }
-  .data { padding-block:0 }
-  #scores { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 15px; margin:4px 0 12px }
-  .score { grid-template-columns:36px 1fr auto; gap:4px; font-size:12px }
-  .metrics { padding-top:7px }
-  #reason { margin:5px 0 6px; min-height:2.9em; font-size:13px }
-  .toolbar { gap:6px; margin-bottom:11px }
-  .mode button { padding-inline:10px }
+  .origin { font-size:12px }
+  .inspect { grid-template-columns:minmax(0,1fr); gap:10px }
+  .toolbar { gap:6px; margin:11px 0 }
+  .mode { padding:3px; gap:2px }
+  .mode button { padding-inline:9px; font-size:14px }
   .scenario span { display:none }
-  select { min-width:110px; padding-inline:7px }
-  .transport { margin:10px 0 4px; padding-top:7px }
-  .actions { display:grid; grid-template-columns:1.12fr 1fr 1fr .84fr; gap:6px }
-  .actions button { padding:6px 2px; font-size:13px; min-height:43px; gap:4px }
+  select { min-width:106px; padding-inline:6px; font-size:14px }
+  .art>svg { height:clamp(156px,46vw,274px) }
+  .folio { top:7px; left:12px; right:12px; font-size:12px }
+  /* Keep the paper boat visible even with a large minimum font size. */
+  .art:has(#board[display="inline"]) { flex-direction:column }
+  .art:has(#board[display="inline"]) .folio {
+    order:-1; position:static; align-self:stretch; flex-wrap:wrap; gap:4px;
+    padding:8px 12px; background:#103c3e;
+  }
+  .folio span:last-child { font-size:12px; padding:2px 6px }
+  .caption { padding:8px 14px 10px; min-height:65px }
+  .caption h2,.caption p { display:inline }
+  .caption h2 { font-size:18px; margin-right:.65em }
+  .caption p { font-size:14px }
+  .data { padding:10px 14px }
+  .eyebrow,#compare,.label,#cutoff,.metrics,.fine,#count { font-size:13px }
+  .result { margin-top:6px }
+  #state { font-size:21px }
+  #reason { margin:4px 0 8px; min-height:3.1em; font-size:14px }
+  .chart,.metrics { padding-top:9px }
+  #scores { display:flex; flex-wrap:wrap; gap:10px 16px; margin:7px 0 11px }
+  .score { flex:1 0 calc(50% - 8px); grid-template-columns:auto 1fr auto; white-space:nowrap; font-size:13px; gap:4px }
+  .score b { height:7px }
+  .score b::after { height:13px }
+  .transport { margin:10px 0 0; padding:10px 14px 11px }
+  .cues>span { display:block }
+  .track { margin:5px 0 7px }
+  .step,.time { font-size:13px; gap:3px }
+  .cues { width:100%; order:3; gap:5px; margin:4px 0 0; font-size:13px }
+  #landmarks { gap:5px; flex:1 }
+  #landmarks button { font-size:13px; min-height:36px; padding:4px 7px }
+  .actions { display:flex; flex-wrap:wrap; gap:6px }
+  .actions button { flex:1 0 auto; white-space:nowrap; padding:6px 4px; font-size:14px; gap:4px }
   .actions svg { width:15px }
   #play { min-width:0 }
   #reset { margin-left:0 }
   #reset svg { display:none }
+  details { margin-top:9px }
 }
-@media(max-width:340px) {
-  .mode button { padding-inline:8px; white-space:nowrap }
+/* On short screens keep both counts directly above the transport. */
+@media(max-width:730px) and (max-height:600px) {
+  #trial-note { order:1; margin:9px 0 0; padding-top:8px; border-top:1px solid var(--line) }
+}
+@media(min-width:480px) and (max-width:730px) and (max-height:600px) {
+  #trial-totals p { flex-direction:row; text-align:left; padding-block:3px }
+  #trial-totals b { display:inline; margin-right:6px }
+  #trial-note { margin-top:5px; padding-top:5px }
+}
+@media(max-width:365px) {
+  .origin { font-size:11px; gap:6px }
+  .origin::before { width:6px; height:6px; box-shadow:none }
+  h1 { gap:7px; font-size:14px }
+  .mark { font-size:21px }
+  .mode button { padding-inline:8px }
   .mode button svg,.actions button:not(#play) svg { display:none }
-  .score { font-size:12px; grid-template-columns:32px 1fr auto }
+  .score { font-size:12px; gap:3px }
+  .step,.time,footer { font-size:12px }
+  .actions button { font-size:13px }
+  #reason { text-wrap:pretty }
+  .cues>span { display:none }
+  #landmarks button { flex:1 0 auto; padding-inline:5px; white-space:nowrap }
 }
-@media(max-width:300px) {
-  .score { grid-template-columns:1fr auto }
-  .score span:nth-child(2) { grid-area:2/1/3/3 }
-  .score output { grid-area:1/2 }
-  .actions { grid-template-columns:1fr 1fr }
+@media(max-width:310px) {
+  .score { flex-basis:100% }
+  .actions button { flex-basis:45% }
 }
+@media(forced-colors:active) {
+  :root { --ring:Highlight; --leaf:CanvasText; --rust:CanvasText; --gold:CanvasText;
+    --tint:Canvas; --alert:Canvas; --track:Canvas; --line:CanvasText }
+  button[aria-pressed=true],#landmarks button[aria-current=step] { border:2px solid Highlight }
+  #landmarks button,#play { border-color:ButtonText; background:ButtonFace; color:ButtonText }
+  #ticks i { top:27px }
+  .track { margin-block:7px 9px }
+  #landmarks button.warn { border-style:dashed }
+  #state[data-alert=true] + #count { outline:1px dashed CanvasText }
+  .score.best output { text-decoration:underline; text-underline-offset:2px }
+  .score b::before,.score b::after { background:CanvasText; forced-color-adjust:none }
+  .score.best b::before,#ticks i { background:Highlight; forced-color-adjust:none }
+  .score b::after { box-shadow:0 0 0 1px Canvas }
+  #ticks i.warn { border:2px solid CanvasText; background:Canvas }
+}
+.trail { display:flex; align-items:center; gap:15px; min-width:0 }
+#return-lesson { display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  color:var(--leaf); background:var(--surface); border:1px solid var(--line); border-radius:10px;
+  padding:6px 11px; min-height:42px; font-weight:600; font-size:14px; line-height:1.4; white-space:nowrap; flex:none }
+#return-lesson svg { width:18px; height:18px }
+#return-lesson:hover { background:var(--tint); border-color:var(--leaf) }
+@media(max-width:890px) {
+  .trail { gap:9px }
+  #return-lesson { width:42px; padding-inline:0 }
+  #return-lesson span { display:none }
+}
+@media(max-width:560px) {
+  .trail { gap:6px }
+  #return-lesson:not([hidden]) + h1 .mark { display:none }
+}
+.mast .mark { color:var(--leaf); font-weight:600 }
+@media(max-width:420px) {
+  .mast:has(#return-lesson:not([hidden])) { gap:6px }
+}
+noscript p { margin-top:16px; padding:14px 18px; border:1px solid var(--line); border-radius:12px; background:var(--surface) }
 </style>
 </head>
 <body>
-<main>
-<header class="line">
-  <h1><span class="mark"><svg viewBox="0 0 36 36" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="27" r="2"/></g></svg>MyNur</span>从信号到动作</h1>
+<header><div class="line mast">
+    <div class="trail">
+      <button type="button" id="return-lesson" hidden aria-label="返回体验课" title="返回体验课">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7 7-7-7 7-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>返回体验课</span>
+      </button>
+      <h1><span class="mark"><svg viewBox="0 0 36 36" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="27" r="2"/></g></svg>MyNur</span>从信号到动作</h1>
+    </div>
   <small class="origin">合成信号回放</small>
-</header>
+</div></header>
+<main>
+  <noscript><p>本页暂时无法播放。若文件在压缩包里，请先解压。用已启用 JavaScript 的浏览器打开 Replay.html。</p></noscript>
 <nav class="line toolbar" aria-label="选择演示">
   <div class="mode" role="group" aria-label="应用">
     <button id="reader" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6q-3-3-10-2v15q6-1 10 2 4-3 10-2V4q-7-1-10 2v15"/></svg>翻页器</button>
@@ -246,28 +375,52 @@ footer { color:var(--sub); font-size:12px; margin-top:10px }
     <div class="caption"><h2 id="title"></h2><p id="story"></p></div>
   </section>
   <section class="data" aria-label="当前窗口的判定">
-    <div class="line"><h2 id="state"></h2><span id="count"></span></div>
+    <div class="line">
+      <span class="eyebrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg>当前判定</span>
+      <button id="compare" type="button" aria-controls="trial-note" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg><span id="compare-label">对比得分线 1</span></button>
+    </div>
+    <div class="line result"><h2 id="state"></h2><span id="count"></span></div>
     <p id="reason"></p>
-    <div class="line"><span class="label">各目标 CCA 得分</span><small id="cutoff"></small></div>
-    <div id="scores"></div>
-    <div class="line metrics"><span title="按舍入前的得分计算">领先分差 <strong id="margin">—</strong></span>
-      <span class="fine" id="minimum"></span></div>
+    <div id="trial-note" hidden>
+      <div id="trial-summary">
+        <p id="trial-step"></p>
+        <div id="trial-totals">
+          <p><span><b>原设置</b>得分线 <span id="original-line"></span></span><span><strong id="original-total"></strong> 条</span></p>
+          <p><span><b>试算</b>得分线 1.00</span><span><strong id="trial-total"></strong> 条</span></p>
+        </div>
+      </div>
+      <p id="trial-reason"></p>
+    </div>
+    <div class="chart">
+      <div class="line"><span class="label">各目标 CCA 得分</span><small id="cutoff"></small></div>
+      <div id="scores"></div>
+      <div class="line metrics"><span title="按舍入前的得分计算">领先分差 <strong id="margin">—</strong></span>
+        <span class="fine" id="minimum"></span></div>
+    </div>
   </section>
 </div>
 <section class="transport" aria-label="播放控制">
-  <div class="line step"><span id="index"></span><span class="time" id="time"></span></div>
-  <input id="slider" autocomplete="off" type="range" aria-label="跳到指定一步" min="1" step="1" value="1">
+  <div class="line step">
+    <span id="index"></span><span class="time" id="time"></span>
+    <div class="cues"><span>跳到关键步</span><div id="landmarks" role="group" aria-label="跳到关键步"></div></div>
+  </div>
+  <div class="track">
+    <div id="ticks" aria-hidden="true"></div>
+    <input id="slider" autocomplete="off" type="range" aria-label="跳到指定一步" aria-describedby="index state" min="1" step="1" value="1">
+  </div>
   <div class="actions">
     <button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-mark" fill="currentColor" d="M6 4v16l14-8Z"/></svg><span id="play-label">播放</span></button>
     <button id="prev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5v14L8 12Z"/></svg>上一步</button>
     <button id="next" type="button">下一步<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5v14l10-7Z"/></svg></button>
     <button id="reset" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>重置</button>
+    <span class="shortcut"><kbd>空格</kbd>播放 / 暂停　<kbd>←</kbd><kbd>→</kbd>逐步查看</span>
   </div>
   <div id="readout" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></div>
 </section>
 <details>
   <summary>这一步如何判定？得分线调到 1 会怎样？</summary>
   <p id="strict"></p>
+  <p>点关键步可直接跳转。在页面空白处按空格播放或暂停，按左右方向键逐步查看。</p>
   <p id="rule"></p>
   <p id="origin"></p>
   <p>回放读取 Python 示例的合成结果，不连接设备。CCA 得分表示样本和参考信号的相关程度，不能用来判断信号质量或真人识别准确率。</p>
@@ -275,7 +428,6 @@ footer { color:var(--sub); font-size:12px; margin-top:10px }
   <code id="command"></code>
 </details>
 <footer class="line"><span id="version"></span><span>离线运行 · 无需设备</span></footer>
-<noscript>请将这个文件下载到本机，再用启用了 JavaScript 的浏览器打开。</noscript>
 </main>
 <script id="replay" type="application/json">__MYNUR_REPLAY__</script>
 <script id="logic">
@@ -320,13 +472,19 @@ function explain(frame,cfg,run,scenario) {
 </script>
 <script id="player">
 "use strict";
+/* __MYNUR_LESSON_RETURN__ */
+/* __MYNUR_RANGE_TOUCH__ */
 const byId = id => document.getElementById(id);
-const write = (id,text) => { byId(id).textContent = text; };
+const write = (id,text) => {
+  const target = byId(id);
+  if (id==="readout" || target.textContent!==text) target.textContent = text;
+};
 const payload = JSON.parse(byId("replay").textContent);
 const decimal = number => number === null ? "—" : number.toFixed(3);
 const put = (id,key,value) => byId(id).setAttribute(key, String(value));
 let mode = "reader", index = 0, timer = null;
 let scene, frames, template, config;
+let comparing = false, comparison = "";
 function appearance() {
   write("play-label",timer !== null ? "暂停" : index === frames.length-1 ? "重播" : "播放");
   put("play-mark","d",timer === null ? "M6 4v16l14-8Z" : "M5 5h4v14H5zm10 0h4v14h-4z");
@@ -344,7 +502,7 @@ function savePosition() {
       history.replaceState({mynurReplay:{mode,scene,index}}, "");
   } catch {} // Some offline viewers disable history access.
 }
-function show(step,save=true) {
+function show(step,save=true,announce=true) {
   index = clamp(step, frames.length-1);
   if (save) savePosition();
   const frame = frames[index];
@@ -356,9 +514,23 @@ function show(step,save=true) {
   const trial = frame.score === null ? "两种设置都是「" + state + "」，这一步没有得分。"
     : "原设置「" + state + "」。" + (frame.candidate ? "领先分差已达标，但" : "")
       + "最高分低于 1，试算时不发指令。";
+  comparison = peak < 1
+    ? "原设置已发 " + pos.sent + " 条指令，试算已发 0 条。"
+    : "已有得分达到 1，需重新计算连续确认次数，暂不显示对照结果。";
   write("strict", peak < 1
-    ? "用同一段合成输入试算，只把得分线调到 1。" + trial + "截至这一步，原设置已发 " + pos.sent + " 条指令，试算已发 0 条。"
-    : "已有得分达到 1，需重新计算连续确认次数，暂不显示对照结果。");
+    ? "画面和确认次数显示原设置。用同一段合成输入试算，只把得分线调到 1。" + trial + "截至这一步，" + comparison
+    : comparison);
+  byId("trial-summary").hidden = peak >= 1;
+  write("trial-step","同一输入 · 截至第 " + (index+1) + " 步的累计指令");
+  write("original-line",config.min_score.toFixed(2));
+  write("original-total",peak < 1 ? String(pos.sent) : "");
+  write("trial-total",peak < 1 ? "0" : "");
+  write("trial-reason",peak >= 1 ? comparison :
+    (frame.score === null ? "没有得分，均不发指令。" : "最高分低于 1，试算不发指令。")
+    + "画面和确认次数按原设置。");
+  for (const link of byId("landmarks").children) {
+    link.setAttribute("aria-current",link.value===String(index+1) ? "step" : "false");
+  }
   let where;
   if (mode==="reader") {
     const book = template.book;
@@ -392,14 +564,22 @@ function show(step,save=true) {
   write("time", ((index+1)*config.step_s).toFixed(1) + " / " + (frames.length*config.step_s).toFixed(1) + " s");
   byId("slider").value = index+1;
   put("slider","aria-valuetext","第 " + (index+1) + " 步，" + state);
-  byId("prev").disabled = index===0;
-  byId("next").disabled = index===frames.length-1;
+  // Keep Space on a control when a step button reaches the end of its range.
+  const prev = byId("prev"), next = byId("next");
+  if ((index===0 && document.activeElement===prev) ||
+      (index===frames.length-1 && document.activeElement===next)) {
+    byId("slider").focus({preventScroll:true});
+  }
+  prev.disabled = index===0;
+  next.disabled = index===frames.length-1;
   if (index===frames.length-1) stopTimer();
   appearance();
   // Announce the settled frame once, never every tick or the frame before a seek.
-  if (timer===null) write("readout",state + "。" + reason + " " + where);
+  if (announce && timer===null) write("readout","第 " + (index+1) + " 步，" + state + "。" + reason + " " + where
+    + (comparing ? "。" + comparison : ""));
 }
 function setup(name,step=0) {
+  cancelSeek();
   stopTimer();
   mode = name;
   scene = byId("scenario").value;
@@ -413,6 +593,7 @@ function setup(name,step=0) {
   write("cutoff","得分线 " + config.min_score.toFixed(2));
   write("minimum","至少 " + config.min_margin.toFixed(2));
   byId("slider").max = frames.length;
+  buildLandmarks();
   const scores = byId("scores");
   scores.replaceChildren();
   config.commands.forEach((cmd,i)=>{
@@ -448,15 +629,70 @@ for (let x=0;x<5;x++) for (let y=0;y<5;y++) {
   byId("intersections").append(point);
 }
 byId("play").onclick = () => {
+  cancelSeek();
   if (timer!==null) return jump(index);
   if (index===frames.length-1) show(0);
+  startPlayback();
+};
+function startPlayback() {
   timer=setInterval(()=>show(index+1),1000);
   appearance();
+}
+function buildLandmarks() {
+  const links = byId("landmarks"), ticks = byId("ticks");
+  links.replaceChildren();
+  ticks.replaceChildren();
+  frames.forEach((frame,i) => {
+    if (!frame.command && !(i>0 && frames[i-1].state!==frame.state &&
+        (frame.state==="uncertain" || (frame.state==="dropout" && scene==="dropout")))) return;
+    const label = names[frame.command] || (frame.state==="dropout" ? "断流" : "暂不执行");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.value = String(i+1);
+    button.setAttribute("data-step",button.value);
+    button.setAttribute("aria-label","跳到第 "+(i+1)+" 步 · "+label);
+    button.textContent = (i+1)+" · "+label;
+    button.onclick = () => jump(i);
+    const tick = document.createElement("i");
+    tick.style.setProperty("--at",i/(frames.length-1)*100+"%");
+    if (!frame.command) tick.className = button.className = "warn";
+    links.append(button);
+    ticks.append(tick);
+  });
+}
+byId("compare").onclick = () => {
+  comparing = !comparing;
+  put("compare","aria-pressed",comparing);
+  byId("trial-note").hidden = !comparing;
+  write("readout",comparing ? comparison : "");
+  write("compare-label", comparing ? "收起对比" : "对比得分线 1");
 };
-function jump(target) { stopTimer(); show(target); }
+document.addEventListener("keydown", event => {
+  if (event.target!==document.body || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key===" " || event.code==="Space") {
+    event.preventDefault();
+    if (!event.repeat) byId("play").onclick();
+  } else if (event.key==="ArrowLeft" || event.key==="ArrowRight") {
+    event.preventDefault();
+    jump(index+(event.key==="ArrowLeft" ? -1 : 1));
+  }
+});
+function jump(target) { cancelSeek(); stopTimer(); show(target); }
 byId("prev").onclick = () => jump(index-1);
 byId("next").onclick = () => jump(index+1);
 byId("reset").onclick = () => jump(0);
+const cancelSeek = bindRangeTouch(byId("slider"), () => index+1, () => {
+  const start = index, playing = timer!==null;
+  stopTimer();
+  return {
+    show: step => show(step-1,false,false),
+    cancel() {
+      if (playing && !document.hidden) startPlayback();
+      show(start,false,false);
+    }
+  };
+});
 // A drag can produce dozens of input events. Only its final value belongs in history.
 byId("slider").oninput = event => {
   stopTimer();
@@ -471,7 +707,11 @@ byId("slider").onkeyup = byId("slider").onblur = () => {
 };
 byId("scenario").onchange = () => setup(mode);
 for (const id of ["reader","grid"]) byId(id).onclick = ()=> { if(id!==mode) setup(id); };
-document.addEventListener("visibilitychange",()=> { if(document.hidden && timer!==null) jump(index); });
+document.addEventListener("visibilitychange",()=> {
+  if (!document.hidden) return;
+  cancelSeek();
+  if (timer!==null) jump(index);
+});
 write("version","MyNur-DSH  " + payload.version);
 // Keep only a validated position, never the playing state.
 let saved;

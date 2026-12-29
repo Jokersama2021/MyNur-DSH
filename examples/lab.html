@@ -8,10 +8,10 @@
 <style>
 :root {
   color-scheme:light;
-  --paper:#f7f9f7; --surface:#fff; --ink:#172e2b; --sub:#516863; --line:#d5e0dc;
-  --brand:#11624f; --mint:#e1f2eb; --track:#d6e1de; --muted:#9cafa9;
+  --paper:#f3f7f5; --surface:#fff; --ink:#102f33; --sub:#526b6b; --line:#d6e3df;
+  --brand:#086957; --mint:#e3f4ec; --track:#d6e1de; --muted:#9cafa9;
   --warn:#9b4714; --focus:#006ec7;
-  font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  font:16px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
   color:var(--ink); background:var(--paper); font-variant-numeric:tabular-nums
 }
 * { box-sizing:border-box }
@@ -28,29 +28,30 @@ svg { width:20px; height:20px; stroke:currentColor; stroke-width:1.8; stroke-lin
 a { color:var(--brand); text-underline-offset:4px }
 :focus-visible { outline:3px solid var(--focus); outline-offset:3px }
 [hidden] { display:none!important }
-.wrap { width:min(1280px,92%); margin-inline:auto }
+.wrap { width:min(1320px,93%); margin-inline:auto }
 .row { display:flex; align-items:center; justify-content:space-between; gap:10px }
 header { border-bottom:1px solid var(--line); background:var(--surface) }
-header .row.wrap { padding-block:18px }
-h1 { display:flex; align-items:center; gap:18px; font-size:19px; font-weight:660; white-space:nowrap }
+header .row.wrap { padding-block:14px; flex-wrap:wrap }
+h1 { display:flex; align-items:center; gap:16px; font-size:18px; font-weight:660; white-space:nowrap }
 .mark { font:600 28px/1 Georgia,"Times New Roman",serif; letter-spacing:-1.25px;
   display:inline-flex; align-items:center; gap:7px; color:var(--brand) }
-.mark svg { width:34px; height:34px }
+.mark svg { width:32px; height:32px }
+.mark::after { content:""; height:24px; width:1px; margin-left:9px; background:#cbdad6 }
 .actions { gap:22px }
 .files { display:flex; gap:10px }
 #reopen,#cancel { padding-inline:13px; background:var(--surface); border:1px solid #b8c9c3;
   font-size:15px; color:var(--brand); border-radius:10px }
 #reopen:hover,#cancel:hover { background:var(--mint) }
 .origin,.hint { display:inline-flex; gap:7px; align-items:center; font-size:14px; color:var(--sub) }
-#download { background:var(--brand); color:white; padding:0 20px; min-height:45px; font-size:15px; border-radius:10px }
+#download { background:var(--brand); color:white; padding:0 20px; min-height:42px; font-size:15px; border-radius:10px }
 #download:not(:disabled):hover { background:#084e40 }
 /* Finishing an IME edit on blur can enable this button midway through a click. */
 #download:disabled { pointer-events:none }
-main { padding-block:clamp(18px,2.3vw,36px); display:grid; align-items:start;
-  grid-template-columns:minmax(0,1fr) clamp(290px,27vw,356px); gap:clamp(26px,3.2vw,48px) }
+main { padding-block:clamp(18px,1.7vw,26px); display:grid; align-items:start;
+  grid-template-columns:minmax(0,1fr) clamp(318px,28vw,386px); gap:clamp(16px,1.8vw,26px) }
 main > * { min-width:0 }
-.bar { min-height:46px; margin-bottom:17px }
-.tabs { display:flex; align-items:center; gap:5px; padding:4px; border-radius:12px; background:#e6ede9 }
+.bar { min-height:46px; margin-bottom:12px }
+.tabs { display:flex; align-items:center; gap:5px; padding:4px; border-radius:12px; background:#dfebe6 }
 .tabs button { color:var(--sub); padding-inline:17px; min-height:38px; font-size:15px }
 .tabs button[aria-pressed=true] { background:var(--surface); color:var(--brand); box-shadow:0 1px 5px #1132281c }
 .tabs svg { width:22px; height:22px }
@@ -59,22 +60,35 @@ main > * { min-width:0 }
   padding:0 5px 2px; line-height:1.1; border-radius:5px; background:var(--surface) }
 .hint span { margin-left:3px }
 .mobile { display:none }
-.screen { background:#092035; border-radius:18px; overflow:hidden; isolation:isolate }
-iframe { display:block; width:100%; height:clamp(478px,41vw,590px); border:0 }
+.screen { background:#092035; border-radius:16px; overflow:hidden; isolation:isolate; box-shadow:0 3px 12px #102f3310 }
+iframe { display:block; width:100%; height:clamp(458px,min(40vw,100svh - 332px),590px); border:0 }
 iframe:focus-visible { outline-offset:-4px }
-.forecast { margin-top:19px }
+.side,.forecast { background:var(--surface); border:1px solid var(--line);
+  border-radius:16px; box-shadow:0 3px 12px #183d3506 }
+.side { padding:0 clamp(16px,1.6vw,24px) 19px }
+.forecast { margin-top:14px; padding:13px 20px 11px }
 .forecast .row { flex-wrap:wrap; gap:2px 8px }
 h2 { font-size:20px; font-weight:680 }
-.forecast h2 { font-size:15px; font-weight:600 }
+.forecast h2 { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:15px; font-weight:600 }
+.forecast svg,#settings svg { color:var(--brand) }
 .forecast h2 span { color:var(--sub); font-weight:400 }
-#prediction { font-size:14px; font-weight:600; color:var(--brand) }
+#prediction { padding:4px 10px; border-radius:8px; font-size:14px; font-weight:600;
+  background:var(--mint); color:var(--brand) }
+#prediction[data-short=true] { background:#fff3df }
+#compactPrediction { display:none }
 #prediction[data-short=true],#error { color:var(--warn) }
-.graph { margin:12px 0 9px; display:flex; align-items:end; gap:clamp(2px,.35vw,5px);
-  position:relative; height:51px }
+.graph { margin:8px 0; display:flex; align-items:end; gap:clamp(2px,.35vw,5px);
+  position:relative; height:46px }
 .graph i { height:var(--level); flex:1; border-radius:3px 3px 1px 1px; background:var(--muted) }
 .graph i.hit { background:var(--brand) }
 .graph i.gap { height:3px; border-radius:3px; background:var(--track) }
 .graph::after { content:""; position:absolute; inset-inline:0; bottom:var(--cut); border-top:1px dashed #a7551d }
+.change { display:flex; flex-wrap:wrap; font-size:13px; color:var(--sub); gap:3px 18px }
+.change span:last-child { color:var(--ink); font-weight:600 }
+.change i { font-style:normal }
+.change b { font-weight:inherit; margin-left:6px }
+@media(min-width:1340px) { #prediction { order:1 } }
+#compactChange { display:none }
 .graphNote,.fine { font-size:13px; color:var(--sub) }
 .graphNote { display:flex; flex-wrap:wrap; gap:5px 16px; align-items:center }
 .graphNote span { display:inline-flex; align-items:center; gap:6px }
@@ -82,18 +96,23 @@ h2 { font-size:20px; font-weight:680 }
 .graphNote span:nth-child(2)::before { background:var(--muted) }
 .graphNote span:nth-child(3)::before { background:var(--track); height:3px }
 .graphNote span:last-child::before { background:none; border-top:1px dashed #a7551d; width:15px; height:0 }
-.side .bar { border-bottom:1px solid var(--line); margin-bottom:20px }
+#settings { display:flex; align-items:center; gap:9px; font-size:19px }
+#settings svg { width:21px; height:21px }
+.side .bar { border-bottom:1px solid var(--line); margin-bottom:18px; min-height:62px; flex-wrap:wrap }
+#undoReset { padding-inline:9px; background:var(--mint); color:var(--brand); font-size:14px }
+.side .bar:has(#undoReset:not([hidden])) svg { display:none }
+.side .bar:has(#undoReset:not([hidden])) #reset { margin:0 0 0 auto; padding:0 }
 #reset { color:var(--sub); font-size:14px; padding-inline:7px; margin-right:-7px; font-weight:500 }
 #reset svg { width:17px; height:17px }
-.settings { display:grid; gap:22px }
+.settings { display:grid; grid-template-columns:minmax(0,1fr); gap:18px }
 .field,legend { font-size:15px; font-weight:600 }
-#title { display:block; width:100%; padding:11px 13px; font-size:17px;
+#title { display:block; width:100%; padding:10px 13px; font-size:16px;
   border:1px solid #b8c9c3; border-radius:9px; background:var(--surface); margin-top:8px }
 #title[aria-invalid=true] { border-color:var(--warn) }
 #error { margin-top:7px; font-size:14px }
 fieldset,legend { padding:0; border:0; min-width:0 }
 .themes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:9px }
-.themes button { padding:6px 10px; min-height:61px; border:1px solid var(--line); background:var(--surface);
+.themes button { padding:6px 10px; min-height:55px; border:1px solid var(--line); background:var(--surface);
   justify-content:start; font-size:15px; font-weight:540; gap:9px; border-radius:10px }
 .themes button[aria-pressed=true] { background:var(--mint); color:var(--brand); border:1px solid var(--brand) }
 .themes .check { width:16px; height:16px; margin-left:auto; stroke-width:2.5 }
@@ -106,26 +125,29 @@ fieldset,legend { padding:0; border:0; min-width:0 }
   clip-path:polygon(0 84%,30% 58%,46% 74%,75% 48%,100% 62%,100% 100%,0 100%) }
 .sample.dusk { background:linear-gradient(#573768,#ef827f 48%,#ffd798 72%) }
 .sample.dusk::after { background:#652f50 }
-.stepper { display:flex; align-items:center; border:1px solid var(--line);
+.stepper { display:flex; max-width:100%; align-items:center; border:1px solid var(--line);
   border-radius:10px; background:var(--surface) }
 .stepper button { width:42px; color:var(--brand) }
 .stepper svg { width:17px; height:17px; stroke-width:2.2 }
+.goalRow { flex-wrap:wrap; border-top:1px solid var(--line); padding-top:18px }
 #goal { min-width:66px; text-align:center; font-weight:650; font-size:17px }
-#percent { font-size:19px; font-weight:680; color:var(--brand) }
+#percent { font-size:22px; line-height:1.3; font-weight:680; color:var(--brand) }
 #threshold { display:block; margin:1px 0 0; width:100%; cursor:pointer; height:38px; accent-color:var(--brand) }
 .endpoints { margin-top:-5px }
 .explain { margin-top:6px; font-size:14px; line-height:1.65; color:var(--sub) }
 #advice { white-space:pre-line; color:var(--warn) }
 #advice:empty { display:none }
-.foot { border-top:1px solid var(--line); padding-top:16px; color:var(--sub); font-size:14px; line-height:1.65 }
+.foot { display:flex; gap:9px; padding:12px; border-radius:10px; font-size:13px; line-height:1.65;
+  background:var(--paper); color:var(--sub); overflow-wrap:anywhere }
+.foot svg { margin-top:2px; height:17px; width:17px; color:var(--brand) }
 #notice { overflow-wrap:anywhere; color:var(--brand); font-size:14px; font-weight:500 }
-#notice:not(:empty) { margin-top:-5px; padding-bottom:12px }
-#notice[data-error=true] { color:var(--warn) }
+#notice:not(:empty) { margin-bottom:10px; padding:8px 12px; background:var(--mint); border-radius:9px }
+#notice[data-error=true] { color:var(--warn); background:#fff3df }
 dialog { margin:auto; width:min(92%,410px); padding:22px; border:0; border-radius:16px; color:var(--ink);
   max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px) }
 dialog[open] { display:flex; flex-direction:column; gap:16px }
 dialog::backdrop { background:#0c23297a }
-dialog h2 { font-size:20px; line-height:1.4 }
+dialog h2 { font-size:20px; line-height:1.4; word-break:keep-all; overflow-wrap:anywhere }
 #question { overflow:auto; overscroll-behavior:contain; font-size:15px; color:var(--sub); overflow-wrap:anywhere }
 #compare { display:grid; gap:4px }
 #compare p { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; color:var(--ink) }
@@ -135,8 +157,19 @@ dialog h2 { font-size:20px; line-height:1.4 }
 #compare:not([hidden]) + #draft-summary:not(:empty) { margin-top:12px }
 dialog form { display:flex; gap:10px; justify-content:end; flex:none }
 #replace { background:var(--brand); color:white; padding-inline:14px; font-size:15px }
-@media (forced-colors:active) { #replace { border:1px solid ButtonText } }
-@media(max-width:380px) { dialog { padding:17px } }
+@media (forced-colors:active) {
+  #replace,#download,#back { border:1px solid ButtonText }
+  button[aria-pressed=true] { outline:2px solid Highlight; outline-offset:-3px }
+  button[aria-pressed=true]:focus-visible { outline:3px double ButtonText; outline-offset:2px }
+  .sample { display:none }
+  .graph,.graphNote { --brand:Highlight; --muted:CanvasText; --track:GrayText }
+  .graph i,.graph::after,.graphNote span::before { forced-color-adjust:none }
+  .graph::after,.graphNote span:last-child::before { border-color:CanvasText }
+}
+@media(max-width:380px) {
+  dialog { padding:17px }
+  #cancel,#replace { padding-inline:7px }
+}
 @media(max-height:430px) {
   :root { scroll-padding-top:8px }
   dialog { width:min(94%,530px); padding:12px 18px }
@@ -147,28 +180,46 @@ noscript { display:block; text-align:center; padding:20px }
 @media(max-width:1050px) {
   .wrap { width:95% }
   .tabs button { padding-inline:13px }
+  .side { padding-inline:16px }
   .hint { font-size:13px }
-  .settings { gap:18px }
+}
+@media(min-width:890px) {
+  .side { align-self:stretch; display:flex; flex-direction:column }
+  .settings { flex:1; grid-template-rows:auto auto auto auto 1fr; gap:clamp(18px,2.8vh,28px) }
+  .foot { align-self:end }
 }
 /* A wrapped download notice can fill a short viewport at large text sizes. */
 @media(max-width:889px) and (min-height:431px) {
   :root { scroll-padding-top:var(--header-offset,77px) }
-  header { position:sticky; top:0; z-index:2 }
+  header:not(.tall) { position:sticky; top:0; z-index:2 }
 }
 @media(max-width:889px) {
   .wrap { max-width:770px; width:92% }
   main { grid-template-columns:minmax(0,1fr); gap:24px; padding-block:16px 26px }
   .hint { display:none }
-  .mobile { display:inline-flex; min-height:42px; align-items:center; font-size:14px }
+  .mobile { display:inline-flex; min-height:42px; align-items:center; font-size:14px; gap:5px;
+    padding-inline:10px; color:var(--brand); background:var(--surface); border:1px solid #bfd4cc;
+    font-weight:600; border-radius:10px; text-decoration:none }
+  .mobile svg { height:17px; width:17px }
+  #back { justify-content:center; background:var(--brand); color:white; grid-column:1/-1; border:0 }
+  /* Leave the prediction in view while tabbing through the controls. */
+  .stepper button { scroll-margin-bottom:240px }
+  #threshold { scroll-margin-bottom:155px }
+  .themes button { scroll-margin-block:7px }
+  #compactPrediction { display:block; background:var(--mint); color:var(--brand);
+    padding:9px 12px; border-radius:9px; margin-top:10px; font-size:14px; font-weight:600 }
+  #compactPrediction[data-short=true] { background:#fff3df; color:var(--warn) }
+  #compactChange { display:grid; grid-template-columns:minmax(0,1fr); margin-top:8px; font-size:14px }
+  #compactChange span { display:flex; flex-wrap:wrap; justify-content:space-between }
+  #change { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .settings { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px 24px }
   .foot { grid-column:1/-1 }
-  .foot .mobile { font-weight:600; margin-top:6px }
   .bar { margin-bottom:12px }
   header .row.wrap { padding-block:13px }
   .origin { font-size:13px }
   .actions { gap:12px }
   iframe { height:465px }
-  .forecast { margin-top:14px }
+  .forecast { margin-top:12px; padding:12px 15px }
   .graph { height:38px }
   .side .bar { margin-bottom:16px }
 }
@@ -192,12 +243,16 @@ noscript { display:block; text-align:center; padding:20px }
   .forecast h2 { font-size:14px }
   .graphNote { gap:5px 11px; font-size:12px }
   .graph { height:34px }
-  .side .bar { min-height:42px }
-  .mobile.origin { display:flex; font-size:13px; justify-content:center; gap:6px; margin-bottom:8px; min-height:0 }
+  .side .bar { min-height:56px }
+  .forecast .row { gap:8px }
+  .settings { gap:16px }
+  .goalRow { padding-top:16px }
+  .mobile.origin { display:flex; font-size:13px; justify-content:center; gap:6px; margin-bottom:8px; min-height:0; color:var(--sub); font-weight:400; background:none; border:0 }
   .mobile.origin svg { height:16px; width:16px }
 }
 @media(max-width:480px) {
   .mark { font-size:0; gap:0 }
+  .mark::after { display:none }
   h1 { gap:6px }
   #reopen,#download { padding-inline:9px; gap:5px }
 }
@@ -207,17 +262,70 @@ noscript { display:block; text-align:center; padding:20px }
 @media(min-width:681px) { .mobile.origin { display:none } }
 @media(max-width:360px) {
   .screen { margin-inline:-4.345%; border-radius:0 }
+  .mobile[href="#edit"] svg,.themes .check { display:none }
+  .mobile[href="#edit"] { padding-inline:7px }
+  .themes button { padding-inline:7px; gap:6px }
   .tabs button { gap:5px; padding-inline:8px }
   #download { padding-inline:10px; gap:5px }
   h1 { gap:8px; font-size:15px }
 }
 @media(prefers-reduced-motion:reduce) { button:not(:disabled):active { translate:none } }
+.trail { display:flex; align-items:center; gap:15px; min-width:0 }
+#return-lesson { display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  color:var(--brand); background:var(--surface); border:1px solid var(--line); border-radius:10px;
+  padding:6px 11px; min-height:42px; font-weight:600; font-size:14px; line-height:1.4; white-space:nowrap; flex:none }
+#return-lesson svg { width:18px; height:18px }
+#return-lesson:hover { background:var(--mint); border-color:var(--brand) }
+@media(max-width:890px) {
+  .trail { gap:9px }
+  #return-lesson { width:42px; padding-inline:0 }
+  #return-lesson span { display:none }
+}
+@media(max-width:560px) {
+  .trail { gap:6px }
+  #return-lesson:not([hidden]) + h1 .mark { display:none }
+}
+@media(max-width:990px) {
+  header:has(#return-lesson:not([hidden])) .origin { display:none }
+}
+@media(max-width:380px) {
+  header:has(#return-lesson:not([hidden])) .files button { padding-inline:7px }
+}
+@media(prefers-color-scheme:dark) and (forced-colors:none) {
+  :root {
+    color-scheme:dark;
+    --paper:#0c1d20; --surface:#142b2c; --ink:#f2faf6; --sub:#b4ceca; --line:#365654;
+    --brand:#81e2bd; --mint:#1a4239; --track:#587d7b; --muted:#88a8a7;
+    --warn:#ffd79a; --focus:#91cdff; --control:#648984;
+  }
+  .mark::after { background:var(--line) }
+  .tabs { background:#193335 }
+  .tabs button[aria-pressed=true] { color:var(--ink); background:#235747; box-shadow:inset 0 0 0 1px #569881 }
+  #reopen,#cancel,#return-lesson,.mobile,.stepper,.themes button[aria-pressed=false] { border-color:var(--control) }
+  #title { background:var(--paper); caret-color:var(--brand) }
+  #title[aria-invalid=false] { border-color:var(--control) }
+  #title::placeholder { color:#9bbab6 }
+  #threshold:focus-visible { outline-offset:-2px; border-radius:8px }
+  #download,#back,#replace { background:#96e8c9; color:#082f29 }
+  #download:not(:disabled):hover,#back:hover,#replace:hover { background:#bbf8df }
+  #download:disabled { opacity:1; background:#304d4c; color:#a4bfbb }
+  #prediction[data-short=true],#compactPrediction[data-short=true],#notice[data-error=true] { background:#473522 }
+  .graph::after,.graphNote span:last-child::before { border-color:#ffc766 }
+  dialog { background:var(--surface); box-shadow:0 0 0 1px var(--control),0 18px 48px #0005 }
+  dialog::backdrop { background:#020e12b8 }
+}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap row">
-    <h1><span class="mark"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="27" r="2"/></svg>MyNur</span>作品工坊</h1>
+    <div class="trail">
+      <button type="button" id="return-lesson" hidden aria-label="返回体验课" title="返回体验课">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7 7-7-7 7-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>返回体验课</span>
+      </button>
+      <h1><span class="mark"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="27" r="2"/></svg>MyNur</span>作品工坊</h1>
+    </div>
     <div class="row actions">
       <span class="origin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2.4-7L13 20l2.8-11 2 5H22"/></svg>合成信号 · 离线运行</span>
       <div class="files">
@@ -229,7 +337,7 @@ noscript { display:block; text-align:center; padding:20px }
   </div>
   <p class="wrap" id="notice" role="status"></p>
 </header>
-<noscript>需要允许本地网页运行 JavaScript 才能编辑和试玩。</noscript>
+<noscript>本页暂时无法编辑或试玩。若文件在压缩包里，请先解压。用已启用 JavaScript 的浏览器打开工坊 HTML 文件。</noscript>
 <main class="wrap">
   <section aria-label="作品试玩" id="play">
     <div class="row bar">
@@ -238,15 +346,16 @@ noscript { display:block; text-align:center; padding:20px }
         <button data-game="racer" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v-6l3-5h12l3 5v6H3Zm0-6h18M6 14h2m8 0h2M5 17v2m14-2v2"/></svg>逐光飞车</button>
       </div>
       <p class="hint"><kbd>←</kbd><kbd>→</kbd><span id="steer">转动灯光</span></p>
-      <a class="mobile" href="#edit">改设置</a>
+      <a class="mobile" href="#edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m5 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>改设置</a>
     </div>
     <p class="mobile origin">合成信号 · 离线运行</p>
     <!-- The lighthouse instructions use a dialog form. CSP still forbids submissions. -->
     <div class="screen"><iframe id="game" title="作品试玩" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe></div>
     <div class="forecast">
       <div class="row">
-        <h2><b id="scenarioName">综合演示</b> <span>· 36 秒合成信号</span></h2>
+        <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m5 10V4m6 15v-6m5 6V7"/></svg><b id="scenarioName">综合演示</b> <span>· 36 秒合成信号</span></h2>
         <p id="prediction" role="status"></p>
+        <p id="change" class="change" hidden><span><i></i> <b></b></span> <span><i></i> <b></b></span></p>
       </div>
       <div class="graph" id="graph" aria-hidden="true"></div>
       <p class="graphNote"><span>达标</span><span>未达标</span><span>无分数</span><span>得星门槛</span></p>
@@ -254,8 +363,9 @@ noscript { display:block; text-align:center; padding:20px }
   </section>
   <section class="side" aria-labelledby="settings" id="edit">
     <div class="bar row">
-      <h2 id="settings">作品设置</h2>
+      <h2 id="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m5 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>作品设置</h2>
       <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>恢复默认</button>
+      <button id="undoReset" aria-label="撤销恢复默认" hidden>撤销</button>
     </div>
     <div class="settings">
       <div>
@@ -270,11 +380,11 @@ noscript { display:block; text-align:center; padding:20px }
           <button data-palette="sunset" aria-pressed="false"><span class="sample dusk" aria-hidden="true"></span>晚霞<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
         </div>
       </fieldset>
-      <div class="row">
+      <div class="row goalRow">
         <span class="field" id="goalLabel">通关目标</span>
         <div class="stepper" role="group" aria-labelledby="goalLabel">
           <button id="minus" aria-label="少一颗星"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
-          <output id="goal" aria-labelledby="goalLabel"></output>
+          <output id="goal" tabindex="-1" aria-labelledby="goalLabel"></output>
           <button id="plus" aria-label="多一颗星"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></button>
         </div>
       </div>
@@ -282,12 +392,15 @@ noscript { display:block; text-align:center; padding:20px }
         <div class="row"><label class="field" for="threshold">得星门槛</label><output id="percent" for="threshold"></output></div>
         <input id="threshold" autocomplete="off" type="range" min="0" max="100" step="1" value="60" aria-describedby="advice rule">
         <div class="row fine endpoints"><span>0%</span><span>100%</span></div>
+        <p id="compactPrediction" aria-hidden="true"></p>
+        <p id="compactChange" class="change" aria-hidden="true" hidden><span><i></i> <b></b></span> <span><i></i> <b></b></span></p>
         <p id="advice" class="explain"></p>
         <p id="rule" class="explain">每秒看一次合成分数，达到门槛就得 1 星。没有分数时不计星。</p>
       </div>
+      <a class="mobile" id="back" href="#play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V3M5 10l7-7 7 7"/></svg>返回试玩</a>
       <div class="foot">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18m0 8v5m0-9v.5"/></svg>
         <p>改设置会重新开局。点「打开作品」可选下载的游戏或项目里的 index.html。草稿不会自动保存。刷新或离开前，请分别下载改过的游戏，并在下载列表确认完成。</p>
-        <a class="mobile" href="#play">返回试玩</a>
       </div>
     </div>
   </section>
@@ -311,6 +424,8 @@ noscript { display:block; text-align:center; padding:20px }
 <script type="application/json" id="lab-data">__MYNUR_LAB__</script>
 <script>
 'use strict';
+/* __MYNUR_LESSON_RETURN__ */
+/* __MYNUR_RANGE_TOUCH__ */
 (() => {
   const byId = id => document.getElementById(id);
   const games = JSON.parse(byId('lab-data').textContent);
@@ -322,11 +437,15 @@ noscript { display:block; text-align:center; padding:20px }
   // The sticky header can grow by several lines after a download or an error.
   const header = document.querySelector('header');
   function offsetHeader() {
-    const offset = Math.ceil(header.getBoundingClientRect().height) + 10;
-    document.documentElement.style.setProperty('--header-offset', offset + 'px');
+    // Let a long status message scroll with the page instead of covering the editor.
+    const height = Math.ceil(header.getBoundingClientRect().height);
+    const tall = height > window.innerHeight * .4;
+    header.classList.toggle('tall', tall);
+    document.documentElement.style.setProperty('--header-offset', (tall ? 8 : height + 10) + 'px');
   }
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(offsetHeader).observe(header);
+    window.addEventListener('resize', offsetHeader);
   }
   // A keyboard jump may precede the first resize callback after a notice.
   for (const link of document.querySelectorAll('a.mobile')) link.addEventListener('click', offsetHeader);
@@ -341,10 +460,8 @@ noscript { display:block; text-align:center; padding:20px }
     game.draft = {...game.original};
   }
   let key = 'lighthouse', timer, current = '', openRequest = 0;
-  const tape = games[key].data.scenarios.mixed;
-  const bars = tape.map(step => {
+  const bars = games[key].data.scenarios.mixed.map(() => {
     const bar = document.createElement('i');
-    bar.style.setProperty('--level', (step.score * 100) + '%');
     graph.append(bar);
     return bar;
   });
@@ -373,6 +490,14 @@ noscript { display:block; text-align:center; padding:20px }
     // Old exports with an invisible title may be reopened for repair, never redownloaded as-is.
     return Boolean(value.trim()) && Array.from(value).length <= 32 && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value)
       && (mode === 'reopen' || /[^\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Mark}\u2800]/u.test(value));
+  }
+
+  function titleProblem(value, length) {
+    if (!value.trim()) return '请输入作品标题，不能只写空格。';
+    if (value.includes('\u200d')) return '标题含隐藏连接符，请换用单个表情或文字。';
+    if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value)) return '标题含隐藏或控制字符，请删除后重试。';
+    if (length > 32) return '标题超出 ' + (length - 32) + ' 个字符，请缩短到 32 个以内。';
+    return '请在标题中加入可见的文字或符号。';
   }
 
   function readWork(games, text, filename = '') {
@@ -483,7 +608,23 @@ noscript { display:block; text-align:center; padding:20px }
     lighthouse:{mixed:'综合演示', steady:'稳定信号', poor_quality:'质量较差', dropout:'中途断流'}
   };
 
+  function compareRules(original, config, tape, current) {
+    const same = original.goal === config.goal && original.threshold === config.threshold;
+    const before = same ? null : forecast(tape, original.threshold, original.goal);
+    const show = (row, label, item, result) => {
+      setText(row.firstElementChild, same ? '' : label + '　' + Math.round(item.threshold * 100) + '% · ' + item.goal + ' 星');
+      setText(row.lastElementChild, same ? '' : result.at ? '第 ' + result.at + ' 秒集齐' : '最多 ' + result.stars + ' 星');
+    };
+    for (const id of ['change', 'compactChange']) {
+      const note = byId(id);
+      if (note.hidden !== same) note.hidden = same;
+      show(note.firstElementChild, '原来', original, before);
+      show(note.lastElementChild, '现在', config, current);
+    }
+  }
+
   function predict(config) {
+    const tape = games[key].data.scenarios.mixed;
     const {hits, at, stars} = forecast(tape, config.threshold, config.goal);
     tape.forEach((frame, index) => {
       bars[index].className = hits.includes(frame) ? 'hit' : frame.score === null ? 'gap' : '';
@@ -496,6 +637,10 @@ noscript { display:block; text-align:center; padding:20px }
     if (prediction.dataset.short !== String(!at)) prediction.dataset.short = String(!at);
     setText(prediction, at ? '预计第 ' + at + ' 秒集齐 ' + config.goal + ' 星'
       : '最多 ' + stars + ' 星，' + (limit === null ? '请减少目标星数' : '门槛调至 ' + limit + '% 或更低'));
+    compareRules(games[key].original, config, tape, {at, stars});
+    const compact = byId('compactPrediction');
+    setText(compact, names.mixed + ' · ' + prediction.textContent);
+    if (compact.dataset.short !== prediction.dataset.short) compact.dataset.short = prediction.dataset.short;
   }
 
   // Starting a download cannot tell us whether the browser saved the file.
@@ -513,29 +658,38 @@ noscript { display:block; text-align:center; padding:20px }
     leaveGuard = changed;
   }
 
-  function refresh(delay = 0) {
+  const undoReset = byId('undoReset');
+  function refresh(delay = 0, adjustingRules = false) {
     // Editing, changing templates or saving takes precedence over a slow file read.
     ++openRequest;
     clearTimeout(timer);
     updateLeaveGuard();
     const game = games[key], config = game.draft;
+    // A reset is reversible until this draft changes or is replaced.
+    if (game.beforeReset && JSON.stringify(config) !== JSON.stringify(game.original)) game.beforeReset = null;
+    undoReset.hidden = !game.beforeReset;
     const length = Array.from(config.title).length;
     const valid = validTitle(config.title);
     setText(byId('count'), length + ' / 32');
     if (title.getAttribute('aria-invalid') !== String(!valid)) title.setAttribute('aria-invalid', String(!valid));
     const error = byId('error');
     if (error.hidden !== valid) error.hidden = valid;
-    setText(error, valid ? '' : '请写 1–32 个可见字符。试玩暂用上一次有效标题。');
+    setText(error, valid ? '' : titleProblem(config.title, length) + '试玩暂用上一次有效标题。');
     download.disabled = composingTitle || !valid;
-    message('');
+    // Keep the stepper and slider under the pointer across consecutive adjustments.
+    if (!adjustingRules) message('');
     for (const button of palettes) button.setAttribute('aria-pressed', String(button.dataset.palette === config.palette));
-    setText(byId('goal'), config.goal + ' 星');
+    const goal = byId('goal');
+    setText(goal, config.goal + ' 星');
+    // Keep focus off the opposite button when a held key reaches either limit.
+    if ((config.goal === 1 && document.activeElement === byId('minus')) ||
+        (config.goal === 20 && document.activeElement === byId('plus'))) {
+      goal.focus({preventScroll:true});
+      goal.scrollIntoView({block:'nearest'});
+    }
     byId('minus').disabled = config.goal <= 1;
     byId('plus').disabled = config.goal >= 20;
-    const percent = threshold.value + '%';
-    setText(byId('percent'), percent);
-    if (threshold.getAttribute('aria-valuetext') !== percent) threshold.setAttribute('aria-valuetext', percent);
-    predict(config);
+    showRules(config);
     if (valid) game.lastTitle = config.title;
     const shown = {...config, title:game.lastTitle ?? game.data.config.title};
     const next = compose(game, shown);
@@ -558,10 +712,14 @@ noscript { display:block; text-align:center; padding:20px }
   }
 
   function select(next) {
+    cancelTrack();
     // A late compositionend must not write into the newly selected draft.
     composingTitle = false;
     key = next;
     for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.game === key));
+    games[key].data.scenarios.mixed.forEach((frame, index) => {
+      bars[index].style.setProperty('--level', (frame.score * 100) + '%');
+    });
     const config = games[key].draft;
     title.value = config.title;
     threshold.value = Math.round(config.threshold * 100);
@@ -605,16 +763,30 @@ noscript { display:block; text-align:center; padding:20px }
   title.addEventListener('change', () => {
     if (!composingTitle) refresh();
   });
+  byId('goal').addEventListener('keydown', event => {
+    if (event.key === ' ' && !event.altKey && !event.ctrlKey && !event.metaKey) event.preventDefault();
+  });
   for (const [id, delta] of [['minus', -1], ['plus', 1]]) byId(id).addEventListener('click', () => {
     const config = games[key].draft;
     config.goal = Math.max(1, Math.min(20, config.goal + delta));
-    refresh();
+    refresh(0, true);
   });
+  function showRules(config) {
+    const percent = Math.round(config.threshold * 100) + '%';
+    setText(byId('percent'), percent);
+    if (threshold.getAttribute('aria-valuetext') !== percent) threshold.setAttribute('aria-valuetext', percent);
+    predict(config);
+  }
+  // Don't replace the running game or invalidate reset undo until release.
+  const cancelTrack = bindRangeTouch(threshold, () => Math.round(games[key].draft.threshold * 100), () => ({
+    show: value => showRules({...games[key].draft, threshold:value / 100}),
+    cancel: () => showRules(games[key].draft)
+  }));
   threshold.addEventListener('input', () => {
     games[key].draft.threshold = threshold.valueAsNumber / 100;
-    refresh(110);
+    refresh(110, true);
   });
-  threshold.addEventListener('change', () => refresh());
+  threshold.addEventListener('change', () => refresh(0, true));
   function nearestPercent(level) {
     // Compare against the midpoint in signal units: 0.145 * 100 falls just below 14.5.
     const lower = Math.floor(level * 100);
@@ -641,10 +813,18 @@ noscript { display:block; text-align:center; padding:20px }
     const originalLevel = config.threshold;
     if (convert) config = {...config, threshold:percent / 100};
     const apply = () => {
+      if (!reset) game.beforeReset = null;
+      else if (draft !== JSON.stringify(config) || draft !== JSON.stringify(game.original)) {
+        game.beforeReset = {original:game.original, draft:game.draft, lastTitle:game.lastTitle};
+      }
       game.original = config;
       game.draft = {...config};
       game.lastTitle = game.data.config.title;
       select(next);
+      if (reset) {
+        if (confirm.open) confirm.addEventListener('close', focusReset, {once:true});
+        else focusReset();
+      }
       if (!validTitle(config.title)) message('已打开旧版作品。请先补上可见标题，再下载新作品。', true);
       else if (convert) message('已复制「' + config.title + '」，门槛从 ' + precisePercent(originalLevel)
         + ' 取整为 ' + percent + '%。原项目不变。要保留副本，请下载作品。');
@@ -658,8 +838,11 @@ noscript { display:block; text-align:center; padding:20px }
       validTitle(item.title) ? '「' + item.title + '」' : '标题需修改',
       Math.round(item.threshold * 100) + '%', item.goal + ' 星', item.palette === 'aurora' ? '极光' : '晚霞'
     ].join(' · ');
+    // Both games can have the same title. Keep the destination above the scrolling details.
+    const target = key === next ? '' : next === 'racer' ? '飞车' : '灯塔';
     byId('confirm-title').textContent = convert
-      ? '用 ' + percent + (unsaved ? '% 替换草稿？' : '% 继续编辑？') : '替换这份草稿？';
+      ? '用 ' + percent + '% ' + (unsaved ? '替换' + target + '草稿？' : '继续编辑' + target + '？')
+      : '替换' + (target || '这份') + '草稿？';
     byId('compare').hidden = !convert;
     if (convert) {
       byId('trial').textContent = scenarioNames[next].mixed + ' · 目标 ' + config.goal + ' 星';
@@ -694,6 +877,22 @@ noscript { display:block; text-align:center; padding:20px }
     };
   }
 
+  function focusReset() {
+    offsetHeader();
+    const reset = byId('reset');
+    reset.focus();
+    reset.scrollIntoView({block:'nearest'});
+  }
+
+  undoReset.addEventListener('click', () => {
+    const game = games[key];
+    if (!game.beforeReset) return;
+    Object.assign(game, game.beforeReset);
+    game.beforeReset = null;
+    select(key);
+    message('已恢复重置前的设置。');
+    focusReset();
+  });
   byId('reset').addEventListener('click', () => {
     ++openRequest;
     replaceDraft(key, games[key].data.config, {reset:true});
@@ -756,10 +955,10 @@ noscript { display:block; text-align:center; padding:20px }
       link.remove();
     }
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    message('仅下载当前游戏，建议文件名 ' + link.download + '。请在下载列表按实际保存名确认完成。若已取消或被拦截，可重新下载，别覆盖原件。');
+    message('仅下载当前游戏，以点击下载时的设置为准。建议文件名 ' + link.download + '。请在下载列表按实际保存名确认完成。若已取消或被拦截，可重新下载，别覆盖原件。');
   });
   select(key);
-  if (lesson) message('已带入课堂设置。两款游戏都是 5 星、' + lesson[1] + '%，试试只改一个条件。');
+  if (lesson) message('课堂起点为 5 星、' + lesson[1] + '%。试试只改一个条件。');
 })();
 </script>
 </body>

@@ -27,12 +27,36 @@ def script_hash(page):
     return f"'sha256-{digest}'"
 
 
+def _inline(template, marker, filename):
+    program = (ROOT / "examples" / filename).read_text(encoding="utf-8").rstrip()
+    if not program or "</script" in program.lower():
+        raise ValueError(f"Invalid classroom script: {filename}")
+    return template.replace(marker, program)
+
+
+def with_range_touch(template):
+    """Share native slider gestures across the three offline classroom pages."""
+    marker = "/* __MYNUR_RANGE_TOUCH__ */"
+    if template.count(marker) != 1:
+        raise ValueError("Expected one range gesture marker")
+    return _inline(template, marker, "range-touch.js")
+
+
+def with_lesson_return(template):
+    """Inline the same optional return behavior in the editor and the player."""
+    marker = "/* __MYNUR_LESSON_RETURN__ */"
+    if template.count(marker) != 1:
+        raise ValueError("Expected one classroom navigation marker")
+    return _inline(template, marker, "lesson-return.js")
+
+
 def build_lab():
     from projects import _LEVEL_PLACES, _config, _level_edits, _payload, _project_id, _template
 
     shell = (ROOT / "examples" / "lab.html").read_text(encoding="utf-8")
     if shell.count("__MYNUR_PROGRAMS__") != 1 or shell.count("__MYNUR_LAB__") != 1:
         raise ValueError("Expected one CSP placeholder and one data placeholder")
+    shell = with_range_touch(with_lesson_return(shell))
     hashes = [script_hash(shell)]
     games = {}
     for name in ("lighthouse", "racer"):

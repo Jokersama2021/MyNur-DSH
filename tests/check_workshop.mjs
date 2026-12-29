@@ -74,17 +74,80 @@ try {
 
   // The last question uses 0% but carries the earned 81% to the workshop.
   await page.goto(local('00-Start.html'));
-  for (const id of ['minus','next','minus']) await enter('#' + id);
+  const checkReading = async tick => {
+    const cursor = page.locator('#cursor');
+    assert.equal(await cursor.inputValue(), String(tick));
+    assert.equal(await text('#second'), '第 ' + tick + ' 秒');
+    const spoken = await cursor.getAttribute('aria-valuetext');
+    for (const id of ['second','sample','state','delta']) assert(spoken.includes(await text('#' + id)), id);
+    assert.equal(await page.locator('#prev').isDisabled(), tick === 1);
+    assert.equal(await page.locator('#later').isDisabled(), tick === 36);
+  };
+  await checkReading(26);
+  const chart = page.locator('#columns');
+  await chart.scrollIntoViewIfNeeded();
+  const box = await chart.boundingBox();
+  const atSecond = tick => [box.x + box.width * (tick - 0.5) / 36, box.y + box.height / 2];
+  await page.mouse.click(...atSecond(14));
+  await checkReading(14);
+  await page.mouse.down();
+  await page.mouse.move(...atSecond(22), {steps:4});
+  await checkReading(22); // A drag must update before release, unlike a click.
+  await page.mouse.move(...atSecond(15));
+  await page.mouse.up();
+  await page.mouse.move(...atSecond(26));
+  await checkReading(15);
+  assert.match(await text('#state'), /信号中断/);
+  assert.equal(await text('#delta'), '不计星');
+  assert(await page.locator('#cursor:focus').count());
+  await page.keyboard.press('Home');
+  await checkReading(1);
+  await page.keyboard.press('End');
+  await checkReading(36);
+  await page.keyboard.press('ArrowLeft');
+  await checkReading(35);
+  await page.keyboard.press('ArrowRight');
+  await checkReading(36);
+  // Disabling the focused step button must hand the keyboard back to the range.
+  for (const [edge, inward, button, tick] of [
+    ['Home','ArrowRight','#prev',1], ['End','ArrowLeft','#later',36],
+  ]) {
+    await page.keyboard.press(edge);
+    await page.keyboard.press(inward);
+    await page.locator(button).press('Space');
+    assert(await page.locator('#cursor:focus').count(), button + ' should return focus to the slider');
+    await page.keyboard.press('Space');
+    await checkReading(tick);
+    assert.equal(await text('#threshold'), '85%');
+  }
+  await enter('#locator');
+  await checkReading(26);
+  assert(await page.locator('#cursor:focus').count());
+  assert.equal(await text('#threshold'), '85%');
+  await enter('#minus');
+  assert(await page.locator('[role="status"] #feedback.good').isVisible());
+  assert.match(await text('#state'), /恰好达标/);
+  await enter('#next');
+  assert(await page.locator('#question:focus').count());
+  assert.match(await page.getAttribute('#question', 'aria-describedby'), /\bstepIndex\b/);
+  assert.match(await text('#stepIndex'), /2\s*\/\s*3/);
+  await checkReading(22);
+  await enter('#minus');
   // At second 22 the score is 81.8%. Rounding up would miss the deadline.
-  for (const [level, second] of [[82,23],[81,22],[80,22]]) {
+  for (const [level, second, gap] of [[82,23,'还差 0.2'],[81,22,'高出 0.8'],[80,22,'高出 1.8']]) {
     await enter('#minus');
     assert.equal(await text('#threshold'), level + '%');
+    assert((await text('#delta')).includes(gap));
     assert.equal(await text('#time'), '第 ' + second + ' 秒集齐');
     assert.equal(await page.locator('#next').isVisible(), level === 81);
   }
   assert.equal(await text('#sample'), '81.8%');
   assert.match(await text('#why'), /不超过.*最大整数/);
-  for (const id of ['plus','next','no']) await enter('#' + id);
+  for (const id of ['plus','next','yes']) await enter('#' + id);
+  assert.equal(await page.getAttribute('#yes','aria-pressed'), 'true');
+  assert(await page.locator('#next').isHidden());
+  await checkReading(15);
+  await enter('#no');
   const question = await text('#question');
   const checkAnswer = async () => {
     assert.equal(await text('#question'), question);
@@ -109,6 +172,17 @@ try {
   assert.equal(await page.inputValue('#cursor'), '26');
   assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html');
 
+  const checkChange = async (...lines) => {
+    assert.equal(await page.locator('#compactChange').isVisible(), lines.length > 0);
+    for (const selector of ['#change', '#compactChange']) {
+      const panel = page.locator(selector);
+      if (!lines.length) assert(await panel.isHidden());
+      else {
+        const rows = await panel.locator('span').allTextContents();
+        assert.deepEqual(rows.map(row => row.replace(/\s+/g, ' ')), lines);
+      }
+    }
+  };
   for (const [step, value, second] of [[1,84,26], [2,81,22], [3,81,22]]) {
     await page.goto(local('00-Start.html'));
     assert.equal(await page.getAttribute('#workshop','href'), 'Lab.html');
@@ -124,6 +198,45 @@ try {
     assert((await text('#workshop')).includes(value + '%'));
     await enter('#workshop');
     await page.locator('#download:enabled').waitFor();
+    if (step === 2) {
+      // A second click at the same spot must not miss or change the threshold.
+      const mobile = page.viewportSize();
+      await page.setViewportSize({width:1024, height:720});
+      const plus = page.locator('#plus');
+      const box = await plus.boundingBox();
+      const point = {x:box.x + box.width / 2, y:box.y + box.height / 2};
+      for (const goal of [6,7]) {
+        assert(await plus.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point),
+          'The goal button moved away from the pointer');
+        await page.mouse.click(point.x, point.y);
+        assert.equal(await text('#goal'), goal + ' 星');
+        assert.equal(await text('#percent'), '81%');
+      }
+      await enter('#minus');
+      await enter('#minus');
+      await page.setViewportSize(mobile);
+      // Hitting a limit must leave focus on the count, not the opposite action.
+      for (const [button,limit,key] of [['minus',1,'Enter'],['plus',20,'Space']]) {
+        const count = Math.abs(parseInt(await text('#goal'),10) - limit);
+        await page.focus('#'+button);
+        for (let i=0; i<count; i++) await page.keyboard.press(key);
+        assert(await page.isDisabled('#'+button));
+        assert(await page.locator('#goal').evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return el.matches(':focus-visible') && r.top >= document.querySelector('header').getBoundingClientRect().bottom &&
+            r.bottom <= innerHeight && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2) === el;
+        }), 'Visible star count at '+limit);
+        const y = await page.evaluate(()=>scrollY);
+        await page.keyboard.press('Space');
+        await page.keyboard.press('Enter');
+        assert.equal(await text('#goal'), limit+' 星');
+        assert.equal(await page.evaluate(()=>scrollY), y);
+        await page.keyboard.press(button==='minus' ? 'Tab' : 'Shift+Tab');
+        assert.equal(await page.evaluate(()=>document.activeElement.id), button==='minus' ? 'plus' : 'minus');
+      }
+      for (let i=20; i>5; i--) await enter('#minus');
+      await checkLeaveGuard(false);
+    }
     // A mobile anchor must not replace the classroom setting on reload.
     await enter('a[href="#edit"]');
     await page.waitForFunction(() => location.hash === '#edit');
@@ -134,6 +247,7 @@ try {
       await enter('[data-game="' + game + '"]');
       assert.equal(await text('#percent'), value + '%');
       assert.equal(await text('#prediction'), '预计第 ' + second + ' 秒集齐 5 星');
+      await checkChange();
       // The first draw is synchronous, even when the preview is below the fold.
       const target = page.frameLocator('#game').locator('#target').filter({hasText:value+'%'});
       const preview = await target.evaluate(el => {
@@ -148,12 +262,94 @@ try {
       assert.deepEqual(preview, {id:game==='racer' ? 'coast' : 'bay',
         title:await title.inputValue(), threshold:value+'%', painted:true});
     }
+    if (value === 84) {
+      // Only five mixed-signal frames reach 84%. Undo must restore both sides.
+      const checkResetFocus = async () => {
+        assert(await page.locator('#reset').evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return el === document.activeElement &&
+            el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+        }), 'The focused reset button must not be covered by the header');
+      };
+      const sixStars = ['原来 84% · 5 星 第 26 秒集齐', '现在 84% · 6 星 最多 5 星'];
+      await enter('#plus');
+      await checkChange(...sixStars);
+      await enter('#back');
+      await enter('a[href="#edit"]');
+      await enter('#reset');
+      await enter('#replace');
+      await checkChange();
+      await checkResetFocus();
+      await enter('#undoReset');
+      await checkChange(...sixStars);
+      await checkResetFocus();
+      await checkLeaveGuard(true);
+      await enter('#minus');
+      await checkLeaveGuard(false);
+    }
   }
+  // Editing the reset game expires its undo, even if the edit is reversed.
+  await enter('#reset');
+  const undoReset = page.locator('#undoReset');
+  assert(await undoReset.isVisible());
+  await enter('#plus');
+  assert(await undoReset.isHidden());
+  await enter('#minus');
+  assert(await undoReset.isHidden());
+  await checkLeaveGuard(false);
+
   // Packages created before the query parameter was introduced linked by fragment.
   await page.goto(local('Lab.html') + '#lesson-81');
   await page.locator('#download:enabled').waitFor();
   assert.equal(await text('#percent'), '81%');
   const work = await download();
+  // Follow the lesson's final suggestion: change only the goal, then undo it.
+  await page.locator('#minus').press('Tab');
+  await page.keyboard.press('Enter');
+  assert.equal(await text('#goal'), '6 星');
+  assert.equal(await text('#prediction'), '预计第 23 秒集齐 6 星');
+  const compact = page.locator('#compactPrediction');
+  assert.equal(await compact.textContent(), await text('#scenarioName') + ' · ' + await text('#prediction'));
+  assert(await compact.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return document.activeElement.id === 'plus' && r.top >= 0 && r.bottom <= innerHeight &&
+      document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
+  }), 'Keyboard users can read the updated prediction without scrolling');
+  assert.equal(await text('#percent'), '81%');
+  await checkLeaveGuard(true);
+  const six = await download();
+  const moreStars = ['原来 81% · 5 星 第 22 秒集齐', '现在 81% · 6 星 第 23 秒集齐'];
+  await checkChange(...moreStars); // A download does not reset the comparison.
+  await checkLeaveGuard(true);
+  const payload = JSON.parse(six.buffer.toString().match(/id="mynur-data">([^<]+)<\/script>/)[1]);
+  assert.equal(payload.config.goal, 6);
+  assert.equal(payload.config.threshold, 0.81);
+  assert.equal(payload.scenarios.mixed.filter(f => f.score >= payload.config.threshold)[5].tick, 23);
+  await enter('#minus');
+  assert.equal(await text('#prediction'), '预计第 22 秒集齐 5 星');
+  await checkChange();
+  await checkLeaveGuard(false);
+  // Resetting a clean lesson must leave a way back to its 81% baseline.
+  await enter('#reset');
+  assert.equal(await text('#percent'), '60%');
+  await enter('[data-game="racer"]');
+  assert(await undoReset.isHidden());
+  await enter('#plus');
+  await enter('[data-game="lighthouse"]');
+  assert(await undoReset.isVisible());
+  await enter('[data-game="lighthouse"]');
+  assert(await undoReset.isVisible());
+  await enter('#undoReset');
+  assert.equal(await text('#percent'), '81%');
+  assert(await undoReset.isHidden());
+  await checkLeaveGuard(true); // The other template still owns its edit.
+  await checkChange();
+  await enter('[data-game="racer"]');
+  assert.equal(await text('#goal'), '6 星');
+  await checkChange(...moreStars);
+  await enter('#minus');
+  await enter('[data-game="lighthouse"]');
+  await checkLeaveGuard(false);
   // A long download notice must not cover keyboard focus on a short screen.
   const previousSize = page.viewportSize();
   await page.setViewportSize({width:400, height:300});
@@ -219,6 +415,7 @@ try {
   };
   const lighthouse = ['lighthouse', '保留我的草稿', 80];
   const racer = ['racer', '飞车练习', 82];
+  let racerFile;
   for (const [game, label, percent] of [lighthouse, racer]) {
     await enter(`[data-game="${game}"]`);
     await page.locator('#threshold').press(percent < 81 ? 'ArrowLeft' : 'ArrowRight');
@@ -242,7 +439,9 @@ try {
     assert.equal(await page.locator('a[download]').count(), 0);
     await checkLeaveGuard(true);
     await checkDraft(game, label, percent);
-    const {buffer} = await download(game);
+    const exported = await download(game);
+    if (game === 'racer') racerFile = exported;
+    const {buffer} = exported;
     await checkLeaveGuard(true);
     const payload = buffer.toString().match(/<script[^>]* id="mynur-data"[^>]*>([^<]+)<\/script>/);
     assert(payload, 'Missing game data in ' + game);
@@ -303,13 +502,35 @@ try {
     await enter('[data-game="racer"]');
     await checkDraft(...racer);
   }
+  // Identical draft titles must not obscure which game an import will replace.
+  const sameName = [racer[0], lighthouse[1], racer[2]];
+  await title.fill(sameName[1]);
+  await enter('[data-game="lighthouse"]');
+  await file.setInputFiles(racerFile);
+  await dialog.waitFor();
+  assert.match(await text('#confirm-title'), /替换飞车草稿/);
+  assert.match(await text('#draft-summary'), /草稿[^\n]*82%/);
+  await enter('#cancel');
+  await dialog.waitFor({state:'hidden'});
+  await checkDraft(...lighthouse);
+  await enter('[data-game="racer"]');
+  await checkDraft(...sameName);
+  await checkChange('原来 81% · 5 星 第 22 秒集齐', '现在 82% · 5 星 第 23 秒集齐');
   await file.setInputFiles(work);
   await dialog.waitFor();
+  assert.match(await text('#confirm-title'), /替换灯塔草稿/);
+  assert.match(await text('#draft-summary'), /草稿[^\n]*80%/);
   await enter('#replace');
   await dialog.waitFor({state:'hidden'});
   assert.match(await text('#notice'), /已打开/);
+  await checkDraft('lighthouse', originalTitle, 81);
+  await checkChange();
   await checkLeaveGuard(true); // Replacing the lighthouse did not save the racer.
   assert.deepEqual((await download()).buffer, work.buffer);
+  await enter('[data-game="racer"]');
+  await checkDraft(...sameName);
+  await title.fill(racer[1]);
+  await enter('[data-game="lighthouse"]');
 
   // A generated project keeps its own short ID on disk. A classmate gets a
   // new Lab copy, including after an explicit fractional-threshold conversion.
@@ -338,6 +559,7 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await text('#percent'), '81%');
   await title.fill('原草稿');
+  await checkChange(); // Editing a title alone does not change the forecast.
   await file.setInputFiles(fractional);
   await page.locator('#confirm').waitFor();
   assert.match(await text('#question'), /原草稿/);
@@ -349,6 +571,10 @@ try {
   assert.match(rounded, /下载/);
   const edited = await download();
   assert.deepEqual(edited.buffer, Buffer.from(work.buffer.toString().replace('"threshold":0.81', '"threshold":0.77')));
+  await checkChange();
+  await page.locator('#threshold').press('ArrowRight');
+  await checkChange('原来 77% · 5 星 第 22 秒集齐', '现在 78% · 5 星 第 22 秒集齐');
+  await page.locator('#threshold').press('ArrowLeft');
   await file.setInputFiles(edited);
   await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
   await file.setInputFiles({...index, buffer:Buffer.from(index.buffer.toString().replace('"tick":1', '"tick":2'))});
@@ -440,7 +666,12 @@ try {
     await prompt.accept();
     assert.equal(prompt.type(), 'beforeunload');
   });
-  await Promise.all([leaving, page.goto(local('Lab.html'))]);
+  // Leave for a different document. Navigating between fragments of Lab.html
+  // may keep the old draft or cancel the in-flight frame instead of reloading.
+  await Promise.all([leaving, page.goto(local('00-Start.html'))]);
+  await page.locator('#question').waitFor();
+  await page.goto(local('Lab.html'));
+  assert(await page.evaluate(() => !window.finishRead && !window.ResizeObserver));
   // Back may restore the imported work or start fresh. Never mix the two.
   await file.setInputFiles(work);
   await page.locator('#notice').filter({hasText:'已打开'}).waitFor();
@@ -459,6 +690,34 @@ try {
   await file.setInputFiles(join(folder, 'Lab.html'));
   await page.locator('#notice[data-error="true"]').waitFor();
   await goToSettings();
+  await checkLeaveGuard(false);
+  // Insert complete Unicode strings without reading or writing the system clipboard.
+  const baselineTitle = await title.inputValue();
+  const repaired = '海'.repeat(31) + '🌊';
+  for (const [value, guidance] of [
+    ['海\u200d浪', /连接符.*文字/],
+    ['海边👩\u200d💻', /连接符.*单个表情/],
+    ['海\u200b浪', /隐藏或控制字符.*删除/],
+    [repaired + '星', /超出\s*1\s*个字符.*32/],
+  ]) {
+    await title.selectText();
+    await page.keyboard.insertText(value);
+    assert.equal(await title.inputValue(), value);
+    assert.equal(await title.getAttribute('aria-invalid'), 'true');
+    assert(await page.locator('#error').isVisible());
+    assert.match(await text('#error'), guidance);
+    assert(await page.locator('#download').isDisabled());
+    await checkLeaveGuard(true);
+  }
+  await title.fill(repaired);
+  assert.equal(await title.getAttribute('aria-invalid'), 'false');
+  assert(await page.locator('#error').isHidden());
+  assert(await page.locator('#download').isEnabled());
+  const fixed = await download();
+  const corrected = JSON.parse(fixed.buffer.toString().match(/id="mynur-data">([^<]+)<\/script>/)[1]);
+  assert.equal(corrected.config.title, repaired);
+  await checkLeaveGuard(true);
+  await title.fill(baselineTitle);
   await checkLeaveGuard(false);
   await title.fill('将被替换的草稿');
   await file.setInputFiles(fractional);

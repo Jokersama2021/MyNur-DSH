@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// node tests/replay-player.mjs <path to a locally built replay>
+// node tests/replay-player.mjs <path to a locally built replay> [Chrome executable]
+// The optional offline keyboard, touch and short-screen layout checks use playwright-core.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import vm from "node:vm";
 
 const html = readFileSync(process.argv[2], "utf8");
@@ -35,14 +38,17 @@ for (const [mode, template] of Object.entries(data.templates)) {
 // Run the actual transport with a manual clock. Count writes, not just the
 // final text, so a seek cannot announce the old frame before the new one.
 const element = tag => ({
-  tag, children:[], style:{setProperty(){}}, classList:{toggle(){}},
+  tag, children:[], addEventListener(){}, style:{setProperty(){}}, classList:{toggle(){}},
   setAttribute(key,value){ this[key]=value; }, append(child){ this.children.push(child); },
   replaceChildren(){ this.children = []; },
   querySelector(name){ return this.children.find(child => child.tag===name); }
 });
 const elements = new Map([...html.matchAll(/ id="([\w-]+)"/g)].map(([,id]) => [id,element(id)]));
 const get = id => elements.get(id);
+assert(get("landmarks"),"Rebuild Replay.html with the current player before testing");
+assert(!/\?{2,}|\uFFFD/.test(html.split("<script",1)[0]),"unreadable player labels");
 const announcements = [];
+let expectedComparison = "";
 Object.defineProperty(get("readout"),"textContent",{set(text){ announcements.push(text); }});
 get("scenario").value = "dropout";
 get("replay").textContent = scripts.replay;
@@ -64,7 +70,9 @@ function checkAnnouncement(step) {
   assert.equal(get("slider").value,step);
   assert.equal(announcements.length,1,"announce only the current step");
   const message = announcements.pop();
+  assert(message.startsWith("第 " + step + " 步，"),message);
   for (const id of ["state","reason","where"]) assert(message.includes(get(id).textContent),id);
+  if (expectedComparison) assert(message.endsWith(expectedComparison),message);
 }
 function checkStopped(step) {
   assert.equal(tick,null);
@@ -113,6 +121,21 @@ for (const mode of ["reader","grid"]) {
     get("scenario").value=scene;
     get("scenario").onchange();
     checkStopped(1);
+    const steps = scene==="dropout" ? [5,7,14] : scene!=="sequence" ? [4] :
+      mode==="grid" ? [5,12,19,26] : [5,12];
+    const landmarks = get("landmarks").children;
+    assert.deepEqual(landmarks.map(button=>Number(button["data-step"])),steps);
+    for (const button of landmarks) {
+      for (const label of [button.textContent,button["aria-label"]]) {
+        assert.match(label,/\p{Script=Han}/u);
+        assert(label.includes(button["data-step"]));
+        assert.doesNotMatch(label,/\?{2,}|\uFFFD/);
+      }
+      play();
+      button.onclick();
+      checkStopped(Number(button["data-step"]));
+      assert.deepEqual(landmarks.filter(link=>link["aria-current"]==="step"),[button]);
+    }
     for (let i=frames.length-1; i>=0; i--) {
       const text = seek(i+1);
       const pos = positionAt(data.templates[mode],frames,i);
@@ -123,7 +146,14 @@ for (const mode of ["reader","grid"]) {
       assert(get("index").textContent.includes("已发 " + pos.sent + " 条指令"));
       assert(text.includes("得分线调到 1") && text.includes(state));
       assert(text.includes("原设置已发 " + pos.sent + " 条指令，试算已发 0 条"));
-      assert(text.includes(frames[i].score===null ? "没有得分" : "最高分低于 1"));
+      const reasonKey = frames[i].score===null ? "没有得分" : "最高分低于 1";
+      assert(text.includes(reasonKey));
+      assert.equal(get("trial-summary").hidden,false);
+      assert(get("trial-step").textContent.includes("第 " + (i+1) + " 步"));
+      assert.equal(get("original-line").textContent,config.min_score.toFixed(2));
+      assert.equal(get("original-total").textContent,String(pos.sent));
+      assert.equal(get("trial-total").textContent,"0");
+      assert(get("trial-reason").textContent.includes(reasonKey));
     }
   }
 }
@@ -133,19 +163,148 @@ assert.deepEqual(JSON.parse(JSON.stringify(loaded)),data);
 get("scenario").value="dropout";
 get("scenario").onchange();
 checkStopped(1);
+// Explicit comparison is announced once. Playback stays quiet until paused.
+const compare = get("compare").onclick;
+expectedComparison = "原设置已发 0 条指令，试算已发 0 条。";
+compare();
+assert.deepEqual(announcements.splice(0),[expectedComparison]);
+play();
+tick();
+assert.equal(announcements.length,0);
+play();
+checkStopped(2);
 const dropout = loaded.templates.grid.scenarios.dropout;
 const perfect = dropout[4];
 const winner = perfect.scores.indexOf(perfect.score);
 assert(winner>=0);
 perfect.scores[winner] = 1;
 perfect.score = 1;
+expectedComparison = "暂不显示对照结果。";
 for (const step of [5,6,dropout.length]) {
   const text = seek(step);
   assert.match(text,/暂不显示对照/);
   assert.doesNotMatch(text,/试算已发 0/);
+  assert.equal(get("trial-summary").hidden,true);
+  assert.equal(get("trial-reason").textContent,text);
+  for (const id of ["original-total","trial-total"]) assert.equal(get(id).textContent,"");
 }
+expectedComparison = "原设置已发 0 条指令，试算已发 0 条。";
 assert.match(seek(4),/试算已发 0/);
+assert.equal(get("trial-summary").hidden,false);
+compare();
+assert.deepEqual(announcements.splice(0),[""]);
+expectedComparison = "";
 get("reader").onclick();
 checkStopped(1);
 assert.match(get("strict").textContent,/试算已发 0/);
+if (process.argv[3]) await checkBrowser(process.argv[3]);
 console.log(checked,"replay states and playback announcements passed");
+
+async function checkBrowser(executablePath) {
+  const {chromium} = createRequire(import.meta.url)("playwright-core");
+  const browser = await chromium.launch({executablePath,headless:true,chromiumSandbox:true});
+  try {
+    const page = await browser.newPage({offline:true,hasTouch:true,reducedMotion:"reduce",
+      viewport:{width:360,height:720}});
+    const errors = [];
+    page.on("pageerror",error=>errors.push(error.message));
+    page.on("request",request=>{ if (!request.url().startsWith("file:")) errors.push("external request"); });
+    page.setDefaultTimeout(5000);
+    const start = new Date("2026-01-01T00:00:00Z");
+    await page.clock.install({time:start});
+    await page.clock.pauseAt(new Date(+start + 1000));
+    await page.goto(pathToFileURL(process.argv[2]).href);
+    const step = async n=>assert.equal(await page.inputValue("#slider"),String(n));
+    const key = name=>page.keyboard.press(name);
+    const second = ()=>page.clock.runFor(1000);
+    await second();
+    await step(4);
+    assert.equal(await page.evaluate(()=>document.getAnimations().some(a=>
+      a.playState==="running" && a.effect.getTiming().iterations===Infinity)),false);
+
+    // Outside controls the player owns the arrow keys and Space, including key repeat.
+    await key("Shift+ArrowRight");
+    await step(4);
+    await key("ArrowRight");
+    await step(5);
+    await key("ArrowLeft");
+    await step(4);
+    await page.keyboard.down("Space");
+    await page.keyboard.down("Space");
+    await page.keyboard.up("Space");
+    await second();
+    await step(5);
+    await page.locator('#landmarks button[data-step="7"]').tap();
+    await second();
+    await step(7);
+
+    // A slider move must not double-step. Space activates the focused button only.
+    await page.locator("#slider").press("ArrowRight");
+    await step(8);
+    const compare = page.locator("#compare");
+    const wasShown = await compare.getAttribute("aria-pressed");
+    assert.match(wasShown,/^(true|false)$/);
+    await compare.press("Space");
+    await second();
+    await step(8);
+    const shown = await compare.getAttribute("aria-pressed");
+    assert.equal(shown,wasShown==="true" ? "false" : "true");
+    assert.equal(await page.locator("#trial-note").isVisible(),shown==="true");
+    assert.match(await compare.textContent(),/\p{Script=Han}/u);
+    await compare.press("ArrowLeft");
+    await step(8);
+    if (shown==="true") {
+      assert.match(await page.textContent("#readout"),/原设置已发 1 条指令，试算已发 0 条/);
+      assert.deepEqual(await page.locator("#trial-totals strong").allInnerTexts(),["1","0"]);
+      await page.locator('#landmarks button[data-step="14"]').press("Enter");
+      assert.deepEqual(await page.locator("#trial-totals strong").allInnerTexts(),["2","0"]);
+      assert.match(await page.textContent("#readout"),/原设置已发 2 条指令，试算已发 0 条/);
+    }
+    // A disabled button must not drop focus to the page and start playback on Space.
+    for (const [button,end,arrow,to] of [["prev","Home","ArrowRight",1],["next","End","ArrowLeft",15]]) {
+      await page.locator("#slider").press(end);
+      await key(arrow);
+      await page.locator("#"+button).press("Enter");
+      assert.equal(await page.evaluate(()=>document.activeElement.id),"slider");
+      await key("Space");
+      await second();
+      await step(to);
+    }
+    await page.locator("#scenario").press("End");
+    assert.equal(await page.inputValue("#scenario"),"idle");
+    await step(1);
+    await page.locator("#landmarks button").press("Space");
+    await second();
+    await step(4);
+    assert.match(await page.textContent("#strict"),/原设置已发 0 条指令，试算已发 0 条/);
+    assert.deepEqual(await page.locator("#trial-totals strong").allTextContents(),["0","0"]);
+    // A 1366 × 768 viewport at 200% zoom. Keep the comparison in view while stepping.
+    await page.setViewportSize({width:683,height:384});
+    await page.selectOption("#scenario","dropout");
+    if (shown!=="true") await compare.press("Space");
+    for (const mode of ["reader","grid"]) {
+      await page.locator("#"+mode).press("Enter");
+      await page.locator('#landmarks button[data-step="7"]').press("Enter");
+      await page.locator("#slider").focus();
+      await key("Tab");
+      assert.equal(await page.evaluate(()=>document.activeElement.id),"play");
+      await key("Space");
+      await second();
+      await key("Space");
+      await step(8);
+      await key("Tab");
+      assert.equal(await page.evaluate(()=>document.activeElement.id),"prev");
+      await key("Enter");
+      await step(7);
+      assert.deepEqual(await page.locator("#trial-totals strong").allInnerTexts(),["1","0"]);
+      for (const id of ["trial-totals","play","prev","next"]) {
+        const box = await page.locator("#"+id).boundingBox();
+        assert(box && box.x>=0 && box.y>=0 && box.x+box.width<=683 && box.y+box.height<=384,
+          mode+" "+id+" outside short viewport: "+JSON.stringify(box));
+      }
+    }
+    assert.deepEqual(errors,[]);
+  } finally {
+    await browser.close();
+  }
+}

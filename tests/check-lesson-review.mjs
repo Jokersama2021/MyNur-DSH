@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: Apache-2.0
+// node tests/check-lesson-review.mjs <unpacked classroom directory> <Chrome executable>
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const {chromium} = createRequire(import.meta.url)('playwright-core');
+const [folder, executablePath] = process.argv.slice(2);
+assert(folder && executablePath, 'Supply an unpacked classroom folder and Chrome path');
+const start = pathToFileURL(join(folder, '00-Start.html')).href;
+const browser = await chromium.launch({executablePath, headless:true, chromiumSandbox:true});
+try {
+  const context = await browser.newContext({offline:true, hasTouch:true, isMobile:true,
+    viewport:{width:390,height:730}, reducedMotion:'reduce'});
+  context.setDefaultTimeout(4000);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e=>errors.push(e.message));
+  context.on('request', r=>{if (!r.url().startsWith('file:')) errors.push('external request')});
+  const press = (id,key='Enter')=>page.locator('#'+id).press(key);
+  const number = n=>page.locator('button[data-question="'+n+'"]');
+  const visit = async n=>{
+    await number(n).press('Enter');
+    assert(await page.locator('#question:focus').count());
+  };
+  const check = async (n,cut,tick,carry=null)=>{
+    assert.match(await page.textContent('#stepIndex'),new RegExp(n+'\\s*/\\s*3'));
+    assert.equal(await page.locator('[data-question][aria-current="step"]').getAttribute('data-question'),String(n));
+    assert.equal(await page.textContent('#threshold'),cut+'%');
+    assert.equal(await page.inputValue('#cursor'),String(tick));
+    assert.equal(await page.locator('#next').isVisible(),carry!==null);
+    assert.equal(await page.getAttribute('#workshop','href'),carry===null?'Lab.html':'Lab.html?lesson='+carry);
+  };
+  const fresh = async ()=>{
+    await check(1,85,26);
+    for (const n of [2,3]) assert(await number(n).isDisabled());
+  };
+  const solveSecond = async ()=>{
+    for(let i=0;i<3;i++) await press('minus');
+    await check(2,81,22,81);
+    assert(await number(3).isDisabled());
+  };
+
+  await page.goto(start);
+  assert.equal(await page.locator('button[data-question]').count(),3,'rebuild classroom with review buttons');
+  await fresh();
+  const length = await page.evaluate(()=>history.length);
+  // A held Enter on a button must neither skip the answer nor flood history.
+  await page.evaluate(()=>{
+    const replace = history.replaceState.bind(history);
+    window.writes = 0;
+    history.replaceState = (...args)=>{ window.writes++; return replace(...args); };
+  });
+  await page.focus('#minus');
+  for (let i=0;i<8;i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  assert.equal(await page.evaluate(()=>window.writes),1);
+  await press('cursor','ArrowLeft');
+  await check(1,84,25,84);
+  assert(await number(2).isDisabled());
+
+  // A finger still touching the graph belongs to question 1, even after Enter.
+  const cdp = await context.newCDPSession(page);
+  // Releasing a preview must not undo a keyboard action within the same question.
+  const pressDuringDrag = async (id, tick)=>{
+    const cursor = page.locator('#cursor');
+    await cursor.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    const box = await cursor.boundingBox();
+    const touch = (type, fraction)=>cdp.send('Input.dispatchTouchEvent',{type, touchPoints:
+      fraction ? [{x:box.x + fraction*box.width, y:box.y + box.height/2}] : []});
+    await touch('touchStart',.1);
+    await touch('touchMove',.2);
+    await touch('touchMove',.3);
+    assert.notEqual(await cursor.inputValue(),String(tick),'drag must preview another second');
+    await press(id);
+    assert.equal(await cursor.inputValue(),String(tick));
+    await touch('touchEnd');
+    assert.equal(await cursor.inputValue(),String(tick));
+    assert(await page.locator('#'+id+':focus').count());
+    assert.equal(await page.evaluate(()=>{
+      const {stage,questions} = history.state.mynurLesson;
+      return questions[stage].tick;
+    }),tick);
+  };
+  await page.focus('#next');
+  const graph = page.locator('#columns');
+  await graph.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const {x,y,width,height} = await graph.boundingBox();
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/4,y:y+height/2}]});
+  assert.notEqual(await page.inputValue('#cursor'),'25','touch emulation must preview a different second');
+  await page.keyboard.press('Enter');
+  await check(2,84,22);
+  // Chrome may synthesize a click on the workshop link now under the finger.
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  try {
+    await check(2,84,22);
+  } finally {
+    assert(page.url()===start,'releasing the graph must not open the workshop');
+  }
+  await page.locator('#minus').tap();
+  await check(2,83,22);
+  await press('plus');
+  await check(2,84,22);
+  await solveSecond();
+  await press('cursor','ArrowRight');
+  await press('next');
+  await press('yes');
+  await press('cursor','ArrowLeft');
+  await visit(1);
+  await check(1,84,25,84);
+  await press('plus');
+  await check(1,85,25);
+  assert.equal(await page.evaluate(()=>history.length),length,'review should replace the current entry');
+  await page.reload();
+  await check(1,85,25);
+  await visit(3);
+  await check(3,0,14);
+  assert.equal(await page.getAttribute('#yes','aria-pressed'),'true');
+  await pressDuringDrag('no',15);
+  await press('cursor','ArrowRight');
+  await visit(2);
+  await check(2,81,23,81);
+  await press('minus');
+  await check(2,80,23);
+  await page.locator('a[href="Replay.html"]').press('Enter');
+  await page.locator('#slider').waitFor();
+  await page.goBack();
+  await check(2,80,23);
+  await visit(3);
+  await check(3,0,16,81);
+  assert.equal(await page.getAttribute('#no','aria-pressed'),'true');
+  await press('next');
+  await page.reload();
+  await fresh();
+
+  await pressDuringDrag('minus',26);
+  await press('next');
+  await check(2,84,22);
+  await solveSecond();
+  await press('next');
+  await check(3,0,15);
+  assert.equal(await page.getAttribute('#no','aria-pressed'),'false');
+  await press('reset');
+  await page.reload();
+  await fresh();
+
+  // Build the sparse array in the page, avoiding serialization that fills its hole.
+  const restore = async key=>{
+    await page.evaluate(key=>{
+      const one = {cut:84,tick:26,answer:null};
+      const two = {cut:81,tick:22,answer:null};
+      const three = {cut:0,tick:14,answer:false};
+      const snapshots = {
+        legacy:{stage:2,...three},
+        swapped:{stage:2,questions:[one,three,two]},
+        sparse:{stage:2,questions:[one,,three]},
+        locked:{stage:1,questions:[one]},
+        tick:{stage:1,questions:[{...one,tick:37},two]},
+        cut:{stage:1,questions:[one,{...two,cut:101}]},
+        answer:{stage:2,questions:[one,two,{...three,answer:'false'}]}
+      };
+      history.replaceState({mynurLesson:snapshots[key]},'');
+    },key);
+    await page.reload();
+  };
+  await restore('legacy');
+  await check(3,0,14,81);
+  assert.equal(await page.getAttribute('#no','aria-pressed'),'true');
+  await visit(1);
+  await check(1,84,26,84);
+  await visit(2);
+  await check(2,81,22,81);
+  for (const key of ['swapped','sparse','locked','tick','cut','answer']) {
+    await restore(key);
+    await fresh();
+  }
+
+  // A local viewer may deny both reading and writing history. Keep in-page review usable.
+  await page.addInitScript(()=>{
+    const denied = ()=>{ throw new DOMException('Unavailable','SecurityError'); };
+    Object.defineProperty(history,'state',{get:denied});
+    history.replaceState = denied;
+  });
+  await page.reload();
+  await fresh();
+  await press('minus');
+  await press('next');
+  await press('cursor','ArrowLeft');
+  await visit(1);
+  await check(1,84,26,84);
+  await visit(2);
+  await check(2,84,21);
+  await press('reset');
+  await fresh();
+  assert.deepEqual(errors,[]);
+  console.log('Lesson review, isolated readings, restoration and reset passed');
+} finally {
+  await browser.close();
+}

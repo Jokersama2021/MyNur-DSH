@@ -13,6 +13,7 @@ from zipfile import ZIP_STORED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = [sys.executable, "-IBS", "-X", "utf8"]
+WELCOME = "00-先读我.txt"
 EXPECTED = {
     "LICENSE", "NOTICE", "README.md", "connect.py", "connect_ui.py",
     "projects.py", "signals.py", "mynur_signal.py", "play_live.py", "live.js",
@@ -21,6 +22,8 @@ EXPECTED = {
 
 
 class ConnectDistributionTests(unittest.TestCase):
+    lab_sources = ("examples/lab.html", "examples/lesson-return.js", "examples/range-touch.js")
+
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -28,13 +31,13 @@ class ConnectDistributionTests(unittest.TestCase):
         self.source = self.base / "公开 源码"
         self.output = self.base / "构建 输出"
         self.members = {name: "docs/connect.md" if name == "README.md" else name for name in EXPECTED}
-        for name in [*self.members.values(), "package.json", "examples/lab.html",
+        for name in [*self.members.values(), "package.json", *self.lab_sources,
                      "tools/build_lab.py", "tools/build_mcp.py", "tools/build_connect.py"]:
             target = self.source / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
         self.version = json.loads((self.source / "package.json").read_bytes())["version"]
-        for name in ("README.md", "server.py", "templates/draft.html", f"MyNur-Lab-{self.version}.html"):
+        for name in ("README.md", "server.py", WELCOME, "templates/draft.html", f"MyNur-Lab-{self.version}.html"):
             (self.source / name).write_bytes(b"not for distribution")
 
     def build(self, output=None, *, fail=False):
@@ -57,7 +60,15 @@ class ConnectDistributionTests(unittest.TestCase):
             [*PYTHON, str(self.source / "tools/build_lab.py")], cwd=self.base, timeout=15,
         )
         with ZipFile(original) as bundle:
-            self.assertEqual(bundle.namelist(), sorted(EXPECTED | {lab}))
+            self.assertEqual(bundle.namelist(), sorted(EXPECTED | {lab, WELCOME}))
+            raw = bundle.read(WELCOME)
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+            guide = raw.decode("utf-8-sig")
+            self.assertNotIn("\n", guide.replace("\r\n", ""))
+            self.assertEqual(guide.count(lab), 2)
+            for hint in ("无需 Python", "下载作品", "index.html", "templates", "不能直接玩", "核对后即可关闭",
+                         "No Python", "Download game", "cannot be played directly", "README.md"):
+                self.assertIn(hint, guide)
             self.assertEqual(bundle.read(lab), expected_lab)
             for name, relative in self.members.items():
                 self.assertEqual(bundle.read(name), (ROOT / relative).read_text(encoding="utf-8").encode(), name)
@@ -66,7 +77,7 @@ class ConnectDistributionTests(unittest.TestCase):
                 self.assertEqual(info.create_system, 3)
                 self.assertEqual(info.external_attr >> 16, 0o100644)
                 self.assertEqual(info.compress_type, ZIP_STORED)
-        for name in [*self.members.values(), "examples/lab.html"]:
+        for name in [*self.members.values(), *self.lab_sources]:
             path = self.source / name
             path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
         self.assertEqual(self.build(self.base / "第二次").read_bytes(), original.read_bytes())
@@ -78,6 +89,7 @@ class ConnectDistributionTests(unittest.TestCase):
         path = self.build()
         with ZipFile(path) as bundle:
             self.assertIn("MyNur-Lab-1.2.3-rc.1.html", bundle.namelist())
+            self.assertEqual(bundle.read(WELCOME).count(b"MyNur-Lab-1.2.3-rc.1.html"), 2)
         path.write_bytes(b"keep the existing artifact")
         self.build(fail=True)
         self.assertEqual(path.read_bytes(), b"keep the existing artifact")
@@ -85,8 +97,19 @@ class ConnectDistributionTests(unittest.TestCase):
         self.build(fail=True)
         self.assertEqual(list(self.output.iterdir()), [path])
 
+    def test_reject_empty_or_broken_inline_programs(self):
+        for script in ("lesson-return.js", "range-touch.js"):
+            path = self.source / "examples" / script
+            program = path.read_bytes()
+            for bad in (b"   ", b"// </ScRiPt>"):
+                with self.subTest(script=script, bad=bad):
+                    path.write_bytes(bad)
+                    self.assertFalse(self.build(fail=True).exists())
+            path.write_bytes(program)
+
     def test_missing_input_leaves_no_partial_archive(self):
-        for name in ("connect.py", "connect_ui.py", "docs/connect.md", "templates/racer.html", "examples/lab.html"):
+        for name in ("connect.py", "connect_ui.py", "docs/connect.md", "templates/racer.html",
+                     *self.lab_sources):
             with self.subTest(name=name):
                 path = self.source / name
                 saved = path.rename(self.base / "saved")
@@ -125,7 +148,7 @@ class ConnectDistributionTests(unittest.TestCase):
         self.assertEqual(list(target.iterdir()), [])
 
     def test_reject_linked_lab_inputs_and_destination(self):
-        for name in ("examples/lab.html", "examples", "tools/build_lab.py"):
+        for name in (*self.lab_sources, "examples", "tools/build_lab.py"):
             path = self.source / name
             actual = path.rename(self.base / "real")
             try:
@@ -144,7 +167,7 @@ class ConnectDistributionTests(unittest.TestCase):
     def test_extracted_check_without_optional_dependencies(self):
         folder = self.base / "解压 运行"
         with ZipFile(self.build()) as bundle:
-            self.assertEqual(bundle.namelist(), sorted(EXPECTED | {f"MyNur-Lab-{self.version}.html"}))
+            self.assertEqual(bundle.namelist(), sorted(EXPECTED | {f"MyNur-Lab-{self.version}.html", WELCOME}))
             bundle.extractall(folder)
         shutil.rmtree(self.source)
         proc = subprocess.run([*PYTHON, "connect.py", "--check"], cwd=folder, capture_output=True, timeout=15)

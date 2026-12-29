@@ -80,12 +80,19 @@ class ClassroomTests(unittest.TestCase):
                 self.assertEqual(z.read("Lab.html"), build_lab().encode("utf-8"))
                 self.assertEqual(z.read("Replay.html"), render_replay(html=True, portable=True))
                 self.assertEqual(z.read("00-Start.html"), lesson())
+                for page in ("Lab.html", "Replay.html"):
+                    html = z.read(page).decode("utf-8")
+                    self.assertIn('id="return-lesson" hidden', html)
+                    self.assertNotIn("__MYNUR_LESSON_RETURN__", html)
+                    self.assertEqual(html.count("function bindLessonReturn("), 1)
                 guide = z.read("Teacher.txt").decode("utf-8")
                 self.assertIn("00-Start.html", guide)
-                self.assertIn("遇到重名仍请保留两份", guide)
+                self.assertIn("重名时保留两份，不要覆盖原件。", guide)
                 for name in ("00-Start.html", "Lab.html", "Replay.html"):
                     html = z.read(name).decode("utf-8")
                     self.assertIn("default-src 'none'", html)
+                    self.assertNotIn("__MYNUR_RANGE_TOUCH__", html)
+                    self.assertEqual(html.count("function bindRangeTouch("), 1)
                     self.assertNotRegex(html, r'(?:src|href)="https?://')
 
     def test_lesson_resources_and_script_hash(self):

@@ -11,7 +11,7 @@ ROOT = Path(__file__).absolute().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from tools.build_lab import build_lab, script_hash
+from tools.build_lab import build_lab, script_hash, with_range_touch
 from tools.build_mcp import BundleError, _bundle_error, _configure_output, _read, _version, _write_bundle
 from tools.replay_frames import render_replay
 
@@ -19,7 +19,7 @@ from tools.replay_frames import render_replay
 def lesson():
     from signals import timeline
 
-    template = _read("examples/lesson.html").decode("utf-8")
+    template = with_range_touch(_read("examples/lesson.html").decode("utf-8"))
     if template.count("<!-- POLICY -->") != 1 or template.count("__MIXED__") != 1:
         raise BundleError("Expected one policy and one set of scores")
     frames = timeline("mixed")

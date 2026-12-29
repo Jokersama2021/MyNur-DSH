@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+// node tests/touch-wip.mjs <unpacked classroom directory> <Chrome executable>
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const {chromium} = createRequire(import.meta.url)('playwright-core');
+const [folder, executablePath] = process.argv.slice(2);
+assert(folder && executablePath, 'Supply an unpacked classroom folder and Chrome path');
+const browser = await chromium.launch({executablePath, headless:true, chromiumSandbox:true});
+try {
+  const context = await browser.newContext({offline:true, hasTouch:true, isMobile:true,
+    deviceScaleFactor:2, reducedMotion:'reduce'});
+  const errors = [];
+  await context.route('**/*', route => {
+    if (/^(file|blob|about|data):/.test(route.request().url())) return route.continue();
+    errors.push('external request');
+    return route.abort();
+  });
+  for (const [width, height] of [[320,568], [390,844]]) {
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(4000);
+    await page.setViewportSize({width, height});
+    await page.goto(pathToFileURL(join(folder, '00-Start.html')).href);
+    const tap = selector => page.locator(selector).tap();
+    for (const id of ['minus','next','minus','minus','minus','workshop']) await tap('#'+id);
+    await tap('a[href="#edit"]');
+    await tap('#plus');
+    const range = page.locator('#threshold');
+    const value = async () => Number(await range.inputValue());
+    const check = async level => {
+      assert.equal(await value(), level);
+      assert.equal(await page.textContent('#percent'), level + '%');
+      assert.equal(await range.getAttribute('aria-valuetext'), level + '%');
+    };
+    const cdp = await context.newCDPSession(page);
+    const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints});
+    const drag = async (from, to, dy) => {
+      const box = await range.boundingBox();
+      const finger = t => ({x:box.x + (from + (to-from)*t)*box.width, y:box.y + box.height/2 + dy*t, id:1});
+      await touch('touchStart', finger(0));
+      for (let i=1; i<=8; i++) await touch('touchMove', finger(i/8));
+      await touch('touchEnd');
+    };
+    const scrollOverTrack = async level => {
+      const y = await page.evaluate(() => scrollY);
+      await drag(.28, .285, -135);
+      await page.waitForFunction(start => scrollY > start, y);
+      await check(level);
+    };
+
+    // A vertical swipe on the track must scroll without becoming a rule edit.
+    await scrollOverTrack(81);
+    assert.equal(await page.textContent('#goal'), '6 星');
+    await tap('#reset');
+    await tap('#replace');
+    await scrollOverTrack(60);
+    assert(await page.locator('#undoReset').isVisible());
+    await tap('#undoReset');
+    await check(81);
+    assert.equal(await page.textContent('#goal'), '6 星');
+
+    // A second finger may land and leave before Chrome starts zooming.
+    await range.scrollIntoViewIfNeeded();
+    const box = await range.boundingBox();
+    const point = (fraction, id=1) => ({x:box.x + box.width*fraction, y:box.y + box.height/2, id});
+    await touch('touchStart', point(.28));
+    await touch('touchStart', point(.28), point(.72,2));
+    await touch('touchEnd');
+    await check(81);
+    await touch('touchStart', point(.28));
+    await touch('touchMove', point(.52));
+    await touch('touchMove', point(.64));
+    await touch('touchCancel');
+    await check(81);
+    await page.touchscreen.tap(box.x + box.width/2, box.y + box.height/2);
+    const tapped = await value();
+    assert(Math.abs(tapped-50) <= 1);
+    await drag(.5, .7, 1);
+    const moved = await value();
+    assert(moved > 65 && moved < 75);
+    await check(moved);
+    await range.press('ArrowRight');
+    await check(moved+1);
+    await page.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log('Workshop touch checks passed');
+} finally {
+  await browser.close();
+}
