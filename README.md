@@ -57,6 +57,14 @@ https://raw.githubusercontent.com/Jokersama2021/MyNur-DSH/refs/tags/market-v0.3.
 | [![信号达标时帆船向灯塔前进](assets/lighthouse.png)](assets/lighthouse.png) | [![手动变道收集光晶](assets/racer.png)](assets/racer.png) |
 | 点按海面或用方向键转动光束。试试「中途断流」。 | 用方向键或 A、D 变道。切到「模拟 · 信号中断」观察停车和恢复。 |
 
+想比较同一个游戏在四种信号下的表现，可以把这句话发给装有 MyNur 的 DSH 或 MCP 客户端。
+
+> 做一个灯塔游戏，目录名 nightport，门槛 85%，目标 5 星。先核对作品，再用综合演示、稳定信号、质量较差和中途断流四种合成信号试跑。告诉我每种场景得了几颗星，第几秒通关，没通关的还差几颗星。
+
+在综合演示里，36 秒内只有 4 次有效分数达到 85%，还差 1 星。其余三种场景都在第 25 秒集齐 5 星。当前主分支支持[一次对照四种场景](docs/mcp.md)，正式版 0.3.2 和早期候选版可逐项试跑。
+
+如果已有 `nightport`，做这个例子时请换个新短名，按返回的入口打开。只想复测旧作时，跳过创建，按作品原来的门槛解释结果。
+
 ## 直接用 Python
 
 也可下载[开源代码](https://github.com/Jokersama2021/MyNur-DSH/archive/refs/tags/v0.3.2.zip)，解压后在根目录运行。不需要模型、账号或第三方依赖。部分系统要将 `python` 换成 `python3`。

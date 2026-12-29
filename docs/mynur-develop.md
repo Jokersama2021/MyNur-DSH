@@ -13,7 +13,9 @@
 | 非方向自定义命令 | `create_ssvep_project`，`preset=grid`，`config.adapter=console` | 配对等长的 `frequencies_hz` 和 `commands`，再接应用回调。可参考[课堂提词器](stage.md) |
 | 星港灯塔、逐光飞车 | `create_project`，`template_id=lighthouse` 或 `racer` | 标题、配色、星数、阈值 |
 
-作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。不要使用路径、设备名、身份信息。遇 `already_exists` 保留原作，另取短名。输出根目录默认为用户主目录下的 `MyNur/Projects`，宿主可以覆盖。返回工具给出的相对入口，不猜绝对路径。
+作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。不要使用路径、设备名、身份信息。已有作品直接核对，跳过创建。遇 `already_exists` 保留原作，仅在需要新建时另取短名。输出根目录默认为用户主目录下的 `MyNur/Projects`，宿主可以覆盖。说明工具返回的 `entry` 相对于输出根目录，不猜绝对路径。
+
+已有作品报 `not_found` 时，先停止创建。请用户核对输出根目录和原短名。若误选 `Projects/book`，将根目录改回上一级 `Projects`，重启对应的 DSH 配置后用 `book` 重新核对，避免在原作内再建同名目录。
 
 ## SSVEP 固定流程
 
@@ -42,7 +44,7 @@
 
 ## HTML 游戏流程
 
-1. 运行 `mcp__mynur__create_project`，例如 `{"project_id":"harbor","template_id":"lighthouse","config":{"title":"晚潮","goal":5,"threshold":0.6,"palette":"sunset"}}`。
-2. 运行 `mcp__mynur__validate_project`，参数只需 `{"project_id":"harbor"}`。只对原版比对，不运行 HTML。
-3. 运行 `mcp__mynur__simulate_project`，例如 `{"project_id":"harbor","scenario":"mixed"}`。可对照 `steady`、`poor_quality` 和 `dropout`。只读 `completed`、`stars` 和 `completed_at`。连续 5 秒有效输入后每秒更新一次，达到阈值加星。模拟带共 36 秒。未完成就说未完成。
+1. 仅在用户要求新建时运行 `mcp__mynur__create_project`，例如 `{"project_id":"harbor","template_id":"lighthouse","config":{"title":"晚潮","goal":5,"threshold":0.6,"palette":"sunset"}}`。
+2. 运行 `mcp__mynur__validate_project`，参数只需 `{"project_id":"harbor"}`。只与原版比对，不运行 HTML。核对失败时停止。若用户要求改标题，保留原作，沿用核对返回的 `template_id` 和 `config`，只改 `config.title`，用新短名创建并核对副本。
+3. 用户想知道「哪种信号最快集齐星星」时，先看宿主展示的 `mcp__mynur__simulate_project` 参数。若 `scenario` 选项含 `all`，用 `{"project_id":"harbor","scenario":"all"}` 一次对照。按 `results` 下的 `mixed`、`steady`、`poor_quality`、`dropout` 报告合成星数 `stars` 和通关秒数 `completed_at`。`completed=false` 时说未通关，不把 `null` 当零秒。汇总没有 `frames`。看不到 `all` 时逐项调用，需要看逐秒变化也用单项（默认 `mixed`，共 36 帧）。`list_templates` 的 `scenarios` 只列四种实际场景。连续 5 秒有效输入后每秒更新一次，达到阈值加星。
 4. 给出 `entry` 并说明可双击 `index.html` 离线打开。希望接入 Studio 时，引导用户在本机按[游戏连接说明](connect.md)选择游戏文件，自行核对来源和通道。不要向用户索取来源 ID，不要代为启动共享或接收器。振幅、CCA 得分和动作结果都不能用于判断注意力、心理状态或疾病。

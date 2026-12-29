@@ -16,14 +16,16 @@ python -I -B -X utf8 server.py --check
 
 在 macOS 或 Linux 上可把 `python` 换成 `python3`。Windows 装了启动器时可用 `py -3`。看到 `OK · 8 tools · 3 prompts`，说明安装自检通过。`--check` 只测试临时样例，不会核对你的作品，也不需要客户端或设备。
 
-**先离线做个作品也可以。** 正式版 MCP ZIP 不含创建脚本，可用[完整示例](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip)或继续第 2 步。若目录中已有创建脚本，在 `server.py` 旁选一条命令运行。`starter` 里只有模板。
+**先离线做个作品也可以。** 正式版 MCP ZIP 不含创建脚本，可用[完整示例](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip)或继续第 2 步。已有作品可跳过创建。若随包提供创建脚本，可在 `server.py` 旁选一条命令新建。`starter` 里只有模板。
+
+默认输出根目录是主目录下的 `MyNur/Projects`。创建脚本会读取 `MYNUR_HARNESS_OUTPUT`，也可用 `--output-root` 指定目录。比如 `Projects/book/main.py` 的根目录是 `Projects`，短名 `project_id` 是 `book`。
 
 ```sh
 python create_ssvep.py book --preset reader
 python create.py harbor --template lighthouse
 ```
 
-第一条生成翻页器。进入输出的 `main.py` 所在目录，运行 `python selftest.py`，通过后运行 `python main.py`。第二条生成灯塔游戏，双击输出的 `index.html`。重做时换个项目名，旧文件会保留。
+创建脚本打印完整路径。翻页器请进入 `main.py` 所在目录，运行 `python selftest.py`，使用原版控制端时，自检通过后可运行 `python main.py`。灯塔游戏双击 `index.html`。另做一份请换短名。
 
 ## 2. 选择一个客户端
 
@@ -41,25 +43,33 @@ python -I -B -X utf8 server.py --print-config codex
 python -I -B -X utf8 server.py --print-config json
 ```
 
-生成器只把配置打印到终端，不改任何文件。配置含本机绝对路径，请勿公开粘贴。默认作品根目录是用户主目录中的 `MyNur/Projects`。如果作品放在别处，在 `--print-config` 命令末尾加 `--output-root "作品所在父目录的绝对路径"`。移动了解压目录或换了解释器，请重新生成配置。
+生成器只打印配置，不改文件。配置含本机绝对路径，请勿公开粘贴。`--print-config` 不读取 `MYNUR_HARNESS_OUTPUT`。若用过自定义根目录，请在打印配置的命令末尾加 `--output-root "作品所在父目录的绝对路径"`，与创建脚本保持一致。移动了解压目录或换了解释器，请重新生成配置。
 
-如果第 1 步已经创建作品，客户端和创建脚本要用同一个根目录。比如 `Projects/book/main.py` 的根目录是 `Projects`，`project_id` 只填 `book`。创建脚本会读取 `MYNUR_HARNESS_OUTPUT`，`--print-config` 不读取它。用过这个变量时，请在打印配置时用 `--output-root` 明确指定同一目录。
-
-**已有作品找不到时，先核对再新建。** 移动作品根目录后，更新客户端配置并重启，再用原短名核对。`index.html` 用 `validate_project`，`main.py` 和 `config.json` 用 `validate_ssvep_project`。网页作品的文件夹若改过名，请恢复原短名。同名目录即使为空也不会被覆盖。
+**已有作品报 `not_found` 时，不要同名新建。** 若把 `Projects/book` 设成输出根目录，请改回上一级 `Projects`。移动作品后也要更新根目录。重启客户端，再用原短名核对。`index.html` 用 `validate_project`，`main.py` 和 `config.json` 用 `validate_ssvep_project`。网页作品的文件夹若改过名，请恢复原短名。同名目录即使为空也不会被覆盖。
 
 ## 3. 说一句，试一次
 
-> 做个能前后翻页的小程序。先用模拟信号试一遍，断流时别翻页，并告诉我在哪里打开。
+已有翻页器时，把 `book` 换成作品短名。新建可选下表的 `mynur_reader`。
+
+> 只核对已有的翻页器 book，不要新建。用合成信号试跑，看看断流时会不会翻页，并告诉我在哪里打开。
 
 在 DSH 中直接用自然语言提问即可。支持 MCP 提示的客户端还可以直接选用以下例子。选中提示只会取回文字，待你发送请求后，客户端才可能调用创建工具。
 
 | 提示 | 能看到什么 |
 | --- | --- |
 | `mynur_reader` | 默认为 10 Hz 上一页、12 Hz 下一页。当前配置经过正常、空闲、断流、双目标四项检查 |
-| `mynur_game` | 做一款能直接在浏览器里玩的灯塔游戏，比较综合演示（`mixed`）和中途断流（`dropout`）的进度 |
+| `mynur_game` | 做一款灯塔游戏，比较综合演示（`mixed`）和中途断流（`dropout`）等场景的星数和通关时间 |
 | `mynur_experiment` | 用合成数据对照有无标记，查看按轮验证和离线拟合条件 |
 
-进入 AI 返回的相对目录。网页作品双击 `index.html`。Python 作品先运行 `python selftest.py`，想逐帧查看合成判定可用 `python main.py --jsonl`。两者都跳过控制端。
+已有网页游戏时，把下面的 `harbor` 换成作品短名。
+
+> 先核对游戏 harbor，再比较综合演示、稳定信号、质量较差和中途断流。每种合成场景拿了几颗星？第几秒通关？没通关就写未通关。
+
+先看 `tools/list` 中 `simulate_project` 的 `scenario` 枚举。若有 `all`，用 `{"project_id":"harbor","scenario":"all"}` 一次对照。按 `results` 下的 `mixed`、`steady`、`poor_quality`、`dropout` 读取 `stars`、`completed`、`completed_at`（未通关为 `null`）。汇总不含 `frames`。若看不到 `all`（如正式版 0.3.2 和早期候选版），请逐项调用。单项返回 36 帧，默认 `mixed`。
+
+从输出根目录按工具返回的相对路径打开作品。网页游戏双击 `index.html`。要改标题，请先核对原作，用新短名另建一份，沿用原模板和其他设置。
+
+Python 作品先运行 `python selftest.py`，想逐帧查看合成判定可用 `python main.py --jsonl`。两者都跳过控制端。
 
 `python main.py` 会执行控制端。自检通过后，若改过 `controls.py`，先在本机审阅，再决定是否运行。改参数用 `config.json`，换动作用 `controls.py`。
 
@@ -111,15 +121,19 @@ For a first installation, extract the [stable 0.3.2 MCP ZIP](https://github.com/
 
 Extract each version into its own folder. Use the scripts in the folder you chose, even if the bundled guide links to an earlier archive.
 
-Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This checks temporary samples only. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
+Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This checks temporary samples only. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. The default output root is `~/MyNur/Projects`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
 
-If a project goes missing after a move, update the root in the client, restart it and check the existing project before creating another. For `Projects/book/main.py`, use `Projects` as the root and `book` as the ID. Use `validate_ssvep_project` for Python projects and `validate_project` for `index.html` games. Keep each game folder’s original name.
+If you get `not_found`, avoid creating another project with the same name. For `Projects/book/main.py`, set the output root to `Projects`, one level above `book`. Update the root after a move, too. Restart the client and check the original ID (`book`). Use `validate_ssvep_project` for Python projects and `validate_project` for `index.html` games. Keep each game folder’s original name.
 
-Ask for a page turner and a synthetic check of idle, competing signals and connection loss. If prompted for settings, choose `preset=reader` and omit `config` to avoid sending prefilled grid values. The server provides eight tools. Clients that support MCP prompts also offer three starter prompts. In DSH, type your request directly. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/english.md) covers authoring and experiments.
+For an existing reader, ask “Validate book and simulate idle, competing signals and connection loss. Do not create a new project.” For a new reader, ask for a page turner. If prompted for settings, choose `preset=reader` and omit `config` to avoid sending prefilled grid values. The server provides eight tools. Clients that support MCP prompts also offer three starter prompts. In DSH, type your request directly. LSL access is a separate, explicit local step. The [guide](https://github.com/Jokersama2021/MyNur-DSH/blob/v0.3.2/docs/english.md) covers authoring and experiments.
 
-The stable MCP ZIP omits both creation scripts. In a folder containing both creation scripts and `server.py`, run `python create_ssvep.py book --preset reader`. Open the folder containing the printed `main.py` path and run `python selftest.py`. Both this check and `python main.py --jsonl` skip the controller. Once the check passes, review any edits to `controls.py` before running `python main.py`, which executes the controller.
+The stable MCP ZIP omits both creation scripts. Skip creation for existing projects. If your folder includes the scripts, create a reader with `python create_ssvep.py book --preset reader` next to `server.py`. Open the folder containing `main.py` at the printed path and run `python selftest.py`. Both this check and `python main.py --jsonl` skip the controller. Once the check passes, review any edits to `controls.py` before running `python main.py`, which executes the controller.
 
-For a browser game, run `python create.py harbor` next to `server.py` and open the resulting `index.html`.
+For a new browser game, use `python create.py harbor` in the same folder. Creation scripts print full paths. Resolve tool entries such as `harbor/index.html` from the output root. To change the title, validate the original and create a copy with a new ID, keeping the template and other settings.
+
+> Validate the game harbor, then compare mixed, steady, poor quality and dropout simulations. Report stars and the first winning second for each, or say the goal was missed.
+
+Check the `scenario` enum for `simulate_project` in `tools/list`. If it includes `all`, send `{"project_id":"harbor","scenario":"all"}`. Each entry under `results` (`mixed`, `steady`, `poor_quality`, `dropout`) gives `stars`, `completed` and `completed_at` (`null` if unfinished). The summary omits `frames`. If `all` is absent, as in 0.3.2 and earlier candidates, request each scenario separately. A single run returns 36 frames and defaults to `mixed`.
 
 ### Check an existing project
 
