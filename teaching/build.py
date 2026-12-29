@@ -17,7 +17,7 @@ if __name__ == "__main__":
 from projects import ToolError, _read_regular
 from tools import build_classroom, build_offline
 from tools.build_mcp import (
-    BundleError, _bundle_error, _configure_output, _output_dir_arg, _output_directory,
+    BundleError, _bundle_error, _configure_output, _output_directory,
     _publish_file, _version,
 )
 
@@ -141,15 +141,26 @@ def build(output, plugin=None, *, unpack=False):
 
 if __name__ == "__main__":
     _configure_output()
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=_output_dir_arg, help="new local directory")
-    parser.add_argument("--plugin", type=Path, help=f"checked {PLUGIN} for the optional workspace")
+    parser = argparse.ArgumentParser(
+        description=__doc__, allow_abbrev=False,
+        epilog='Example: python -B teaching/build.py "dist/My Lesson" --unpack',
+    )
+    parser.add_argument("output", help="new local folder, created by this command")
+    parser.add_argument("--plugin", help=f"checked {PLUGIN} for the optional workspace")
     parser.add_argument("--unpack", action="store_true", help="also write local pages beside the ZIPs")
-    args = parser.parse_args()
+    # Do not echo fragments of unquoted private paths in error reports.
+    args, extra = parser.parse_known_args()
+    if extra:
+        parser.error('Check the options and quote paths with spaces, e.g. "dist/My Lesson".')
+    if not args.output.strip():
+        parser.error('Choose a folder that does not exist yet, e.g. "dist/My Lesson".')
+    if args.plugin is not None and not args.plugin.strip():
+        parser.error(f"Name the checked {PLUGIN} file or omit --plugin.")
     try:
         for path in build(args.output, args.plugin, unpack=args.unpack):
             print(path.name, sha256(path.read_bytes()).hexdigest())
         if args.unpack:
+            print("Open these files in the output folder / 请在输出目录中打开")
             print("Students: Student/00-Open.html")
             print("Teachers: Teacher/Start-Teacher.html")
             if args.plugin:

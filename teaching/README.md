@@ -19,7 +19,7 @@ Open a PDF to preview or download it. No installation is needed. Project the que
 
 ## 生成互动课堂材料
 
-在仓库根目录用 Python 3.10 或更高版本运行。输出目录必须是新目录，不会覆盖已有文件。请先构建再打开页面，源码目录里不放生成的 ZIP 和游戏运行文件。
+在仓库根目录用 Python 3.10 或更高版本运行。请给输出目录取个新名字，不要提前创建。路径含空格时请加引号，例如 `"dist/课堂 2"`。请先构建再打开页面，源码目录里不放生成的 ZIP 和游戏运行文件。
 
 ```sh
 python -B teaching/build.py dist/lesson
@@ -31,7 +31,7 @@ python -B teaching/build.py dist/lesson
 python -B teaching/build.py dist/preview --unpack
 ```
 
-在 `dist/preview` 下打开 `Student/00-Open.html` 或 `Teacher/Start-Teacher.html`。
+构建不会自动启动浏览器。请在 `dist/preview` 下打开 `Student/00-Open.html` 或 `Teacher/Start-Teacher.html`。
 
 1. 只把 `MyNur-Student-Kit-82f3514d.zip` 发给学生。完整解压后打开 `00-Open.html`，先开一份记录单，再做练习。长回答请打印或保存全部页面。
 2. 教师完整解压 `MyNur-Handouts-82f3514d.zip`，打开 `Start-Teacher.html`。投屏前点「只投问题」。方向键翻页，B 暂时黑屏。也可选用五题中英文 PDF。
@@ -50,12 +50,12 @@ python -B teaching/build.py dist/workspace --plugin dsh-mynur-0.3.3-rc.1.tgz
 
 ## English
 
-Run the first command from the repository root with Python 3.10 or later. Use a fresh output folder. Distribute only the student ZIP. Extract the entire archive and open `00-Open.html`. Keep one worksheet tab open while trying the activities. Save every page before closing.
+Run the first command from the repository root with Python 3.10 or later. Choose a folder that does not exist yet. Put paths with spaces in quotes, for example `"dist/My Lesson"`. Distribute only the student ZIP. Extract the entire archive and open `00-Open.html`. Keep one worksheet tab open while trying the activities. Save every page before closing.
 
 Teachers open `Start-Teacher.html` in the extracted handouts, choose English and select **Present questions** before sharing their screen. Use the arrow keys to navigate and B to blank the screen. The two question PDFs are also safe to project. The illustrated guide and teacher handout include answers.
 
 Add `--unpack` to either build command to open `Student/00-Open.html` and `Teacher/Start-Teacher.html` directly in the new output folder. The ZIPs are still included. With `--plugin`, you can also open `00-Start.html` at the top level.
 
-The npm and Python commands under the full workspace heading build the optional workspace with the checked DSH package and all seven offline kits. Open the outermost `00-Start.html`. Read the bilingual setup guide in the Offline folder before configuring a client. Setup is optional and no hardware is used for this lesson.
+The npm and Python commands under the full workspace heading build the optional workspace with the checked DSH package and all seven offline kits. Extract the entire `MyNur-Workspace-82f3514d.zip` into a new folder and open the outermost `00-Start.html`. If you used `--unpack`, open that page directly in the output folder. The builder does not launch a browser. Read the bilingual setup guide in the Offline folder before configuring a client. Setup is optional and no hardware is used for this lesson.
 
 The games, guide and handouts use the repository's [license](../LICENSE) and [notice](../NOTICE).
