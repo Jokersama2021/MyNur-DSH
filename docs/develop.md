@@ -139,16 +139,22 @@ with closing(frames("SOURCE_ID", "CH1")) as stream:
 
 ## 验证改动
 
+在隔离的测试环境中用合成样例验收，不复用个人配置、作品或设备。以下命令从源码根目录运行，Windows 可将 `python` 换成 `py -3`，macOS 和 Linux 可换成 `python3`。
+
 ```sh
 python -I -B -X utf8 -m unittest discover -s tests
 node --test tests/harness-paths.mjs
 npm pack --ignore-scripts
-python tools/build_examples.py ./dist/examples
+python -IBS tools/build_examples.py ./dist/examples
+python -IBS tools/build_connect.py ./dist
+python -IBS tools/build_mcp.py ./dist
 ```
 
-最后一条命令从新生成的项目构建两份离线 ZIP，需选择尚不存在的输出目录。
+`build_examples.py` 生成 Games 和 SSVEP，要求 `./dist/examples` 尚不存在。加上 Connect、MCP 和下文的 Classroom、Students、Remix，共 7 个 ZIP。请选择支持不覆盖同名文件的本地文件系统，macOS 和 Linux 还需支持硬链接。目录或文件重名、空间不足时，保留已有文件，解决问题后将整批输出改到新目录再构建，不要分发未完成的一批。
 
-`python connect.py --check` 会核对整个 `live.js`。修改接收器后，请先审阅变更，再以 LF 换行计算 SHA-256，同步更新 `play_live.py` 中的 `_BRIDGE_SHA256`。混用不同版本或脚本不完整时，连接器会在查找来源前停止。
+分别解压 Connect 和 MCP，在各自目录运行 `python -IBS connect.py --check` 和 `python -IBS server.py --check`。另可在带 Tk 的隔离图形桌面从源码根目录运行 `python -IBS tests/check_picker.py`。它会打开真实选择器窗口，常规单元测试不会运行这一项。
+
+Connect 自检会核对整个 `live.js`。修改接收器后，请先审阅变更，再以 LF 换行计算 SHA-256，同步更新 `play_live.py` 中的 `_BRIDGE_SHA256`。混用不同版本或脚本不完整时，连接器会在查找来源前停止。
 
 ### 给班级分发
 
@@ -160,6 +166,8 @@ python -IBS tools/build_classroom.py --students ./dist/class
 ```
 
 教师保留 `MyNur-Classroom-*.zip`，把 `MyNur-Students-*.zip` 发给学生。学生包省去教师讲义，三个互动页面和教师包一致。完整解压后，用浏览器打开 `00-Start.html`。两份压缩包都可离线使用，构建时遇到同名文件会停止。
+
+从源码根目录运行 `node tests/replay-player.mjs "/path/to/classroom/Replay.html"`，将参数换成解压后的回放文件，即可离线核对回放状态和播放提示。
 
 课堂回放先用完整精度做出判定，再把合成得分保留到小数点后 10 位，按这些分数计算展示用的分差。这样可以消除不同平台数学库带来的末位差异。单独生成同一回放页可运行 `python -IBS tools/replay_frames.py --html --portable > Replay.html`。需要和示例的 `main.py --jsonl` 逐帧核对时，省略 `--portable`，保留原始分数。
 
@@ -183,11 +191,11 @@ node tests/check_workshop.mjs "/path/to/classroom" "/path/to/chrome"
 
 ### 检查 DSH 加载
 
-宿主测试需要本地已安装 `@deepseek-ai/dsh` 的 npm 项目，能从它解析相应的 Cordis、工具与 MCP 组件。第二个参数可指定解包后的插件目录。测试使用临时项目，无需模型推理。
+使用已备好 `@deepseek-ai/dsh` 和配套 Cordis、工具与 MCP 组件的独立测试宿主。把上面 `npm pack` 生成的 `.tgz` 解压到新目录。第一参数是测试宿主的 npm 项目目录，第二参数是解包后含 `index.js` 的 `package` 目录。省略第二参数只会检查源码。测试无需模型推理。
 
 ```sh
-node tests/harness-smoke.mjs /path/to/host
-node tests/harness-skill.mjs /path/to/host
+node tests/harness-smoke.mjs "/path/to/host" "/path/to/unpacked/package"
+node tests/harness-skill.mjs "/path/to/host" "/path/to/unpacked/package"
 ```
 
 [返回首页](../README.md)

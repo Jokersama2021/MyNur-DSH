@@ -65,7 +65,19 @@ try {
       await enter('[data-game="' + game + '"]');
       assert.equal(await text('#percent'), value + '%');
       assert.equal(await text('#prediction'), '预计第 ' + second + ' 秒集齐 5 星');
-      await page.frameLocator('#game').locator('#target').filter({hasText:value+'%'}).waitFor({state:'attached'});
+      // The first draw is synchronous, even when the preview is below the fold.
+      const target = page.frameLocator('#game').locator('#target').filter({hasText:value+'%'});
+      const preview = await target.evaluate(el => {
+        const canvas = document.querySelector('canvas');
+        const {width, height, clientWidth, clientHeight} = canvas;
+        const ctx = canvas.getContext('2d');
+        const colors = new Set([.08, .25, .45, .7, .95].map(y =>
+          ctx.getImageData(Math.floor(width/2), Math.floor(height*y), 1, 1).data.join(',')));
+        return {id:canvas.id, title:document.querySelector('#title').textContent, threshold:el.textContent,
+          painted:Math.min(width, height, clientWidth, clientHeight)>0 && colors.size>1};
+      });
+      assert.deepEqual(preview, {id:game==='racer' ? 'coast' : 'bay',
+        title:await title.inputValue(), threshold:value+'%', painted:true});
     }
   }
   // Packages created before the query parameter was introduced linked by fragment.
