@@ -1,0 +1,451 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src __POLICY__; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>MyNur · 离线实验室</title>
+<style>
+* { box-sizing:border-box }
+:root { --ink:#102e36;--muted:#4e6768;--accent:#056854;--paper:#f5f8f5;--line:#d9e5df;--surface:#fff;--mint:#e2f3e9;--faint:#eef4f0;--ring:#006dcb;color-scheme:light;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;line-height:1.55;color:var(--ink);background:var(--paper) }
+body,h1,h2,p,ul,ol,figure,pre { margin:0 }
+[hidden] { display:none!important }
+a { color:var(--accent);text-underline-offset:.2em }
+button,a { touch-action:manipulation;-webkit-tap-highlight-color:transparent }
+button { font:inherit;background:none;border:none;cursor:pointer;padding:0;color:inherit }
+button:disabled { opacity:.55;cursor:default }
+:focus-visible { outline:3px solid var(--ring);outline-offset:4px }
+svg { display:block;flex:none }
+svg.ic { width:1.25em;height:1.25em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none }
+.wrap { width:min(1140px,92%);margin:auto }
+header { display:flex;align-items:center;justify-content:space-between;gap:20px;padding:23px 0 }
+.brand { display:flex;align-items:center;gap:9px;font-weight:700;font-size:1.04rem }
+.mark { display:inline-flex;align-items:center;gap:5px;color:var(--accent);font:700 1.9rem/1 Georgia,serif;letter-spacing:-.04em }
+.mark svg { width:33px;height:33px }
+.brand small { border-left:1px solid var(--line);margin-left:5px;padding:2px 0 2px 14px }
+nav { display:flex;gap:6px }
+nav a { display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.94rem;min-height:44px;font-weight:600;text-decoration:none;padding:9px 16px;border-radius:10px;justify-content:center }
+nav a:hover { background:var(--faint) }
+nav a[aria-current=page] { color:var(--accent);background:var(--mint);text-decoration:underline 2px;text-underline-offset:.38em }
+.status { display:flex;align-items:center;color:var(--muted);font-size:.86rem;gap:9px }
+.status::before { content:"";width:8px;height:8px;border-radius:50%;background:var(--accent) }
+.scene { position:relative;isolation:isolate;border-radius:22px;overflow:hidden;display:flex;align-items:center;min-height:285px;padding:32px clamp(24px,4.3vw,60px);color:#fff;background:#072f3a;--ring:#ffdc89 }
+.harbour { position:absolute;inset:0 0 0 auto;width:100%;height:100%;z-index:-2 }
+.scene::before { content:"";position:absolute;inset:0;background:linear-gradient(90deg,#072f3a 0%,#072f3aeb 15%,#072f3a00 66%);z-index:-1 }
+.tag { display:flex;align-items:center;gap:9px;font-size:.9rem;letter-spacing:.06em;color:#ace4d4 }
+.tag::before { content:"";display:block;width:24px;height:2px;background:currentColor }
+h1 { font-size:clamp(2rem,3.6vw,2.74rem);letter-spacing:.018em;line-height:1.25;text-wrap:balance }
+.scene h1 { margin:10px 0 11px;max-width:16em }
+.scene p { color:#d6eae7;max-width:24em;font-size:.98rem }
+.cta { display:inline-flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;background:#ffdc92;color:#103539;font-weight:700;text-decoration:none;gap:20px;padding:12px 20px;margin-top:22px }
+.cta:hover { background:#ffe6ad }
+.glint { filter:drop-shadow(0 0 4px #ffdc85) }
+.tiles { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--line);padding:21px 0 24px;gap:2.7% }
+.tiles a { display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:12px 16px 12px 8px;text-decoration:none;border-radius:14px;color:var(--ink) }
+.tiles a:hover { background:var(--mint) }
+.tiles strong { display:block;font-size:1.15rem }
+.tiles small { display:block;font-size:.92rem;color:var(--muted);margin-top:3px }
+.tiles .pict { display:grid;place-items:center;background:var(--mint);color:var(--accent);height:52px;width:52px;border-radius:16px }
+.tiles .pict .ic { width:29px;height:29px }
+.tiles a>svg,.links a>svg { color:var(--accent) }
+h2 { font-size:1.2rem;line-height:1.4 }
+.try { display:grid;grid-template-columns:1fr 1.2fr;align-items:center;gap:clamp(25px,6vw,90px);padding:28px 14px }
+.try .explain { color:var(--muted);font-size:.93rem;margin:6px 0 12px }
+.levels { display:flex;gap:9px;flex-wrap:wrap }
+.levels button { min-height:44px;padding:9px 16px;font-weight:650;color:var(--accent);background:var(--surface);border:1px solid var(--line);border-radius:10px }
+.levels button[aria-pressed=true] { background:var(--accent);border-color:var(--accent);color:var(--surface) }
+.levels button[aria-pressed=true]::before { content:"✓";margin-right:7px }
+.levels button:hover { border-color:var(--accent) }
+.outcome { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap }
+.outcome b { font-size:1.08rem;text-wrap:balance }
+.stars { display:flex;gap:4px;color:#a96306 }
+.stars svg { height:20px;width:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round }
+.stars .lit { fill:currentColor }
+.bars { height:62px;display:flex;position:relative;align-items:flex-end;gap:3px;margin:10px 0 6px }
+.bars i { display:block;flex:1;height:var(--v);border-radius:2px 2px 0 0;background:#788e8a }
+.bars i.none { height:3px }
+.bars i.hit { background:var(--accent);position:relative }
+.bars i.hit::after { content:"";width:55%;height:3px;position:absolute;bottom:6px;left:22.5%;background:var(--surface);border-radius:2px }
+.bars::after { content:"";position:absolute;bottom:var(--cut);width:100%;border-bottom:1px dashed #aa5b25 }
+.bars i.marked { position:relative }
+.bars i.marked::before { content:"";position:absolute;left:50%;top:calc(100% + 2px);transform:translateX(-50%);
+  border:5px solid transparent;border-top:0;border-bottom:6px solid var(--accent) }
+#sample { width:min(100%,15em);margin:8px 0 6px clamp(0px,calc(var(--center,50%) - 7.5em),100% - 15em);
+  padding:.2em .25em;text-wrap:balance;background:var(--mint);color:var(--accent);border-radius:.5em;text-align:center;font-size:.875rem;font-weight:600 }
+figcaption { font-size:.84rem;color:var(--muted);line-height:1.65 }
+.sheet { background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(17px,3vw,36px) }
+.sheet+section { margin-top:24px }
+.sheet>h2 { font-size:clamp(1.45rem,3vw,1.95rem) }
+.sheet p { margin:7px 0;color:var(--muted);max-width:54em }
+.links { list-style:none;padding:0;margin-top:20px }
+.links li { border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(10em,1.1fr) 2fr minmax(7em,auto);gap:16px;align-items:center;padding:18px 0 }
+.links a,.actions a,.actions button { display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:.93rem;text-decoration:none;font-weight:650;color:var(--accent);border-radius:8px }
+.links a { min-width:100px;justify-self:end;padding:9px 12px }
+.links a:hover { background:var(--mint) }
+.links span { color:var(--muted);font-size:.94rem }
+.actions { display:flex;gap:10px;flex-wrap:wrap;margin-top:15px }
+.actions a,.actions button { padding:10px 14px;background:var(--mint) }
+.actions a:hover,.actions button:hover { box-shadow:inset 0 0 0 1px var(--accent) }
+.actions .strong { background:var(--accent);color:var(--surface) }
+details { border-top:1px solid var(--line);padding:8px 0 }
+details:first-of-type { margin-top:23px }
+summary { font-size:1.08rem;font-weight:650;padding:12px 1px;cursor:pointer;color:var(--accent) }
+details[open] { padding-bottom:18px }
+li { margin:.42em 0 }
+ol { padding-left:1.35em }
+code,pre { font-family:"Cascadia Mono",Consolas,monospace;font-size:.93em }
+pre { background:var(--faint);padding:15px 17px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:11px;margin:11px 0;user-select:all }
+footer { display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:16px 0 25px;color:var(--muted);font-size:.835rem }
+footer div { display:flex;gap:18px;flex-wrap:wrap }
+footer a { display:inline-flex;align-items:center;min-height:40px }
+main { min-height:20rem }
+p,li,small,code { overflow-wrap:anywhere }
+
+@media(prefers-color-scheme:dark) {
+  :root { color-scheme:dark;--paper:#0b1c21;--surface:#122a2c;--line:#365554;--muted:#b8cfca;--ink:#eef9f3;--accent:#88e3c1;--mint:#1a4039;--faint:#1d3839;--ring:#91cfff }
+  .stars { color:#ffd383 }
+  .bars::after { border-color:#ffc38c }
+  .bars i { background:#759892 }
+}
+
+@media(max-width:980px) {
+  .scene { min-height:245px }
+  .harbour { width:94% }
+  .scene::before { background:linear-gradient(90deg,#072f3a,#072f3aed 21%,#072f3a00 80%) }
+  .scene p { max-width:19em }
+  .try { gap:27px }
+  .status { display:none }
+  .tiles a { gap:12px;padding:10px 5px }
+  .tiles .pict { width:44px;height:44px;border-radius:13px }
+  .tiles small { font-size:.84rem }
+  .levels button { padding-inline:12px }
+}
+
+@media(max-width:740px) {
+  header { flex-wrap:wrap;gap:13px;padding:18px 0 15px }
+  .status { display:flex }
+  .brand { flex:1;min-width:max-content }
+  .brand small { font-size:.77rem }
+  nav { order:3;width:100%;gap:3px }
+  nav a { flex:1;padding:7px 4px;font-size:.9rem;min-height:44px }
+  nav a .ic { display:none }
+  .scene { min-height:initial;padding:24px 24px 124px;align-items:flex-start }
+  .scene::before { background:linear-gradient(180deg,#072f3a 0%,#072f3a 31%,#072f3a00 74%),linear-gradient(90deg,#072f3a88,transparent 70%) }
+  .harbour { height:75%;inset:auto 0 0 auto;width:100% }
+  .scene h1 { font-size:clamp(1.5rem,5.8vw,2rem);margin-top:7px }
+  .scene p { max-width:23em;font-size:.9rem }
+  .cta { margin-top:17px;min-height:44px;font-size:.94rem;padding:10px 16px }
+  .tiles { grid-template-columns:1fr;gap:5px;padding:13px 0 16px }
+  .tiles a { padding:10px 3px }
+  .tiles strong { font-size:1.06rem }
+  .try { grid-template-columns:1fr;gap:15px;padding:24px 4px }
+  .bars { gap:2px }
+  .links li { grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:13px 0 }
+  .links span { grid-column:1;grid-row:2 }
+  .links a { grid-column:2;grid-row:1/3;min-width:70px;padding:9px 4px }
+  .sheet { margin-bottom:18px }
+  footer { gap:2px }
+  footer div { column-gap:15px }
+  details summary { font-size:1rem }
+}
+
+@media(max-width:420px) {
+  .scene { border-radius:16px;padding:21px 17px 103px }
+  .harbour { height:63%;width:100% }
+  .tag { font-size:.8rem }
+  .status { font-size:.76rem }
+  .wrap { width:92% }
+  .brand { gap:3px }
+  .brand small { padding-left:9px }
+  .mark { font-size:1.67rem }
+  .mark svg { width:29px;height:29px }
+  .tiles .pict { width:40px;height:40px }
+  .tiles a { gap:10px }
+  .links li { display:block }
+  .links span { display:block;margin-block:4px }
+}
+
+@media(forced-colors:active) {
+  .harbour,.scene::before { display:none }
+  .scene { padding:20px;border:1px solid CanvasText }
+  .cta,.levels button,.actions a,nav a { border:1px solid ButtonText }
+  .bars i { background:CanvasText;forced-color-adjust:none }
+  .bars i.hit { background:Highlight }
+  .bars i.hit::after { background:Canvas }
+  .bars i.marked::before { border-bottom-color:Highlight }
+  #sample { border:1px solid CanvasText }
+  .stars .lit { fill:CanvasText }
+  .levels button[aria-pressed=true] { outline:1px solid Highlight }
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  .tiles a,.levels button,nav a,.cta { transition:background-color .16s,border-color .16s }
+  .glint { animation:spark 4s ease-in-out infinite alternate }
+  .glint:nth-child(2n) { animation-delay:-2s }
+
+  @keyframes spark {
+    from { opacity:.48 }
+    to { opacity:1 }
+  }
+}
+.scene h1,.scene p,.tiles small,figcaption { text-wrap:pretty }
+.bars i.hit::after { width:min(5px,80%);height:5px;border-radius:50%;left:50%;transform:translateX(-50%) }
+.sheet { margin-bottom:25px }
+.levels button { min-width:81px }
+
+@media(max-width:400px) {
+  .levels button { min-width:75px;padding:9px 10px }
+}
+
+@media(max-width:340px) {
+  .brand small { font-size:.71rem }
+  .status { font-size:.7rem }
+  .scene h1 { font-size:1.35rem }
+  .scene p { font-size:.86rem }
+}
+
+@media(forced-colors:active) {
+  .levels button[aria-pressed=true]:focus-visible { outline:3px solid Highlight }
+}
+.copy-row { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; justify-content:space-between; margin-top:10px }
+.copy-row + pre { margin-top:4px }
+.copy-row [role=status] { color:var(--muted); font-size:.88rem }
+.copy { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600;
+  background:var(--mint); border:1px solid transparent; padding:8px 13px; border-radius:8px; gap:9px }
+.copy::before { content:""; flex:none; height:12px; width:10px; margin:2px 0 0 3px; border:1.5px solid currentColor;
+  border-radius:2px; box-shadow:-3px -3px var(--mint),-4.5px -4.5px currentColor }
+.copy:hover { border-color:currentColor }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">__MARK__<small>离线实验室</small></div>
+  <nav aria-label="选择用途">
+    <a href="#play"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Zm-5 15 3-7 7-3-3 7Z"/></svg>动手体验</a>
+    <a href="#teach"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q4-2.5 9 0 5-2.5 9 0v15q-4-2.5-9 0-5-2.5-9 0Zm9 0v15"/></svg>教学资料</a>
+    <a href="#tools"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg>开发工具</a>
+  </nav>
+  <span class="status">本地运行</span>
+</header>
+<main>
+<section id="play" aria-labelledby="welcome">
+  <div class="scene">__HARBOUR__
+    <div>
+      <div class="tag">信号体验课　·　约 8 分钟</div>
+      <h1 id="welcome">差一颗星，门槛怎么调？</h1>
+      <p>调一调得星门槛，帮小船点亮最后一颗星。</p>
+      <a href="Classroom/00-Start.html" class="cta">开始三道挑战 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    </div>
+  </div>
+  <div class="tiles">
+    <a href="Classroom/Lab.html" aria-label="打开作品工坊，编辑灯塔或飞车">
+      <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 12h11m5 0h2M3 18h4m5 0h9M8 4h5v4H8zm6 6h5v4h-5zm-7 6h5v4H7z"/></svg></span><span><strong>作品工坊</strong><small>调规则，试玩灯塔和飞车，下载作品。</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <a href="Classroom/Replay.html" aria-label="打开信号回放，观察翻页器和棋盘">
+      <span class="pict"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12c0-5 4-9 9-9a9 9 0 1 1-8 13m-3-7 2 3 3-3m4-1 6 4-6 4Z"/></svg></span><span><strong>信号回放</strong><small>信号断了，翻页器和棋盘会停在哪一步？</small></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+  </div>
+  <section class="try" hidden aria-labelledby="tryTitle">
+    <div>
+      <h2 id="tryTitle">再加一颗星，还能通关吗？</h2>
+      <p class="explain">目标 6 星。用 36 秒合成信号试试不同门槛。</p>
+      <div class="levels" role="group" aria-label="选择得星门槛">
+        <button type="button" aria-pressed="false">81%</button>
+        <button type="button" aria-pressed="false">83%</button>
+        <button type="button" aria-pressed="true">84%</button>
+      </div>
+    </div>
+    <figure>
+      <div class="outcome"><b role="status" aria-atomic="true" id="answer" aria-describedby="sample"></b><div class="stars" aria-hidden="true"></div></div>
+      <div class="bars" aria-hidden="true"></div>
+      <p id="sample"></p>
+      <figcaption>每柱 1 秒，虚线是门槛，短横表示无分数。圆点只标到第 6 星。试算不改作品。</figcaption>
+    </figure>
+  </section>
+</section>
+<section id="teach" class="sheet" aria-labelledby="classes">
+  <h2 id="classes">给班级发哪一份？</h2>
+  <p>给同学发完整学生包。课堂包留给老师，练习相同，另有含答案的 <code>Teacher.txt</code>。<br>先解压到新文件夹，保留三个网页的原名，再打开 <code>00-Start.html</code>。</p>
+  <div class="actions">
+    <a class="strong" href="MyNur-Students-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>学生包</a>
+    <a href="Classroom/Teacher.txt">阅读教师指南 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <a href="MyNur-Classroom-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>含教师指南的课堂包</a>
+  </div>
+  <ul class="links">
+    <li><strong>改一局</strong><span>先看《先读我.txt》，用 <code>Lab.html</code> 打开 <code>tide</code> 和 <code>sprint</code> 里的 <code>index.html</code>。保留两个目录和原文件名。</span><a href="MyNur-Remix-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>改作包</a></li>
+    <li><strong>直接玩成品</strong><span>解压后进入 <code>harbor</code> 或 <code>speed</code>，打开 <code>index.html</code>。不用安装 Python。</span><a href="MyNur-Games-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>游戏包</a></li>
+    <li><strong>翻页器和四向棋盘</strong><span>解压后在 <code>book</code> 或 <code>compass</code> 文件夹里运行 <code>python selftest.py</code>。用 Python 3.10 或以上版本。自检只验证合成输入，不会打开控制端。</span><a href="MyNur-SSVEP-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>控制项目</a></li>
+  </ul>
+  <details><summary>学生说网页打不开，或者找不到刚改的游戏</summary>
+    <p>点链接后若文件不存在，请后退，完整解压原来的 ZIP，再打开入口。上课和改作请发完整 ZIP。工坊下载的游戏 HTML 可以单独试玩。</p>
+    <p>工坊有两份独立的草稿，每次只下载正在编辑的那一款。离开前分别确认下载完成。「已改」表示设置与起点有变化，下载后也会保留。继续创作时，在工坊点「打开作品」，选择保存的游戏 HTML。</p>
+  </details>
+</section>
+<section id="tools" class="sheet" aria-labelledby="toolsTitle">
+  <h2 id="toolsTitle">用 MCP 或 DSH 做一个作品</h2>
+  <p>随包提供 MCP。DSH 插件需另行安装。先在本机用合成信号自检。下面使用 Windows PowerShell 和 Python 3.10 或以上版本。无需连接设备或登录。</p>
+  <p>运行 <code>python --version</code> 确认版本。如果已安装 Windows 启动器，也可以把下文的 <code>python</code> 换成 <code>py -3</code>。</p>
+  <div class="actions">
+    <a class="strong" href="MyNur-MCP-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>MCP 包</a>
+    <a href="MyNur-Connect-__VERSION__.zip" download><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Connect 包</a>
+  </div>
+  <details open><summary>1　检查解压后的工具</summary>
+    <p><strong>MCP</strong>　把 ZIP 全部解压到新文件夹，进入包含 <code>server.py</code> 的目录。</p>
+    <p>在这个目录打开 PowerShell，运行下面的命令。</p>
+    <pre id="verify" data-copy="复制命令">python -I -B -X utf8 server.py --check --report text</pre>
+    <p>看到「安装自检通过」和 <code>OK · 8 tools · 3 prompts</code> 即可。自检只使用临时作品，不会安装插件。试算故意提高了门槛。灯塔在 85% 时得 4 星，差 1 星。翻页器最低得分设为 1 时，只有空闲和双目标两项通过。实验中拒判 6 次也符合预期。</p>
+  </details>
+  <details><summary>2　创建一个六星灯塔游戏</summary>
+    <p>在上一步的目录运行。创建失败请先停下。遇到重名，请保留原件，另选短名，并同步修改下方路径和请求。</p>
+    <pre id="create" data-copy="复制命令">python -B create.py harbor6 --output-root ".\我的 作品" --threshold 0.83 --goal 6</pre>
+    <p>打开 <code>我的 作品\harbor6\index.html</code>。用综合演示，门槛 83% 时第 26 秒点亮第 6 颗星。若要在两个宿主里复用项目，请把同一个「我的 作品」文件夹设为输出根目录，短名填 <code>harbor6</code>。</p>
+  </details>
+  <details><summary>3　用客户端只试算，不重写原作</summary>
+    <p>在已配置好本版 MCP 或 DSH 插件的客户端中，确认输出目录和项目短名后，试试这条请求。</p>
+    <pre id="request" data-copy="复制请求，发给客户端">用 MyNur 核对已有的 harbor6 项目。确认是门槛 83%、目标 6 星的灯塔游戏。如果不符，请停下让我确认。核对通过后，用综合演示只读试算门槛 84%，保持原目标。列出原作和试算各得几星、能否通关。不要创建或改写作品。</pre>
+    <p>如果上一步换了短名，请同时替换这里的 <code>harbor6</code>。在刚才的灯塔游戏中，试算只能得到 5 星。如果 <code>simulate_project</code> 没有列出 <code>preview</code> 参数，先核对宿主实际加载的包。仍不支持试算时，只报告原作结果，不要另建游戏代试。</p>
+  </details>
+  <details><summary>手里只有从工坊下载的 HTML</summary>
+    <p>完整解压 Connect 包，在含 <code>connect.py</code> 的目录打开 PowerShell。把引号内的整段文字换成游戏 HTML 的完整本地路径，保留引号。请核对文件名，避免使用 <code>..</code>。此命令只做离线核对。</p>
+    <pre id="inspect" data-copy="复制命令，需换路径">python -B connect.py --inspect ".\我的游戏.html"</pre>
+    <p>要改规则，回到工坊点「打开作品」。不必把文件名当成项目短名。请保留原件，不要直接运行来源不明的文件。</p>
+  </details>
+</section>
+</main>
+<footer>
+  <span>MyNur · __VERSION__　离线示例使用合成信号</span>
+  <div><a href="Classroom/NOTICE">使用声明</a><a href="SHA256SUMS.txt">校验清单</a></div>
+</footer>
+</div>
+<script>
+'use strict';
+const tabs=[...document.querySelectorAll('nav a')];
+function selectPage() {
+  const selected=tabs.find(el=>el.hash===location.hash)||tabs[0];
+  for(const el of tabs){
+    const active=el===selected;
+    const panel=document.getElementById(el.hash.slice(1));
+    panel.hidden=!active;
+    if(active)el.setAttribute('aria-current','page');
+    else el.removeAttribute('aria-current');
+  }
+  document.title=selected.textContent.trim()+' · MyNur 离线实验室';
+}
+selectPage();
+for(const tab of tabs)tab.addEventListener('click',ev=>{
+  if(tab.getAttribute('aria-current')==='page'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!ev.shiftKey){
+    ev.preventDefault();
+    window.scrollTo(0,0);
+  }
+});
+window.addEventListener('hashchange',()=>{
+  selectPage();
+  window.scrollTo(0,0);
+});
+const values=__SCORES__;
+const row=document.querySelector('.bars');
+const stars=document.querySelector('.stars');
+const levels=[...document.querySelectorAll('.levels button')];
+const answer=document.getElementById('answer');
+for(let i=0;i<6;i++)stars.insertAdjacentHTML('beforeend','<svg class="point" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 18l-5.8 2.9 1.1-6.5-4.7-4.6 6.5-.9Z"/></svg>');
+for(const value of values){
+  const bar=document.createElement('i');
+  if(value===null)bar.className='none';
+  else bar.style.setProperty('--v',value*100+'%');
+  row.append(bar);
+}
+const sample=document.getElementById('sample');
+function alignSample(){
+  const bar=row.querySelector('.marked');
+  if(bar&&row.offsetWidth)sample.style.setProperty('--center',(bar.offsetLeft+bar.offsetWidth/2)+'px');
+}
+if(window.ResizeObserver)new ResizeObserver(alignSample).observe(row);
+function tryLevel(button){
+  if(button.getAttribute('aria-pressed')==='true'&&answer.textContent)return;
+  const level=parseInt(button.textContent,10);
+  let count=0, end=null, nearest=null;
+  for(const el of levels)el.setAttribute('aria-pressed',String(el===button));
+  values.forEach((value,index)=>{
+    const hit=end===null && value!==null && value>=level/100;
+    row.children[index].classList.toggle('hit',hit);
+    if(hit&&++count===6)end=index+1;
+    if(value!==null&&value<level/100&&(nearest===null||value>values[nearest]))nearest=index;
+  });
+  const index=end===null?nearest:end-1;
+  row.querySelector('.marked')?.classList.remove('marked');
+  if(index!==null){
+    row.children[index].classList.add('marked');
+    const score=Number((values[index]*100).toFixed(1));
+    sample.textContent='第 '+(index+1)+' 秒 · '+score+'% · '+(end?'第 6 星':'未达标');
+    alignSample();
+  }else sample.textContent='没有可比较的分数';
+  row.style.setProperty('--cut',level+'%');
+  Array.from(stars.children).forEach((el,i)=>el.classList.toggle('lit',i<count));
+  answer.textContent=level+'% · '+(end===null?'最多 '+count+' 星，还差 '+(6-count)+' 星':'第 '+end+' 秒集齐 6 星');
+}
+for(const b of levels)b.addEventListener('click',()=>tryLevel(b));
+tryLevel(levels[2]);
+document.querySelector('.try').hidden=false;
+// The page works from file:// even when clipboard access is unavailable.
+// A late rejection must never select over a more recent request.
+let copyRequest = 0;
+let lastStatus;
+let autoRange;
+function clearCopy() {
+  ++copyRequest;
+  if (lastStatus) lastStatus.textContent = '';
+}
+window.addEventListener('hashchange', clearCopy);
+window.addEventListener('pagehide', clearCopy);
+for (const sample of document.querySelectorAll('#tools pre')) {
+  const bar = document.createElement('div');
+  const button = document.createElement('button');
+  const status = document.createElement('span');
+  bar.className = 'copy-row';
+  status.setAttribute('role', 'status');
+  button.type = 'button';
+  button.className = 'copy';
+  button.setAttribute('aria-controls', sample.id);
+  button.textContent = sample.dataset.copy;
+  bar.append(button, status);
+  sample.before(bar);
+  const group = sample.closest('details');
+  group.addEventListener('toggle', () => {
+    if (!group.open && lastStatus === status) clearCopy();
+  });
+  button.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  });
+  button.addEventListener('click', async () => {
+    clearCopy();
+    const request = copyRequest;
+    lastStatus = status;
+    try {
+      await navigator.clipboard.writeText(sample.textContent);
+      if (request !== copyRequest || !group.open) return;
+      status.textContent = '已复制';
+    } catch {
+      if (request !== copyRequest || !group.open) return;
+      // Keep keyboard focus where the reader left it. Do not steal an unrelated selection.
+      const selection = window.getSelection();
+      // Tab can leave our previous fallback selected. Only replace that exact range.
+      const ours = autoRange && selection && selection.rangeCount === 1
+        && selection.getRangeAt(0) === autoRange && autoRange.toString() === autoRange.startContainer.textContent;
+      if (selection && (selection.isCollapsed || ours)
+          && (document.activeElement === button || document.activeElement === document.body)) {
+        selection.selectAllChildren(sample);
+        autoRange = selection.rangeCount ? selection.getRangeAt(0) : null;
+      }
+      status.textContent = selection && sample.contains(selection.anchorNode)
+        && selection.toString() === sample.textContent ? '已选中，请手动复制' : '请手动复制下方内容';
+    }
+    const rect = button.getBoundingClientRect();
+    if (document.activeElement === button && rect.bottom > 0 && rect.top < innerHeight) {
+      bar.scrollIntoView({block:'nearest'});
+    }
+  });
+}
+</script>
+</body>
+</html>

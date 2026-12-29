@@ -8,7 +8,9 @@ Downloads on this page use stable 0.3.2. It can check grid and reader projects c
 
 For a guided lesson in Chinese, [download the offline classroom kit](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Classroom-0.3.2.zip). Extract the entire folder and open `00-Start.html`. The three short challenges include a teacher guide, an editor and a signal replay.
 
-If you [build the classroom kit from the current source](develop.md#给班级分发), open `Lab.html` and raise the goal by one star. Click 对照四种信号 (Compare four signals). Switch between 原来 (Original) and 现在 (Current) to see how long each signal takes to reach the goal. The comparison leaves your draft and the game in progress unchanged. The 0.3.2 download does not have this comparison.
+If you [build the classroom kit from the current source](develop.md#给班级分发), open `Lab.html` and raise the goal by one star. Click 对照四种信号 (Compare four signals). Switch between 原来 (Starting settings) and 现在 (Current) to see how long each signal takes to reach the goal. If the editor rounded the threshold on import, the starting settings are those of the rounded copy. The comparison leaves your draft and the game in progress unchanged. The 0.3.2 download does not have this comparison.
+
+For the full offline kit, run `python -IBS tools/build_offline.py ./dist` from the source root with Python 3.10+. Extract the entire `MyNur-Offline-<version>.zip` and open `从这里开始.html` (Start here). The kit is unavailable in 0.3.2. Install the DSH plugin separately if needed.
 
 Open the editor in your browser, choose a game and change its title or threshold. Drafts aren't saved automatically. Click 下载作品 to download the current game. If you edit both games, download each separately and check that both downloads finish before leaving.
 

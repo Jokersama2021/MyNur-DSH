@@ -156,6 +156,10 @@ python -IBS tools/build_mcp.py ./dist
 
 Connect 自检会核对整个 `live.js`。修改接收器后，请先审阅变更，再以 LF 换行计算 SHA-256，同步更新 `play_live.py` 中的 `_BRIDGE_SHA256`。混用不同版本或脚本不完整时，连接器会在查找来源前停止。
 
+### 离线合集
+
+要一次带走全部七份 ZIP，在含构建脚本的源码根目录运行 `python -IBS tools/build_offline.py ./dist`。只需 Python 3.10+，无需 npm。完整解压 `MyNur-Offline-<version>.zip`，打开 `从这里开始.html`。课堂、工坊和回放三页可直接打开。按需解压课堂、学生、改作、成品游戏、SSVEP、Connect 或 MCP 包。校验清单见 `SHA256SUMS.txt`。合集不含 DSH 插件，0.3.2 未提供合集。
+
 ### 给班级分发
 
 在源码目录中运行这两条命令，只需 Python 3.10 或更新版本。
@@ -187,9 +191,11 @@ python -IBS tools/replay_frames.py --output-dir ./dist/pages
 
 这三条命令依次生成 `Lab.html`、`Replay.html` 和 `replay.json`。旧版 PowerShell 可能把屏幕上打印的中文路径显示为乱码，文件仍按指定路径保存。已有同名文件时会停止。省略 `--output-dir` 时，程序将内容写入标准输出。若使用早期源码，没有这个选项，可以直接从课堂包取出两个网页。
 
-开发者可选做浏览器回归。测试机需已装 Chrome，Node.js 能加载 `playwright-core`。将下面的两个参数分别换成解压后的文件夹和浏览器程序路径。
+开发者可选做浏览器回归。测试机需已装 Chrome，Node.js 能加载 `playwright-core`。首条命令用含 `从这里开始.html` 的合集目录，其余用课堂包目录或对应文件。第二个参数是浏览器程序路径。
 
 ```sh
+node tests/check-start.mjs "/path/to/offline" "/path/to/chrome"
+node tests/check-copy.mjs "/path/to/offline" "/path/to/chrome"
 node tests/check_workshop.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-signals.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-lesson-display.mjs "/path/to/classroom" "/path/to/chrome"
