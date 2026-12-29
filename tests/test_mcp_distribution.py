@@ -147,27 +147,38 @@ class MCPDistributionTests(unittest.TestCase):
         self.assertEqual(page.read_bytes(), original)
 
     def test_reject_linked_files_directories_and_destination(self):
+        def link(path, target):
+            try:
+                path.symlink_to(target, target_is_directory=target.is_dir())
+            except (NotImplementedError, PermissionError) as exc:
+                self.skipTest(f"Symlink creation unavailable: {exc}")
+            except OSError as exc:
+                if getattr(exc, "winerror", None) != 1314:
+                    raise
+                self.skipTest("Windows did not grant permission to create symbolic links")
+
         for name in ("server.py", "package.json", "docs/mcp.md", "ssvep", "examples/reader"):
-            with self.subTest(name=name):
-                path = self.source / name
-                actual = path.rename(self.base / "real")
-                try:
-                    path.symlink_to(actual, target_is_directory=actual.is_dir())
-                except (NotImplementedError, OSError) as exc:
-                    self.skipTest(f"Symlink creation unavailable: {exc}")
-                self.assertFalse(self.build(fail=True).exists())
-                path.unlink()
+            path = self.source / name
+            actual = path.rename(self.base / "real")
+            try:
+                # A skip inside subTest resumes the loop with the source still moved.
+                link(path, actual)
+                with self.subTest(name=name):
+                    self.assertFalse(self.build(fail=True).exists())
+            finally:
+                if path.is_symlink():
+                    path.unlink()
                 actual.rename(path)
         actual = self.base / "outside"
         actual.mkdir()
-        self.output.symlink_to(actual, target_is_directory=True)
+        link(self.output, actual)
         self.build(self.output / "nested", fail=True)
         self.assertEqual(list(actual.iterdir()), [])
         self.output.unlink()
         self.output.mkdir()
         target = actual / "keep"
         target.write_bytes(b"original")
-        (self.output / self.filename).symlink_to(target)
+        link(self.output / self.filename, target)
         self.build(fail=True)
         self.assertEqual(target.read_bytes(), b"original")
 
