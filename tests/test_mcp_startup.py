@@ -62,6 +62,50 @@ class Setup(unittest.TestCase):
         self.run_cli("--print-config", "json", "--output-root", "relative", success=False)
         self.assertEqual(list(self.base.iterdir()), [])
 
+    def test_check_rejects_mixed_game_modules_without_local_paths(self):
+        from tools.build_mcp import FILES
+
+        folder = self.base / "private-install"
+        for name in FILES:
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / name).read_bytes())
+
+        # Keep real templates and calculations, varying only the old interface or reply.
+        source = (folder / "signals.py").read_text(encoding="utf-8")
+        for case, signature, change in (
+            ("old signature", "scenario, threshold, goal", "pass"),
+            ("no preview", "*args, **kwargs", 'del result["preview"]'),
+            ("missing time", "*args, **kwargs", 'del result["preview"]["results"]["mixed"]["completed_at"]'),
+        ):
+            with self.subTest(case=case):
+                override = f"""
+original = simulate
+def simulate({signature}):
+    result = original({signature})
+    {change}
+    return result
+"""
+                (folder / "signals.py").write_text(source + override, encoding="utf-8")
+                proc = subprocess.run([sys.executable, "-IBS", str(folder / "server.py"), "--check"],
+                                      cwd=self.base, input=b"", capture_output=True, timeout=30)
+                self.assertEqual((proc.returncode, proc.stdout), (2, b""), proc.stderr)
+                message = proc.stderr.decode("utf-8")
+                for hint in ("整包", "新目录"):
+                    self.assertIn(hint, message)
+                for private in ("Traceback", "private-install", str(self.base)):
+                    self.assertNotIn(private, message)
+
+    def test_legacy_ssvep_runner_cannot_report_an_ignored_preview_as_success(self):
+        saved = {"ok": True, "assessment": {"passed": True}}
+        with patch.object(server, "run_ssvep_tool", return_value=saved):
+            args = {"project_id": "reader", "scenario": "all", "preview": {"min_score": 1}}
+            reply = server.call_tool(self.root, "simulate_ssvep_project", args)
+            self.assertTrue(reply["isError"])
+            self.assertEqual(reply["structuredContent"]["error"]["code"], "simulation_unavailable")
+            args["preview"] = {}
+            self.assertEqual(server.call_tool(self.root, "simulate_ssvep_project", args)["structuredContent"], saved)
+
     def test_split_paths_and_unknown_options_do_not_echo_arguments(self):
         for args in (["--output-root", str(self.root), "private-fragment"],
                      ["--print-config", "json", "--private-option"], ["--print-config", "private-value"]):

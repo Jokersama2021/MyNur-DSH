@@ -75,6 +75,54 @@ class ProjectTests(unittest.TestCase):
         self.assertNotIn("mapping_diagnostic", plain)
         self.assertEqual(old, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})
 
+    def test_preview_recovers_low_margin_without_changing_reader(self):
+        self.call("create_ssvep_project", preset="reader", config={"min_score": 0.5, "min_margin": 0.0001})
+        (self.folder / "controls.py").write_bytes(
+            b"from pathlib import Path\nPath(__file__).with_name('ran').touch()\n"
+        )
+
+        def snapshot():
+            return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.root.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        for scenario in ("all", "ambiguous"):
+            with self.subTest(scenario=scenario):
+                base = self.call("simulate_ssvep_project", scenario=scenario)
+                self.assertNotIn("preview", base)
+                self.assertEqual(self.call("simulate_ssvep_project", scenario=scenario, preview={}), base)
+                result = self.call("simulate_ssvep_project", scenario=scenario, preview={"min_margin": 0.1})
+                trial = result.pop("preview")
+                self.assertEqual(result, base)
+                self.assertEqual(result["controller"], "custom")
+                self.assertFalse(result["controller_executed"])
+                self.assertEqual((trial["min_score"], trial["min_margin"]), (0.5, 0.1))
+                for key in ("origin", "scenario", "device_checked"):
+                    self.assertEqual(trial[key], base[key])
+                if scenario == "all":
+                    self.assertFalse(base["assessment"]["passed"])
+                    self.assertEqual(base["assessment"]["scenarios"]["ambiguous"]["commands"], ["next"])
+                    self.assertTrue(trial["assessment"]["passed"])
+                else:
+                    self.assertEqual(base["actions"], [{"step": 6, "command": "next"}])
+                    self.assertEqual(trial["actions"], [])
+                    self.assertEqual(trial["steps"], base["steps"])
+                    self.assertEqual(trial["states"], {"warming": 3, "uncertain": 3})
+        self.assertEqual(snapshot(), before)
+
+    def test_preview_only_accepts_two_numeric_thresholds(self):
+        self.call("create_ssvep_project", config={"min_margin": 0.2})
+        for change in (None, [], {"min_score": 1, "confirm_windows": 1}, {"min_margin": "0.1"},
+                       {"min_score": True}, {"min_margin": False}, {"min_score": 0}, {"min_margin": 0},
+                       {"min_score": 1.01}, {"min_margin": -0.01}):
+            with self.subTest(change=change):
+                self.call("simulate_ssvep_project", preview=change, error="invalid_preview")
+        result = self.call("simulate_ssvep_project", preview={"min_score": 1})
+        self.assertEqual(result["preview"]["min_margin"], 0.2)
+        self.assertEqual(result["preview"]["actions"], [])
+        self.assertEqual(len(result["actions"]), 4)
+        both = self.call("simulate_ssvep_project", preview={"min_score": 0.5, "min_margin": 1})["preview"]
+        self.assertEqual((both["min_score"], both["min_margin"], both["actions"]), (0.5, 1, []))
+
     def test_reader_accepts_explicit_commands_without_overriding_the_adapter(self):
         schema = next(t["inputSchema"] for t in server.SSVEP_TOOLS if t["name"] == "create_ssvep_project")
         self.assertIn("adapter", schema["properties"]["config"]["if"]["required"])

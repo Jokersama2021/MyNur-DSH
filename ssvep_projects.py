@@ -195,6 +195,24 @@ def _simulate(config, scenario):
     }
 
 
+def _with_preview(config, scenario, preview):
+    # Only decision thresholds may change. Both runs use the same seeded
+    # sample sequence, including the same timing, targets and interruptions.
+    keys = ("min_score", "min_margin")
+    if not isinstance(preview, dict) or preview.keys() - set(keys):
+        raise ToolError("invalid_preview", "preview 只接受最低得分 min_score 和领先分差 min_margin。")
+    if not preview:
+        return _simulate(config, scenario)
+    try:
+        trial = normalize({**config, **preview})
+    except ValueError as exc:
+        raise ToolError("invalid_preview", str(exc)) from None
+    result = _simulate(config, scenario)
+    result["preview"] = {key: trial[key] for key in keys}
+    result["preview"].update(_simulate(trial, scenario))
+    return result
+
+
 def _rehearse(config, markers):
     from ssvep.paradigm import make_plan, synthetic_dataset
     from ssvep.training import fit_validated, mapping_diagnostic, validate_runs
@@ -262,7 +280,7 @@ def run_ssvep_tool(root, name, args):
         if name == "validate_ssvep_project":
             result.update(valid=True, scope="core_and_config")
         elif name == "simulate_ssvep_project":
-            result.update(_simulate(config, args.get("scenario", "sequence")))
+            result.update(_with_preview(config, args.get("scenario", "sequence"), args.get("preview", {})))
         elif name == "rehearse_experiment":
             result.update(_rehearse(config, args.get("markers", True)))
         elif name != "create_ssvep_project":

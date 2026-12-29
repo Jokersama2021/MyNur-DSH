@@ -109,21 +109,28 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                 title = schema["properties"]["config"]["properties"]["title"]
                 self.assertNotRegex("　 ", title["pattern"])
                 self.assertRegex("星港", title["pattern"])
-            if tool["name"] == "simulate_project":
+            if tool["name"] not in ("simulate_project", "simulate_ssvep_project"):
+                continue
+            preview = schema["properties"]["preview"]
+            self.assertEqual(preview["type"], "object")
+            self.assertFalse(preview["additionalProperties"])
+            self.assertFalse(preview.get("required"))
+            self.assertNotIn("default", preview)
+            self.assertTrue(tool["annotations"]["readOnlyHint"])
+            if tool["name"] == "simulate_ssvep_project":
+                self.assertCountEqual(preview["properties"], ("min_score", "min_margin"))
+                for field in preview["properties"].values():
+                    self.assertNotIn("default", field)
+                    self.assertEqual((field["type"], field["exclusiveMinimum"], field["maximum"]), ("number", 0, 1))
+            else:
                 scenario = schema["properties"]["scenario"]
                 self.assertCountEqual(scenario["enum"], (*GAME_SCENARIOS, "all"))
                 self.assertEqual(scenario["default"], "mixed")
-                preview = schema["properties"]["preview"]
-                self.assertEqual(preview["type"], "object")
-                self.assertFalse(preview["additionalProperties"])
-                self.assertFalse(preview.get("required"))
-                self.assertNotIn("default", preview)
                 self.assertCountEqual(preview["properties"], ("threshold", "goal"))
                 for key, kind, low, high in (("threshold", "number", 0, 1), ("goal", "integer", 1, 20)):
                     field = preview["properties"][key]
                     self.assertNotIn("default", field)
                     self.assertEqual((field["type"], field["minimum"], field["maximum"]), (kind, low, high))
-                self.assertTrue(tool["annotations"]["readOnlyHint"])
         templates = (await self.call("list_templates"))["templates"]
         ids = [item.get("id", item.get("template_id")) for item in templates]
         self.assertCountEqual(ids, ["lighthouse", "racer"])
@@ -148,6 +155,45 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                 else:
                     self.assertEqual(checked["parameters"]["commands"], ["previous", "next"])
                     self.assertEqual(checked["parameters"]["frequencies_hz"], [10, 12])
+
+    async def test_ssvep_preview_is_read_only_and_does_not_replace_saved_results(self):
+        async def run(**options):
+            return await self.call("simulate_ssvep_project", project_id="book", **options)
+
+        await self.call("create_ssvep_project", project_id="book", preset="reader", config={"min_margin": 0.12})
+        before = self.snapshot()
+        original = await run()
+        self.assertNotIn("preview", original)
+        self.assertEqual(await run(preview={}), original)
+        for change in (None, {"min_score": 0}, {"min_margin": 1.1}, {"min_score": True}, {"goal": 3}):
+            with self.subTest(change=change):
+                failed = await run(preview=change, error=True)
+                self.assertEqual(failed["error"]["code"], "invalid_preview")
+
+        # A failed call must leave the same session usable. Only the trial loses its actions.
+        trial = await run(preview={"min_score": 1})
+        preview = trial.pop("preview")
+        self.assertEqual(trial, original)
+        self.assertTrue(original["actions"])
+        self.assertEqual(preview["actions"], [])
+        self.assertEqual((preview["min_score"], preview["min_margin"]), (1, 0.12))
+        self.assertEqual((preview["scenario"], preview["steps"]), ("sequence", original["steps"]))
+        self.assertEqual(sum(preview["states"].values()), preview["steps"])
+        self.assertEqual(preview["states"].get("active", 0), 0)
+        self.assertFalse(preview["device_checked"])
+        self.assertEqual(preview["origin"], "synthetic")
+        self.assertNotIn("assessment", preview)
+
+        summary = await run(scenario="all")
+        combined = await run(scenario="all", preview={"min_margin": 1})
+        strict = combined.pop("preview")
+        self.assertEqual(combined, summary)
+        self.assertEqual((strict["min_score"], strict["min_margin"]), (original["parameters"]["min_score"], 1))
+        self.assertTrue(summary["assessment"]["passed"])
+        self.assertFalse(strict["assessment"]["passed"])
+        self.assertNotIn("actions", strict)
+        self.assertEqual(await run(), original)
+        self.assertEqual(self.snapshot(), before)
 
     async def test_ssvep_preset_defaults_from_tools_list(self):
         tools = (await self.request("tools/list", {}))["tools"]

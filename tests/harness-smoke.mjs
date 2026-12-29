@@ -15,10 +15,22 @@ const { Context } = host('@deepseek-ai/cordis')
 const { NativeToolRegistry } = host('@deepseek-ai/dsh-tools/pipeline')
 const prefix = 'mcp__mynur__'
 const comparison = { scenario: 'all', preview: { threshold: 0.85 } }
+const strictReader = { scenario: 'all', preview: { min_score: 1 } }
 const names = [
   'create_project', 'create_ssvep_project', 'list_templates', 'rehearse_experiment',
   'simulate_project', 'simulate_ssvep_project', 'validate_project', 'validate_ssvep_project',
 ]
+
+async function checkReaderPreview(call, reader, original) {
+  const result = await call('simulate_ssvep_project', { ...reader, ...strictReader })
+  const { preview, ...actual } = result
+  assert.deepEqual(actual, original)
+  assert.equal(actual.assessment.passed, true)
+  assert.equal(preview.min_score, 1)
+  assert.equal(preview.min_margin, actual.parameters.min_margin)
+  assert.equal(preview.assessment.passed, false)
+  return result
+}
 
 async function checkSharedProjects(output, game, trial, call) {
   // Reuse the plugin's Python selection (including py.exe -3) and replace only the server.
@@ -60,7 +72,7 @@ async function checkSharedProjects(output, game, trial, call) {
     assert.equal((await direct('validate_project', { project_id })).valid, true)
     assert.deepEqual(await direct('simulate_project', { project_id, scenario: 'all' }), game)
     assert.deepEqual(await direct('simulate_project', { project_id, ...comparison }), trial)
-    await direct('create_ssvep_project', { ...reader, preset: 'reader' })
+    await direct('create_ssvep_project', { ...reader, preset: 'reader', config: { min_margin: 0.2 } })
     const before = await snapshot(reader)
     const checked = await call('validate_ssvep_project', reader)
     assert.equal(checked.valid, true)
@@ -68,8 +80,10 @@ async function checkSharedProjects(output, game, trial, call) {
     const demo = await call('simulate_ssvep_project', all)
     assert.equal(demo.controller_executed, false)
     assert.equal(demo.device_checked, false)
-    assert.equal(demo.assessment.passed, true)
     assert.deepEqual(demo, await direct('simulate_ssvep_project', all))
+    const strict = await checkReaderPreview(call, reader, demo)
+    assert.equal(strict.preview.min_margin, 0.2)
+    assert.deepEqual(strict, await direct('simulate_ssvep_project', { ...reader, ...strictReader }))
     assert.deepEqual(await snapshot(reader), before)
     assert.deepEqual(await snapshot(game), original)
   } finally {
@@ -107,6 +121,18 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
     assert.equal(server.status.toolCount, names.length)
   }, { timeout: 10_000 })
   assert.deepEqual(tools(), names.map(name => prefix + name))
+  const schema = ctx.tools.getAll().find(tool => tool.name === prefix + 'simulate_ssvep_project').parameters
+  const preview = schema.properties.preview
+  assert.ok(!schema.required.includes('preview') && !('default' in preview))
+  assert.deepEqual(preview.required ?? [], [])
+  assert.equal(preview.additionalProperties, false)
+  assert.deepEqual(Object.keys(preview.properties).sort(), ['min_margin', 'min_score'])
+  for (const rule of Object.values(preview.properties)) {
+    assert.equal(rule.type, 'number')
+    assert.equal(rule.exclusiveMinimum, 0)
+    assert.equal(rule.maximum, 1)
+    assert.ok(!('default' in rule))
+  }
   t.diagnostic(`dsh-mcp-manager ${host('@deepseek-ai/dsh-mcp-manager/package.json').version} loaded ${tools().join(', ')}`)
 
   let id = 0
@@ -181,9 +207,18 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
   assert.equal((await call('validate_ssvep_project', reader)).valid, true)
   const demo = await call('simulate_ssvep_project', reader)
   assert.equal(demo.device_checked, false)
+  assert.ok(!('preview' in demo))
   assert.deepEqual(demo.actions.map(a => a.command), ['previous', 'next'])
-  const { assessment } = await call('simulate_ssvep_project', { ...reader, scenario: 'all' })
-  assert.equal(assessment.passed, true)
+  assert.deepEqual(await call('simulate_ssvep_project', { ...reader, preview: {} }), demo)
+  const { preview: single, ...original } = await call('simulate_ssvep_project', { ...reader, preview: { min_margin: 1 } })
+  assert.deepEqual(original, demo)
+  assert.equal(single.min_score, demo.parameters.min_score)
+  assert.equal(single.min_margin, 1)
+  assert.equal(single.steps, demo.steps)
+  assert.ok(single.states.uncertain > 0)
+  assert.deepEqual(single.actions, [])
+  const summary = await call('simulate_ssvep_project', { ...reader, scenario: 'all' })
+  const { assessment } = await checkReaderPreview(call, reader, summary)
   assert.deepEqual(assessment.scenarios.dropout.commands, ['previous', 'next'])
   assert.deepEqual(assessment.scenarios.idle.commands, [])
   assert.deepEqual(assessment.scenarios.ambiguous.commands, [])

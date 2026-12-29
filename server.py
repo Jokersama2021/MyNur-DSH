@@ -39,8 +39,9 @@ MAX_LINE = 64 * 1024
 INSTRUCTIONS = (
     "Start with list_templates. Resolve output_root_error first. Only create on request. Preserve originals. "
     "Use ssvep.create_examples for reader or grid. Validate and run simulate_ssvep_project with scenario=all. "
-    "Check assessment.passed. For games, validate_project then simulate_project. Use preview for temporary "
-    "changes. Results are synthetic. Never run custom code or ask for recordings or device IDs. "
+    "For games, validate_project then simulate_project. Optional preview compares settings without saving. "
+    "Report saved and preview results separately. For SSVEP compare each assessment.passed. "
+    "Results are synthetic. Never run custom code or ask for recordings or device IDs. "
     "Live setup needs local consent. Explain next steps in the user's language."
 )
 
@@ -49,7 +50,8 @@ PROMPTS = {
     "mynur_reader": (
         "做一个双目标翻页器 · Build a page turner",
         "用 MyNur 的 reader 模板做一个翻页器。先核对项目，再用 scenario=all 检查当前设置。"
-        "列出实际触发的动作，解释信号中断时会发生什么。只用合成数据，告诉我如何打开作品。",
+        "用 preview 把最低得分临时调到 1。分别列出原作和试算的自检结果、合成命令，"
+        "解释信号中断时会发生什么。不要修改原作或运行控制端，告诉我如何打开作品。",
     ),
     "mynur_game": (
         "做一款可以带走的离线游戏 · Create a game",
@@ -101,10 +103,15 @@ CONFIG = fields({
              "description": "目标星数，填整数，如 5。"},
     "palette": {"type": "string", "enum": list(PALETTES), "default": DEFAULTS["palette"]},
 })
-# A form must not fill the optional preview with a new project's defaults.
-PREVIEW = fields({key: {k: v for k, v in CONFIG["properties"][key].items() if k != "default"}
-                  for key in ("threshold", "goal")})
-PREVIEW["description"] = "只试算，不写入。只填想改的值，其余沿用原作。顶层是原作，临时结果见 preview。"
+
+
+def preview_schema(config, keys):
+    # A form must not fill the optional preview with a new project's defaults.
+    schema = fields({key: {k: v for k, v in config["properties"][key].items() if k != "default"}
+                     for key in keys})
+    schema["description"] = "只试算，不写入。只填想改的值，其余沿用原作。顶层是原作，临时结果见 preview。"
+    return schema
+
 
 TOOLS = [
     tool("list_templates", "列出模板和合成场景。若有 output_root_error 请先检查输出目录。ssvep.create_examples 按预设提供参数，defaults 仅适用于 grid。", {}),
@@ -118,7 +125,7 @@ TOOLS = [
     }),
     tool("simulate_project", "按项目短名试跑游戏。all 对照四种合成场景，单项另含逐秒帧。preview 可临时比较不同门槛或目标，不改原作。", {
         "project_id": PROJECT_ID,
-        "preview": PREVIEW,
+        "preview": preview_schema(CONFIG, ("threshold", "goal")),
         "scenario": {"type": "string", "enum": [*SCENARIOS, "all"], "default": "mixed",
                      "description": "选 all 比较 results 下各场景的 stars、completed、completed_at。未通关时秒数为 null。"},
     }),
@@ -134,8 +141,10 @@ SSVEP_TOOLS = [
     tool("validate_ssvep_project", "比对核心文件和参数。控制端允许自定义，不执行或验证用户代码。", {
         "project_id": PROJECT_ID,
     }),
-    tool("simulate_ssvep_project", "用合成输入检查项目。首次建议 scenario=all，核对 assessment.passed。单场景返回动作与状态次数。不执行控制端。", {
+    tool("simulate_ssvep_project", "用合成输入检查项目，不执行控制端。先用 scenario=all 核对 assessment.passed。"
+         "preview 在同一输入上试算最低得分和领先分差，另看 preview.assessment.passed。单场景给出命令和状态次数。", {
         "project_id": PROJECT_ID,
+        "preview": preview_schema(SETTINGS_SCHEMA, ("min_score", "min_margin")),
         "scenario": {"type": "string", "enum": [*SSVEP_SCENARIOS, "all"], "default": "sequence"},
     }),
     tool("rehearse_experiment", "只用合成信号演练三轮采集。带标记时按轮验证，通过后仅在内存拟合。", {
@@ -147,6 +156,7 @@ SSVEP_TOOLS = [
 SSVEP_NAMES = {item["name"] for item in SSVEP_TOOLS}
 TOOLS.extend(SSVEP_TOOLS)
 SCHEMAS = {item["name"]: item["inputSchema"] for item in TOOLS}
+_REPAIR = "试算模块版本不一致或文件不完整。请保留作品，将整包解压到新目录后重试。"
 
 
 def encode(value):
@@ -160,7 +170,16 @@ def call_tool(root, name, args):
                 or not args.keys() >= set(schema["required"])):
             raise ToolError("invalid_arguments", "请按工具定义填写必需参数，不接受额外字段。")
         runner = run_ssvep_tool if name in SSVEP_NAMES else run_tool
-        data = runner(root, name, args)
+        try:
+            data = runner(root, name, args)
+        except (KeyError, TypeError):
+            # An older signals module may not accept the current preview argument.
+            if name not in ("simulate_project", "simulate_ssvep_project"):
+                raise
+            raise ToolError("simulation_unavailable", _REPAIR) from None
+        if args.get("preview") and "preview" not in data:
+            # Do not report a successful comparison if an older runner ignored it.
+            raise ToolError("simulation_unavailable", _REPAIR)
         if name == "list_templates":
             data["ssvep"] = catalogue()
             # A bad output path must not prevent discovery or trigger host reconnects.
@@ -332,24 +351,35 @@ def _check_install():
         def check(name, **arguments):
             result = call_tool(root, name, arguments)["structuredContent"]
             if not result["ok"]:
+                if result["error"]["code"] in ("invalid_scenario", "invalid_preview", "invalid_arguments"):
+                    # Only known-good built-in examples reach the install check.
+                    raise ValueError(_REPAIR)
                 raise ValueError(result["error"]["message"])
             return result
+
+        def mixed(run):
+            outcome = run["results"]["mixed"]
+            return outcome["stars"], outcome["completed"], outcome["completed_at"]
 
         check("list_templates")
         for preset in PRESETS:
             check("create_ssvep_project", project_id=preset, preset=preset)
             check("validate_ssvep_project", project_id=preset)
-            run = check("simulate_ssvep_project", project_id=preset, scenario="all")
-            if not run["assessment"]["passed"]:
-                raise ValueError(f"{preset} 的合成动作检查未通过。")
+            run = check("simulate_ssvep_project", project_id=preset, scenario="all", preview={"min_score": 1})
+            try:
+                if run["assessment"]["passed"] is not True or run["preview"]["assessment"]["passed"] is not False:
+                    raise ValueError(f"{preset} 的合成动作对照未通过。{_REPAIR}")
+            except (TypeError, KeyError):
+                raise ValueError(_REPAIR) from None
         for game in TITLES:
             check("create_project", project_id=game, template_id=game)
             check("validate_project", project_id=game)
             run = check("simulate_project", project_id=game, scenario="all", preview={"threshold": 0.85})
-            if (run["results"]["mixed"]["completed_at"] != 22
-                    or run["preview"]["results"]["mixed"]["stars"] != 4
-                    or run["preview"]["results"]["mixed"]["completed"]):
-                raise ValueError(f"{game} 的原作和试算对照未通过。")
+            try:
+                if mixed(run) != (5, True, 22) or mixed(run["preview"]) != (4, False, None):
+                    raise ValueError(f"{game} 的原作和试算对照未通过。{_REPAIR}")
+            except (TypeError, KeyError):
+                raise ValueError(_REPAIR) from None
 
 
 class _Parser(argparse.ArgumentParser):
@@ -379,7 +409,7 @@ def main(argv=None):
                     parser.fail("--check uses temporary projects. Omit --output-root.")
                 _check_install()
                 print(f"MyNur {VERSION} OK · {len(TOOLS)} tools · {len(PROMPTS)} prompts\n"
-                      "翻页、棋盘和两款游戏的合成检查通过，未连接设备或 AI 客户端。")
+                      "翻页、棋盘和两款游戏的合成检查与只读试算（preview）通过，未连接设备或 AI 客户端。")
             else:
                 root = options.output_root or Path.home() / "MyNur" / "Projects"
                 print(_configuration(options.print_config, root))
