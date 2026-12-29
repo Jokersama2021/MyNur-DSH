@@ -23,7 +23,7 @@ function absolute(value, setting) {
 }
 
 function interpreter(python) {
-  if (python) return [absolute(python, 'python')]
+  if (python !== undefined) return [absolute(python, 'python')]
   if (process.platform !== 'win32') return ['python3']
   // Prefer the Windows launcher to the Store's python.exe alias.
   const launcher = (process.env.PATH || '').split(delimiter)
@@ -32,9 +32,13 @@ function interpreter(python) {
 }
 
 export function apply(ctx, config = {}) {
-  const [command, ...prefix] = interpreter(config.python || process.env.MYNUR_HARNESS_PYTHON)
-  const output = absolute(config.outputRoot || process.env.MYNUR_HARNESS_OUTPUT ||
-    join(homedir(), 'MyNur', 'Projects'), 'outputRoot')
+  // Only omitted settings inherit defaults. Never redirect an invalid project path.
+  const {
+    python = process.env.MYNUR_HARNESS_PYTHON || undefined,
+    outputRoot = process.env.MYNUR_HARNESS_OUTPUT || join(homedir(), 'MyNur', 'Projects'),
+  } = config
+  const [command, ...prefix] = interpreter(python)
+  const output = absolute(outputRoot, 'outputRoot')
   const server = fileURLToPath(new URL('./server.py', import.meta.url))
   // DSH expands templates in both command and args, even for local stdio.
   const paths = { python: command, 'plugin installation': server, outputRoot: output }
@@ -52,11 +56,22 @@ export function apply(ctx, config = {}) {
 
   // Older or minimal profiles can still use all tools without a skills service.
   ctx.inject(['skills'], scope => {
+    let content
+    try {
+      const bytes = readFileSync(new URL('./docs/mynur-develop.md', import.meta.url))
+      content = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      if (!content.trim()) throw new Error('Empty guide')
+    } catch {
+      const error = new Error('MyNur: Cannot read the bundled mynur-develop guide. Reinstall the complete plugin.')
+      // Hosts may print the stack, which includes the local installation directory.
+      error.stack = error.message
+      throw error
+    }
     scope.skills.register({
       name: 'mynur-develop',
       description: '用 MyNur 制作信号游戏、SSVEP 控制应用，演练打标、按轮验证和本地 LSL 接入。Build MyNur games and SSVEP projects.',
       source: 'bundled',
-      content: readFileSync(new URL('./docs/mynur-develop.md', import.meta.url), 'utf8'),
+      content,
     })
   })
 }

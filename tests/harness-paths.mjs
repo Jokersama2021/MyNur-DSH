@@ -1,7 +1,7 @@
 // node --test tests/harness-paths.mjs (no DSH host or Python installation needed)
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -68,10 +68,11 @@ test('allow a fully qualified Windows interpreter on a share', { skip: !windows 
   assert.equal(register({ python: command }).command, command)
 })
 
-test('use the platform fallback when PATH has no launcher', () => {
-  const server = register({}, { MYNUR_HARNESS_PYTHON: '', PATH: '' })
+test('use the platform fallback for empty environment variables and no launcher', () => {
+  const server = register({}, { MYNUR_HARNESS_PYTHON: '', MYNUR_HARNESS_OUTPUT: '', PATH: '' })
   assert.equal(server.command, windows ? 'python.exe' : 'python3')
   assert.equal(server.args[0], '-I')
+  assert.equal(server.args.at(-1), join(homedir(), 'MyNur', 'Projects'))
 })
 
 test('skip current-drive paths when looking for py.exe', { skip: !windows }, t => {
@@ -88,6 +89,12 @@ test('skip current-drive paths when looking for py.exe', { skip: !windows }, t =
 })
 
 for (const [setting, variable] of [['python', 'MYNUR_HARNESS_PYTHON'], ['outputRoot', 'MYNUR_HARNESS_OUTPUT']]) {
+  test('explicit invalid ' + setting + ' never falls back to the environment', () => {
+    for (const value of ['', '   ', null, false, 0]) {
+      assert.throws(() => register({ [setting]: value }), error => error.message.includes(setting))
+    }
+  })
+
   test('reject invalid ' + setting + ' before registration without revealing the path', () => {
     const invalid = ['private/path', join(outputRoot, '${private}'), join(outputRoot, 'private${}')]
     if (windows) {
@@ -104,3 +111,33 @@ for (const [setting, variable] of [['python', 'MYNUR_HARNESS_PYTHON'], ['outputR
     }
   })
 }
+
+test('a missing or unreadable skill guide is only reported when skills mount, without a local path', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'MyNur private-guide '))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const file = join(dir, 'index.mjs')
+  copyFileSync(new URL('../index.js', import.meta.url), file)
+  const plugin = await import(pathToFileURL(file))
+  const tools = []
+  let mount
+  plugin.apply({
+    mcpManager: { register: name => tools.push(name) },
+    inject: (_, callback) => { mount = callback },
+  }, { python, outputRoot })
+  assert.deepEqual(tools, ['mynur'])
+  const docs = join(dir, 'docs')
+  mkdirSync(docs)
+  for (const bytes of [null, '', '  \n\t', Buffer.from([0xff])]) {
+    if (bytes !== null) writeFileSync(join(docs, 'mynur-develop.md'), bytes)
+    assert.throws(() => mount({ skills: { register: assert.fail } }),
+      error => /reinstall/i.test(error.message) && !/private-guide/.test(error.message + error.stack))
+  }
+})
+
+test('preserve skills service registration errors', () => {
+  const failure = new Error('registration failed')
+  assert.throws(() => apply({
+    mcpManager: { register() {} },
+    inject: (_, mount) => mount({ skills: { register() { throw failure } } }),
+  }, { python, outputRoot }), error => error === failure)
+})
