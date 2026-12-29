@@ -147,6 +147,25 @@ python tools/build_examples.py ./dist/examples
 
 最后一条命令从新生成的项目构建两份离线 ZIP，需选择尚不存在的输出目录。
 
+### 给班级分发
+
+在源码目录中运行这两条命令，只需 Python 3.10 或更新版本。
+
+```sh
+python -IBS tools/build_classroom.py ./dist/class
+python -IBS tools/build_classroom.py --students ./dist/class
+```
+
+教师保留 `MyNur-Classroom-*.zip`，把 `MyNur-Students-*.zip` 发给学生。学生包省去教师讲义，三个互动页面和教师包一致。完整解压后，用浏览器打开 `00-Start.html`。两份压缩包都可离线使用，构建时遇到同名文件会停止。
+
+开发者可选做浏览器回归。测试机需已装 Chrome，Node.js 能加载 `playwright-core`。将下面的两个参数分别换成解压后的文件夹和浏览器程序路径。
+
+```sh
+node tests/check_workshop.mjs "/path/to/classroom" "/path/to/chrome"
+```
+
+### 检查 DSH 加载
+
 宿主测试需要本地已安装 `@deepseek-ai/dsh` 的 npm 项目，能从它解析相应的 Cordis、工具与 MCP 组件。第二个参数可指定解包后的插件目录。测试使用临时项目，无需模型推理。
 
 ```sh

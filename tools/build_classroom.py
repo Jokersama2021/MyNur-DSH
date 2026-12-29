@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Build an offline classroom ZIP. Only the three HTML activities and text ship."""
+"""Build the offline classroom kit or a student copy without the teacher guide."""
 
 import argparse
 import json
@@ -39,24 +39,27 @@ def lesson():
     return template.replace("<!-- POLICY -->", policy).replace("__MIXED__", data).encode("utf-8")
 
 
-def build(output):
+def build(output, *, students=False):
     version = _version()
     members = {
         "00-Start.html": lesson(),
         "Lab.html": build_lab().encode("utf-8"),
         "Replay.html": render_replay(html=True),
-        "Teacher.txt": _read("examples/teacher.txt"),
         "LICENSE": _read("LICENSE"),
         "NOTICE": _read("NOTICE"),
     }
-    return _write_bundle(output, f"MyNur-Classroom-{version}.zip", members)
+    if not students:
+        members["Teacher.txt"] = _read("examples/teacher.txt")
+    edition = "Students" if students else "Classroom"
+    return _write_bundle(output, f"MyNur-{edition}-{version}.zip", members)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="directory for the new archive")
+    parser.add_argument("--students", action="store_true", help="omit Teacher.txt from the ZIP for students")
     args = parser.parse_args()
     try:
-        print(build(args.output))
+        print(build(args.output, students=args.students))
     except (OSError, ValueError) as error:
         parser.error(str(error))

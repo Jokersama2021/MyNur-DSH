@@ -22,6 +22,22 @@ from tools.replay_frames import render_replay
 
 
 class ClassroomTests(unittest.TestCase):
+    def test_student_zip_has_the_same_activities_without_the_teacher_guide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve() / "备课 (A)"
+            full = build(folder)
+            subprocess.run([sys.executable, "-IBS", ROOT / "tools/build_classroom.py",
+                            "--students", folder], check=True, capture_output=True, timeout=30)
+            student, = folder.glob("MyNur-Students-*.zip")
+            other = build(folder / "另一班", students=True)
+            self.assertEqual(student.read_bytes(), other.read_bytes())
+            with ZipFile(full) as guide, ZipFile(student) as shared:
+                self.assertEqual(set(shared.namelist()), set(guide.namelist()) - {"Teacher.txt"})
+                for name in shared.namelist():
+                    self.assertEqual(shared.read(name), guide.read(name))
+            with self.assertRaises(FileExistsError):
+                build(folder, students=True)
+
     def test_reproducible_portable_kit(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp).resolve() / "离线课堂"
