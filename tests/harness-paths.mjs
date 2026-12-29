@@ -58,6 +58,13 @@ test('preserve literal punctuation outside complete DSH placeholders', () => {
   assert.equal(server.args.at(-1), dir)
 })
 
+test('explain outputRoot precedence without echoing the project path', () => {
+  assert.throws(() => register({ outputRoot: 'private/path' }), error =>
+    pluginError('父目录')(error) &&
+    /先.*outputRoot.*未设.*MYNUR_HARNESS_OUTPUT/.test(error.message) &&
+    ['绝对路径', '重启 DSH'].every(word => error.message.includes(word)))
+})
+
 test('explain how to correct a Python path without echoing it', () => {
   for (const value of ['python -3', tools, join(tools, 'private-missing.exe')]) {
     assert.throws(() => register({ python: value }), error =>

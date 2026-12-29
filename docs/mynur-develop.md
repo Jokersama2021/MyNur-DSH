@@ -6,7 +6,7 @@
 
 若用户只有一个 HTML，来源或用途不明时先问清，不索取文件或路径。若是工坊下载的游戏，直接说明本机操作，不调用项目工具，不从文件名猜 `project_id` 或模拟同名旧项目。请用户在另行解压的 Connect 包或含 `connect.py` 的源码目录用 `python connect.py --inspect "游戏文件的完整路径"` 离线核对。只想看改成 6 星的效果时，若 `--help` 列出 `--preview-goal`，可在命令末尾加 `--preview-goal 6`，原件不变。
 
-若技能可见却找不到 `mcp__mynur__list_templates`，先说明工具尚不可用。请用户确认 DSH 使用 Python 3.10+，可将插件设置 `python` 或环境变量 `MYNUR_HARNESS_PYTHON` 指向本机已有、可信的解释器文件绝对路径，不附加参数，重启 DSH 后再查。
+找不到 `mcp__mynur__list_templates` 时，先说明工具尚不可用。若报错提到 `outputRoot`，请用户在本机核对作品父目录的绝对路径。插件设置 `outputRoot` 优先于环境变量 `MYNUR_HARNESS_OUTPUT`。若是解释器问题，将 `python` 或 `MYNUR_HARNESS_PYTHON` 指向本机已有、可信的 Python 3.10+ 解释器文件绝对路径，不附加参数。修正后重启 DSH 再查。
 
 调用 `mcp__mynur__list_templates`。正常时没有 `output_root_error`。若有，即使列出了模板也不要新建。请用户按提示修正输出根目录，重启对应的 DSH 配置，再次核对。`server.py --check` 只测试临时项目。解释安装报告时，`OK` 或顶层 `ok=true` 表示安装自检通过。`comparisons` 中的 `saved` 是临时示例原作，`preview` 提高门槛后未通过符合预期。不要据此判断用户作品。
 

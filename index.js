@@ -21,13 +21,15 @@ function fullyQualified(value) {
 
 const pythonHint = ' 请在 python 或 MYNUR_HARNESS_PYTHON 填写本机已有的 Python 3.10+ 解释器文件的绝对路径，不要填目录或附加参数。保存后重启 DSH。'
 
+const outputHint = ' Use the parent of your projects and restart DSH. 请先检查 outputRoot，未设置时再查 MYNUR_HARNESS_OUTPUT。填入作品父目录的本地绝对路径，修改后重启 DSH。'
+
 function absolute(value, setting) {
   if (!fullyQualified(value)) {
     throw pluginError(`MyNur: ${setting} must be a fully qualified absolute path.` +
-      (setting === 'python' ? pythonHint : ''))
+      (setting === 'python' ? pythonHint : outputHint))
   }
   if (setting === 'outputRoot' && process.platform === 'win32' && !/^[A-Za-z]:[\\/]/.test(value)) {
-    throw pluginError('MyNur: outputRoot must be a local absolute path with a drive letter.')
+    throw pluginError('MyNur: outputRoot must be a local absolute path with a drive letter.' + outputHint)
   }
   return value
 }
@@ -81,7 +83,8 @@ export function apply(ctx, config = {}) {
   const paths = { python: command, 'plugin installation': server, outputRoot: output }
   for (const [setting, path] of Object.entries(paths)) {
     if (/\$\{[^}]*\}/.test(path)) {
-      throw pluginError(`MyNur: DSH treats \${…} as a template. Choose a path without this pattern for ${setting}.`)
+      throw pluginError(`MyNur: DSH treats \${…} as a template. Choose a path without this pattern for ${setting}.` +
+        (setting === 'outputRoot' ? outputHint : ''))
     }
   }
   if (python !== undefined) checkInterpreter(command)
