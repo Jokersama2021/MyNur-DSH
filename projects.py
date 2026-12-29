@@ -145,6 +145,17 @@ def _check_directory(directory):
         raise ToolError("unsafe_path", "请选择本地普通目录，不能使用链接或重解析点。")
 
 
+def check_windows_parts(parts):
+    """Reject ambiguous Windows names before creating any parent directories."""
+    for part in parts:
+        # Windows counts UTF-16 code units, so a supplementary character takes two.
+        if len(part.encode("utf-16-le", errors="surrogatepass")) > 255 * 2:
+            raise ToolError("unsafe_path", "Windows 目录名过长，请缩短单个文件夹的名称。")
+        if (part.endswith((" ", ".")) or re.search(r'[<>:"|?*\x00-\x1f]', part)
+                or _WINDOWS_DEVICE.fullmatch(part.partition(".")[0].rstrip(" "))):
+            raise ToolError("unsafe_path", "请使用有效的 Windows 目录名，避开非法字符、末尾空格或句点和设备保留名。")
+
+
 def _check_root(root, create):
     # Only the human-supplied launch argument can set this boundary.
     if (not root.is_absolute() or ".." in root.parts or root == root.parent
@@ -152,13 +163,7 @@ def _check_root(root, create):
         raise ToolError("unsafe_path", "请指定本地独立输出目录的绝对路径。")
     # Validate even the parts after a missing parent, before any lookup or mkdir.
     if os.name == "nt":
-        for part in root.parts[1:]:
-            # Windows counts UTF-16 code units, so a supplementary character takes two.
-            if len(part.encode("utf-16-le", errors="surrogatepass")) > 255 * 2:
-                raise ToolError("unsafe_path", "Windows 目录名过长，请缩短单个文件夹的名称。")
-            if (part.endswith((" ", ".")) or re.search(r'[<>:"|?*\x00-\x1f]', part)
-                    or _WINDOWS_DEVICE.fullmatch(part.partition(".")[0].rstrip(" "))):
-                raise ToolError("unsafe_path", "请使用有效的 Windows 目录名，避开非法字符、末尾空格或句点和设备保留名。")
+        check_windows_parts(root.parts[1:])
     for directory in (*reversed(root.parents), root):
         try:
             _check_directory(directory)

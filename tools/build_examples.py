@@ -2,17 +2,20 @@
 """Build the two offline example ZIPs in a new directory, with no Git or DSH access."""
 
 import argparse
-import json
+from io import BytesIO
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from projects import run_tool
+from projects import ToolError, run_tool
 from ssvep_projects import run_ssvep_tool
+from tools.build_mcp import (
+    BundleError, _bundle_error, _configure_output, _output_directory, _publish_archive, _read, _version,
+)
 
 
 GAMES = """星港灯塔和逐光飞车
@@ -43,8 +46,9 @@ See docs/english.md in the source repository for the experiment walkthrough.
 """
 
 
-def archive(path, directory, note):
-    with ZipFile(path, "x") as output:
+def archive(directory, note):
+    data = BytesIO()
+    with ZipFile(data, "w") as output:
         def add(name, data):
             info = ZipInfo(name)  # stable timestamp across rebuilds
             info.create_system = 3
@@ -55,11 +59,14 @@ def archive(path, directory, note):
         for item in sorted(directory.rglob("*")):
             if item.is_file():
                 add(item.relative_to(directory).as_posix(), item.read_bytes())
+    with ZipFile(data) as check:
+        if check.testzip() is not None:
+            raise BadZipFile("Example archive failed verification.")
+    return data.getvalue()
 
 
 def build(output):
-    version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
-    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    version = _version()
     # Source previews may be built before a release tag exists.
     ref = "main" if "-" in version else "v" + version
     footer = f"\nhttps://github.com/Jokersama2021/MyNur-DSH/tree/{ref}\n"
@@ -72,19 +79,27 @@ def build(output):
             })
             run_tool(games, "validate_project", {"project_id": name})
         for filename in ("LICENSE", "NOTICE"):
-            (games / filename).write_bytes((ROOT / filename).read_bytes())
+            (games / filename).write_bytes(_read(filename))
         for name, preset in (("compass", "grid"), ("book", "reader")):
             run_ssvep_tool(apps, "create_ssvep_project", {"project_id": name, "preset": preset})
             run_ssvep_tool(apps, "validate_ssvep_project", {"project_id": name})
-        archive(output / f"MyNur-Games-{version}.zip", games, GAMES + footer)
-        archive(output / f"MyNur-SSVEP-{version}.zip", apps, SSVEP + footer)
+        game_zip = archive(games, GAMES + footer)
+        app_zip = archive(apps, SSVEP + footer)
+
+    directory = _output_directory(output, fresh=True)
+    try:
+        _publish_archive(directory / f"MyNur-Games-{version}.zip", game_zip)
+        _publish_archive(directory / f"MyNur-SSVEP-{version}.zip", app_zip)
+    except (OSError, ValueError) as error:
+        raise BundleError(f"{_bundle_error(error)} 示例包未全部生成，请勿交付本批文件。保留已有文件，换一个新目录重试。") from None
 
 
 if __name__ == "__main__":
+    _configure_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new directory for both archives")
     args = parser.parse_args()
     try:
         build(args.output)
-    except FileExistsError:
-        parser.error("Output already exists. Choose a new directory.")
+    except (OSError, ValueError, BadZipFile, ToolError) as error:
+        parser.error(_bundle_error(error))

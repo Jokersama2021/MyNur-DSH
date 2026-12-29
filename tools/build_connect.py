@@ -11,7 +11,7 @@ ROOT = Path(__file__).absolute().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from tools.build_mcp import _configure_output, _plain, _read, _version, _write_bundle
+from tools.build_mcp import BundleError, _bundle_error, _configure_output, _plain, _read, _version, _write_bundle
 
 
 FILES = (
@@ -32,7 +32,7 @@ def _lab():
     try:
         return build_lab().encode("utf-8")
     except ToolError as exc:
-        raise ValueError(f"Cannot build MyNur Lab: {exc}") from exc
+        raise BundleError("Cannot build MyNur Lab. Check the game templates.") from exc
 
 
 def build(output):
@@ -52,4 +52,4 @@ if __name__ == "__main__":
     try:
         print(build(args.output))
     except (OSError, ValueError) as error:
-        parser.error(str(error))
+        parser.error(_bundle_error(error))

@@ -12,7 +12,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
 from tools.build_lab import build_lab, script_hash
-from tools.build_mcp import _configure_output, _read, _version, _write_bundle
+from tools.build_mcp import BundleError, _bundle_error, _configure_output, _read, _version, _write_bundle
 from tools.replay_frames import render_replay
 
 
@@ -21,7 +21,7 @@ def lesson():
 
     template = _read("examples/lesson.html").decode("utf-8")
     if template.count("<!-- POLICY -->") != 1 or template.count("__MIXED__") != 1:
-        raise ValueError("Expected one policy and one set of scores")
+        raise BundleError("Expected one policy and one set of scores")
     frames = timeline("mixed")
     # The prompts refer to specific moments. Fail if a signal change invalidates them.
     hits = {n: [f["tick"] for f in frames if f["score"] is not None and f["score"] >= n / 100]
@@ -31,7 +31,7 @@ def lesson():
             and hits[81][4:5] == [22] and hits[82][4:5] == [23] and frames[21]["score"] == .818
             and frames[13]["score"] == .486 and frames[14]["state"] == "dropout"
             and frames[14]["score"] is None and max(f["score"] or 0 for f in frames) == .852):
-        raise ValueError("Update the classroom questions for the current mixed signal.")
+        raise BundleError("Update the classroom questions for the current mixed signal.")
     data = json.dumps(frames, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c")
     policy = (f'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
               f"script-src {script_hash(template)}; style-src 'unsafe-inline'; "
@@ -76,6 +76,8 @@ def build(output, *, students=False):
 
 
 if __name__ == "__main__":
+    from projects import ToolError
+
     _configure_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="directory for the new archive")
@@ -85,5 +87,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         print(build_remix(args.output) if args.remix else build(args.output, students=args.students))
+    except ToolError:
+        parser.error("Cannot build the classroom kit. Check the game templates.")
     except (OSError, ValueError) as error:
-        parser.error(str(error))
+        parser.error(_bundle_error(error))

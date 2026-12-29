@@ -21,26 +21,40 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 
 
 class BundleCliTest(unittest.TestCase):
-    def test_prints_the_zip_path_as_utf8_and_refuses_to_overwrite(self):
+    def test_utf8_output_and_private_failures(self):
         with TemporaryDirectory() as work:
-            output = Path(work).resolve() / "课堂 练习 (2)"
-            for name, args in (("classroom", []), ("classroom", ["--students"]),
-                               ("connect", []), ("mcp", [])):
+            parent = Path(work).resolve() / "private-marker 课堂 (2)"
+            parent.mkdir()
+            blocked = parent / "not-a-folder"
+            blocked.write_bytes(b"keep")
+            for name, *args in (("classroom",), ("classroom", "--students"), ("classroom", "--remix"),
+                                ("connect",), ("mcp",), ("examples",)):
                 with self.subTest(tool=name, args=args):
+                    output = parent / (args[0] if args else name)
                     cmd = [sys.executable, "-IBS", "-c", REDIRECTED,
-                           ROOT / f"tools/build_{name}.py", *args, output]
-                    first = subprocess.run(cmd, capture_output=True, input=b"", timeout=20)
+                           ROOT / f"tools/build_{name}.py", *args]
+                    first = subprocess.run([*cmd, output], capture_output=True, input=b"", timeout=20)
                     self.assertEqual(first.returncode, 0, first.stderr)
-                    archive = Path(first.stdout.decode("utf-8").strip())
-                    self.assertEqual(archive.parent, output)
-                    with ZipFile(archive) as bundle:
-                        self.assertIsNone(bundle.testzip())
-                    original = archive.read_bytes()
-                    again = subprocess.run(cmd, capture_output=True, input=b"", timeout=20)
-                    self.assertEqual(again.returncode, 2)
-                    self.assertIn(output.name, again.stderr.decode("utf-8"))
-                    self.assertNotIn(b"Traceback", again.stderr)
-                    self.assertEqual(archive.read_bytes(), original)
+                    archives = list(output.glob("*.zip"))
+                    self.assertEqual(len(archives), 2 if name == "examples" else 1)
+                    if name != "examples":
+                        self.assertEqual(Path(first.stdout.decode("utf-8").strip()), archives[0])
+                    for archive in archives:
+                        with ZipFile(archive) as bundle:
+                            self.assertIsNone(bundle.testzip())
+                    original = {p: p.read_bytes() for p in archives}
+                    for target in (output, blocked):
+                        with self.subTest(target=target.name):
+                            failed = subprocess.run([*cmd, target], capture_output=True, input=b"", timeout=20)
+                            self.assertEqual(failed.returncode, 2)
+                            self.assertEqual(failed.stdout, b"")
+                            message = failed.stderr.decode("utf-8")
+                            self.assertNotIn("private-marker", message)
+                            self.assertNotIn("Traceback", message)
+                            if target == output:
+                                self.assertIn("already exists", message)
+                    self.assertEqual({p: p.read_bytes() for p in output.iterdir()}, original)
+                    self.assertEqual(blocked.read_bytes(), b"keep")
 
 
 if __name__ == "__main__":
