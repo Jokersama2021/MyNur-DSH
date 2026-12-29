@@ -72,7 +72,7 @@ class _Subscription(threading.Event):
 
 # A partially copied bridge can leave an offline game running in simulated
 # mode. Pin the complete receiver and accept Windows checkout line endings.
-_BRIDGE_SHA256 = "b2cdca8a224255e971b2f13a607efa5c68e73e10ecd24a610fc88c8a2a9d4b4c"
+_BRIDGE_SHA256 = "09e1e9eb2b6fa4d53c0ae9f3a5043cb09d2cfb2408e2c25511f7274d27b4b002"
 
 
 def read_bridge(root=None):
@@ -104,19 +104,26 @@ class GameServer(ThreadingHTTPServer):
         self.channel = channel
         self.path = "/" + secrets.token_urlsafe(24) + "/"
         self._lock = threading.Lock()
+        self._closed = False
         self._stop = threading.Event()
         super().__init__(("127.0.0.1", 0), _GameHandler)
         self.authority = "127.0.0.1:" + str(self.server_port)
         self.url = "http://" + self.authority + self.path
 
-    def subscribe(self, peer):
+    def subscribe(self, peer) -> _Subscription | None:
+        candidate = _Subscription(peer)
         with self._lock:
+            # A previously accepted request can arrive after shutdown or a
+            # newer play action. Probe the peer without waiting before replacing it.
+            if self._closed or candidate.is_set():
+                return None
             self._stop.set()
-            self._stop = stop = _Subscription(peer)
-        return stop
+            self._stop = candidate
+        return candidate
 
     def server_close(self):
         with self._lock:
+            self._closed = True
             self._stop.set()
         super().server_close()
 
@@ -152,10 +159,15 @@ class _GameHandler(BaseHTTPRequestHandler):
         if self.path != host.path + "frames" or self.headers.get("Accept") != "text/event-stream":
             return self.send_error(404)
 
-        self._headers("text/event-stream")
-        stop = host.subscribe(self.connection)
         try:
+            self._headers("text/event-stream")
             self.wfile.write(b": waiting for a new window\n\n")
+            stop = host.subscribe(self.connection)
+        except (OSError, ValueError):
+            return  # The browser closed during setup, before any source was used.
+        if stop is None:
+            return
+        try:
             feed = host.producer(host.source_id, host.channel, stop=stop)
             for tick, frame in enumerate(feed, 1):
                 if stop.is_set():

@@ -4,13 +4,14 @@ import http.client
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN))
@@ -131,7 +132,7 @@ class ProjectTests(unittest.TestCase):
                 path = self.root / "live.js"
                 for name in ("connect_ui.py", "requirements-live.txt"):
                     (self.root / name).write_bytes((PLUGIN / name).read_bytes())
-                for broken in (b"", bridge.split(b"function close()")[0],
+                for broken in (b"", bridge.split(b"stream.onerror")[0],
                                bridge.replace(b"window.MyNurLive", b"window.MyNurLost")):
                     with self.subTest(length=len(broken)), patch.object(connect, "ROOT", self.root):
                         path.write_bytes(broken)
@@ -224,6 +225,42 @@ class ProjectTests(unittest.TestCase):
             second.close()
             self.assertTrue(stop.is_set())
 
+    def test_late_or_broken_requests_cannot_replace_a_live_subscription(self):
+        import play_live
+
+        self.create()
+        producer = Mock(return_value=[])
+        with patch.object(play_live.ThreadingHTTPServer, "__init__",
+                          lambda server, *_: setattr(server, "server_port", 12345)), \
+                patch.object(play_live.ThreadingHTTPServer, "server_close"), \
+                patch.object(play_live.select, "select") as poll:
+            server = GameServer(self.folder, "demo", "CH1", producer=producer)
+            request = play_live._GameHandler.__new__(play_live._GameHandler)
+            request.server, request.connection = server, object()
+            request.path = server.path + "frames"
+            request.headers = {"Host": server.authority, "Accept": "text/event-stream"}
+            request.wfile = Mock()
+            request._headers = Mock()
+            # A delayed handler for an already disconnected browser must not
+            # cancel the new game, even if its buffered writes still succeed.
+            poll.side_effect = lambda peers, *_: (peers if request.connection in peers else [], [], [])
+            active = server.subscribe(object())
+            request.do_GET()
+            self.assertFalse(active.is_set())
+            request._headers.side_effect = BrokenPipeError()
+            request.do_GET()
+            self.assertFalse(active.is_set())
+            producer.assert_not_called()
+
+            # Close between accepting the request and registering its subscription.
+            poll.side_effect = None
+            poll.return_value = ([], [], [])
+            request._headers.side_effect = lambda *_: server.server_close()
+            request.do_GET()
+            self.assertTrue(active.is_set())
+            self.assertIsNone(server.subscribe(object()))
+            producer.assert_not_called()
+
     def test_wire_rejects_invalid_or_stale_levels(self):
         ready = dict(tick=5, state="ready", valid=5, score=0.95)
         for bad in (dict(tick=4), dict(valid=3), dict(score=1.1), dict(score=True),
@@ -233,6 +270,94 @@ class ProjectTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for live game scripts")
+    def test_live_games_recover_from_gaps_but_pause_on_connection_loss(self):
+        from play_live import read_bridge
+
+        games = [projects._render("demo", name, projects._config(name, {})).decode()
+                 for name in ("lighthouse", "racer")]
+        data = dict(bridge=read_bridge().decode(), games=games, frames=timeline("dropout"))
+        script = r"""
+const assert = require('node:assert/strict'), vm = require('node:vm')
+const {bridge, games, frames} = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
+for (const html of games) {
+  const nodes = new Map(), streams = [], timers = new Map()
+  const noop = () => {}, paint = () => ({addColorStop: noop, setTransform: noop})
+  function element() {
+    const handlers = {}
+    return {
+      dataset: {}, style: {setProperty: noop}, classList: {add: noop, toggle: noop},
+      value: 'mixed', parentElement: {}, clientWidth: 900, clientHeight: 610,
+      getBoundingClientRect: () => ({width: 900, height: 610, top: 480}),
+      getContext() { return new Proxy({canvas: this}, {get: (o,k) => o[k] ?? paint}) },
+      appendChild: noop, prepend: noop, setAttribute: noop, showModal: noop, querySelector: get,
+      addEventListener(k, fn, capture) { (handlers[k] ??= [])[capture ? 'unshift' : 'push'](fn) },
+      emit(k) { for (const fn of handlers[k] || []) fn() },
+      click() { this.emit('click') }
+    }
+  }
+  function get(id) {
+    if (!nodes.has(id)) nodes.set(id, element())
+    return nodes.get(id)
+  }
+  const button = get(html.includes('id="launch"') ? 'launch' : 'go')
+  get('mynur-data').textContent = html.match(/id="mynur-data">([^<]+)/)[1]
+  const document = Object.assign(element(), {
+    body: element(), documentElement: element(), createElement: element, createElementNS: element,
+    getElementById: id => html.includes('id="' + id + '"') ? get(id) : null,
+    querySelector(s) {
+      if (s.includes('[data-testid="pause"]')) return button.dataset.testid === 'pause' ? button : null
+      return get(s)
+    }
+  })
+  class EventSource {
+    constructor() { streams.push(this) }
+    close() { this.closed = true }
+    send(frame) { this.onmessage({data: JSON.stringify(frame)}) }
+  }
+  const ctx = Object.assign(element(), {
+    document, EventSource, Path2D: class {}, matchMedia: element, performance: {now: () => 0},
+    requestAnimationFrame: () => 1, cancelAnimationFrame: noop, clearInterval: noop,
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn }, clearTimeout: fn => timers.delete(fn)
+  })
+  ctx.window = ctx
+  vm.runInNewContext(bridge + '\n;' + html.match(/<script>([\s\S]+?)<\/script>/)[1], ctx)
+  document.emit('DOMContentLoaded')
+  const state = document.body.dataset
+  button.click()
+  const first = streams[0]
+  frames.slice(0, 8).forEach(f => first.send(f))
+  assert.equal(state.state, 'dropout')
+  frames.slice(8, 14).forEach(f => first.send(f))
+  assert.equal(state.state, 'ready')
+  assert.equal(+state.stars, 3)
+  const timeout = [...timers.keys()].find(fn => timers.get(fn) === 2200)
+  timeout()
+  assert.ok(first.closed)
+  assert.equal(state.state, 'paused')
+  assert.match(get('status').textContent, /断开.*继续/)
+  button.click()
+  const second = streams[1]
+  first.send({...frames[15], tick: 15})
+  frames.slice(0, 4).forEach(f => second.send(f))
+  assert.equal(+state.stars, 3)
+  second.send(frames[4])
+  assert.equal(+state.stars, 4)
+  second.send({...frames[7], tick: 6})
+  second.onerror()
+  assert.equal(state.state, 'paused')
+  assert.equal(get('score').textContent, '—')
+  if (document.getElementById('help')) {
+    button.click()
+    get('help').click()
+    get('manual').emit('close')
+    assert.equal(streams.length, 3)
+    assert.equal(state.state, 'paused')
+  }
+}
+"""
+        subprocess.run(["node", "-e", script], input=json.dumps(data).encode(), timeout=15, check=True)
+
     def test_browser_failure_keeps_the_local_url_available_until_ctrl_c(self):
         from io import StringIO
         import play_live

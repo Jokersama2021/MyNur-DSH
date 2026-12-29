@@ -86,7 +86,9 @@ python connect.py
 ## 看懂游戏里的信号
 
 - 每秒计算一次所选通道去均值后的均方根振幅。取连续五个有效值的平均，除以 50 µV，最高为 1。分数达到门槛才得星。动作或电极变化也可能影响分数，请勿把它解释为注意力或真实识别率。
-- 信号中断或读数异常会清空计分窗口。失联时不会切回模拟或自动改用其他来源。先检查 Studio 和通道，再重新开始。
+- **信号短暂中断或读数异常**时暂停计分。连接还在，信号恢复后会自动预热。失联时不会切回模拟或自动改用其他来源。
+- **连接断开**时，先检查 Studio 和通道。看到「连接已断开」就点「继续领航」或「继续比赛」。在 0.3.2 和固定源码 7884c8f 中，若信号一直未恢复且按钮仍显示「暂停领航」或「暂停比赛」，先点暂停，再点继续。继续会保留已有星数，连续 5 秒输入有效后才恢复计分。点「重新开始」会清零。
+- **游戏中打开灯塔说明**会暂停领航。关闭说明后，若按钮显示「继续领航」，请点一下。0.3.2 和固定源码 7884c8f 在页面保持可见时会自动继续。
 - 本机连接器只在回环地址提供临时页面。页面接收分数和窗口状态，原始样本、来源 ID 和通道名不随游戏帧发送。LSL 共享范围由发送端和网络设置决定。来源 ID、临时地址和记录请留在本机。
 - 需要多目标控制时，请使用 [SSVEP 翻页器与四向控制项目](https://github.com/Jokersama2021/MyNur-DSH#直接用-python)。这两款网页游戏使用单通道振幅控制。
 
@@ -103,3 +105,7 @@ On Windows, extract the entire ZIP and open PowerShell in the folder containing 
 With Python 3.10+, run `python connect.py --check` to test the installation and `python connect.py --inspect "your-game.html"` to check your own game offline. Standalone games use simulated input.
 
 For live input, install the optional requirements and a working liblsl. Verify the device and signal quality in Studio. Enable LSL only with permission on a trusted network. Run `python connect.py`, choose the game and explicitly select the exact source and EEG channel. The controls are in Chinese. Press Start in the game to receive input. Stop the connector before impedance tests and turn off sharing in Studio afterwards. The displayed score is a five-second amplitude measure. Keep the local URL and source ID private.
+
+- **Brief signal gaps or poor readings** pause scoring. If the connection stays open, warm-up resumes automatically when the signal returns. The game never switches to simulated input or another source on its own.
+- **Disconnected?** Check Studio and the channel. If you see 连接已断开, click 继续领航 or 继续比赛 (Resume). In 0.3.2 and the pinned source 7884c8f, if the signal stays down and the button still says 暂停领航 or 暂停比赛 (Pause), click it, then resume. Resume keeps your stars. Scoring needs five consecutive seconds of valid input again. Restart clears your stars.
+- **Opening lighthouse help** pauses play. After closing it, click 继续领航 if shown. In 0.3.2 and the pinned source 7884c8f, play resumes automatically if the page stayed visible.
