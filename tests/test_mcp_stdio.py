@@ -113,6 +113,26 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
         self.assertCountEqual(ids, ["lighthouse", "racer"])
         self.assertEqual(self.snapshot(), before)
 
+    async def test_ssvep_catalogue_examples_are_ready_to_submit(self):
+        ssvep = (await self.call("list_templates"))["ssvep"]
+        self.assertEqual(ssvep["defaults_preset"], "grid")
+        examples = ssvep["create_examples"]
+        self.assertCountEqual(examples, ssvep["presets"])
+        for preset, args in examples.items():
+            with self.subTest(preset=preset):
+                self.assertEqual(set(args), {"project_id", "preset"})
+                self.assertEqual(args["preset"], preset)
+                await self.call("create_ssvep_project", **args)
+                checked = await self.call("validate_ssvep_project", project_id=args["project_id"])
+                self.assertTrue(checked["valid"])
+                self.assertEqual(checked["controller"], preset)
+                saved = self.root / args["project_id"] / "config.json"
+                if preset == "grid":
+                    self.assertEqual(json.loads(saved.read_bytes()), ssvep["defaults"])
+                else:
+                    self.assertEqual(checked["parameters"]["commands"], ["previous", "next"])
+                    self.assertEqual(checked["parameters"]["frequencies_hz"], [10, 12])
+
     async def test_ssvep_preset_defaults_from_tools_list(self):
         tools = (await self.request("tools/list", {}))["tools"]
         create = next(tool for tool in tools if tool["name"] == "create_ssvep_project")

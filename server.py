@@ -27,8 +27,9 @@ from ssvep_projects import PRESETS, VERSION, catalogue, run_ssvep_tool
 PROTOCOL = "2025-11-25"
 MAX_LINE = 64 * 1024
 INSTRUCTIONS = (
-    "MyNur creates local projects only when asked. Start with list_templates. Use reader for page turns, "
-    "grid for directions. Create once, validate, then simulate_ssvep_project with scenario=all. "
+    "Create local projects only when asked. Start with list_templates. Use ssvep.create_examples.reader "
+    "for page turns or .grid for directions. ssvep.defaults is grid-only. "
+    "Create once, validate, then simulate_ssvep_project with scenario=all. "
     "Check assessment.passed, not just ok. For HTML games, validate_project then simulate_project. "
     "Preserve existing work. Never run custom code or ask for recordings or device IDs. Results are "
     "synthetic. Live setup needs separate local consent. Report failures and the next step in the user's language."
@@ -89,7 +90,7 @@ CONFIG = fields({
     "palette": {"type": "string", "enum": list(PALETTES), "default": DEFAULTS["palette"]},
 })
 TOOLS = [
-    tool("list_templates", "列出本机互动模板、默认参数和合成场景。", {}),
+    tool("list_templates", "列出本机模板和合成场景。ssvep.create_examples 按预设提供创建参数，ssvep.defaults 仅适用于 grid。", {}),
     tool("create_project", "在指定输出根目录新建离线 HTML 作品。已有同名目录会被拒绝。", {
         "project_id": PROJECT_ID,
         "template_id": {"type": "string", "enum": list(TITLES), "default": "lighthouse"},

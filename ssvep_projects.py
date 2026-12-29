@@ -33,7 +33,12 @@ _CONTROLS = {"grid": "starter/controls.py", "reader": "examples/reader/controls.
 def catalogue():
     return {
         "presets": list(PRESETS),
+        "defaults_preset": "grid",
         "defaults": normalize({}),
+        "create_examples": {
+            "grid": {"project_id": "maze", "preset": "grid"},
+            "reader": {"project_id": "book", "preset": "reader"},
+        },
         "scenarios": [*SCENARIOS, "all"],
         "assessment": {"tool": "simulate_ssvep_project", "scenario": "all", "check": "assessment.passed"},
         "editable": ["config.json", "controls.py"],

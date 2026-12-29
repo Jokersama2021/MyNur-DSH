@@ -6,8 +6,11 @@
 
 ## 先走通一个动作
 
+先运行 `python selftest.py`。想逐帧查看合成判定，可运行 `python main.py --jsonl`。这两条命令都会跳过控制端。
+
+下面的演示会执行 `controls.py`。如果有人改过这个文件，请先审阅代码。确认可信后再运行。
+
 ```sh
-python selftest.py
 python main.py
 python main.py --scenario dropout
 ```
@@ -16,10 +19,9 @@ python main.py --scenario dropout
 
 如果修改后不能启动，先运行 `python selftest.py`。JSON 语法错误会提示行号和列号，请检查该位置及其上一行的引号、逗号和括号。参数不合要求时，按提示修改对应字段，再次自检。
 
-- 想换频率或通道，编辑 `config.json`，频率与命令按位置配对。网格只接受 `left`、`right`、`up`、`down`，翻页用 `console`、`previous` 和 `next`。
+- 想换频率或通道，编辑 `config.json`，频率与命令按位置配对。网格只接受 `left`、`right`、`up`、`down`。翻页器请保留 `"adapter": "console"` 和 `"commands": ["previous", "next"]`。若删掉命令，自检可能按默认的左右移动通过，翻页器却收不到翻页指令。
 - 如果要交换翻页频率，改 `frequencies_hz` 为 `[12, 10]`，保留 `previous`、`next` 的顺序。
 - 想换游戏或软件，编辑 `controls.py` 中的 `Control`。`on_command(command)` 只在确认时触发一次，`on_neutral()` 负责释放持续动作，可重复调用，`close()` 负责退出清理。自定义控制端会在运行时执行，只运行自己信任的文件。
-- 想只看识别过程，运行 `python main.py --jsonl`。它跳过控制端，每行输出一帧判定，不含原始样本。
 
 ## 练习一次带标记的实验
 

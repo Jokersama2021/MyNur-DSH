@@ -136,6 +136,47 @@ class ProjectTests(unittest.TestCase):
                          (PLUGIN / "examples/reader/controls.py").read_bytes().replace(b"\r\n", b"\n"))
         self.assertEqual(original, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})
 
+    def test_cli_config_errors_are_private_and_repairable(self):
+        source = self.base / "private-config.json"
+        cmd = [sys.executable, "-IBS", PLUGIN / "create_ssvep.py", "book", "--preset", "reader",
+               "--config", source, "--output-root", self.root]
+        # Python versions differ in how they locate a trailing comma.
+        broken = b'{\r\n  "channels":["private-value"],\r\n}'
+        with self.assertRaises(json.JSONDecodeError) as caught:
+            json.loads(broken)
+        pos = caught.exception
+        deep = b'[' * 4000 + b']' * 4000
+        try:
+            json.loads(deep)
+        except RecursionError:
+            depth_hint = "嵌套过深"
+        else:
+            depth_hint = "JSON 对象"
+        for data, hint in [
+            (broken, f"第 {pos.lineno} 行第 {pos.colno} 列"),
+            (b'{"channels":["private-value"],"channels":[]}', "channels 重复"),
+            (b'{"private-key":1,"private-key":2}', "配置字段 重复"),
+            (b'{"min_score":NaN}', "数字必须有限"),
+            (deep, depth_hint),
+            (b'\xff\xfe{\x00}\x00', "另存为 UTF-8"),
+            (b'\xef\xbb\xbf' * 2 + b'{}', "第 1 行第 1 列"),
+        ]:
+            with self.subTest(hint=hint):
+                source.write_bytes(data)
+                run = subprocess.run(cmd, cwd=self.base, capture_output=True, encoding="utf-8", timeout=15)
+                self.assertEqual((run.returncode, run.stdout), (2, ""))
+                self.assertIn(hint, run.stderr)
+                for detail in ("private-", str(self.base), "Traceback"):
+                    self.assertNotIn(detail, run.stderr)
+                self.assertFalse(self.root.exists())
+
+        source.write_bytes('{"channels":["测试甲","测试乙"]}\r\n'.encode("utf-8-sig"))
+        subprocess.run(cmd, cwd=self.base, capture_output=True, timeout=15, check=True)
+        config = json.loads((self.folder / "config.json").read_bytes())
+        self.assertEqual(config["channels"], ["测试甲", "测试乙"])
+        self.assertEqual(config["commands"], ["previous", "next"])
+        self.assertEqual(config["adapter"], "console")
+
     def test_grid_copy_preserves_implicit_commands_for_custom_two_target_project(self):
         self.call("create_ssvep_project", preset="reader")
         config = self.folder / "config.json"

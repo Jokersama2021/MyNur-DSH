@@ -4,7 +4,7 @@
 
 使用原版或已审阅的控制端时，自检通过后可运行 `python main.py` 体验合成演示，无需硬件。实时控制还需另行确认设备连接、信号质量和外部实验时序。
 
-修改 `config.json` 后，运行 `python selftest.py --json`。总结果是 `passed`。分别查看 `scenarios` 下的 `expected`（预期动作）、`commands`（实际动作）和 `issues`（差异）。例如，空闲时程序就算没有报错，也不能发出翻页命令。这个检查不加载控制端代码。
+修改 `config.json` 后，运行 `python selftest.py --json`。总结果是 `passed`。分别查看 `scenarios` 下的 `expected`（预期动作）、`commands`（实际动作）和 `issues`（差异）。例如，空闲时程序就算没有报错，也不能发出翻页命令。这个检查不加载控制端代码。翻页器要在 `config.json` 中保留 `"adapter": "console"` 和 `"commands": ["previous", "next"]`。删掉 `commands` 后，自检可能按左右移动通过。核对 `sequence` 的实际命令是否仍是 `previous`、`next`。
 
 ## 先决定要改什么
 
@@ -27,7 +27,7 @@
 | `sample_rate_hz` | 250 | 100–2048 的整数，与真实流的标称采样率一致 |
 | `channels` | CH1、CH2 | 1–8 个唯一的 EEG 标签，按列表顺序选通道，单位为 µV |
 | `frequencies_hz` | 8、10、12、15 | 2–6 个目标，各 5–45 Hz。设置范围是示例程序的数学约束，不是视觉刺激建议 |
-| `commands` | left、right、up、down | 与目标逐个对应。`grid` 只接受这四个方向，其他命令选 `console` |
+| `commands` | left、right、up、down | 与目标逐个对应。`grid` 只接受这四个方向，其他命令选 `console`。用 1–24 个小写英文字母、数字、`_` 或 `-`，首位须为字母。命令不能重复，避开 `neutral`、`idle` 和 `idles` |
 | `window_s`、`step_s` | 2、0.5 | 窗长 1–4 秒，步长 0.1–1 秒。都必须对应整数个采样点 |
 | `harmonics` | 2 | 1–3。参考频率及各次谐波须低于采样率的一半，彼此至少相隔 `1 / window_s` Hz |
 | `min_score`、`min_margin` | 0.55、0.10 | 最高分和领先第二名的分差都必须过线，取值大于 0 且不超过 1 |

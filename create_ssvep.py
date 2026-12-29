@@ -10,7 +10,25 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from projects import ToolError, parse_json, project_io_message, _read_regular
+from ssvep.settings import load_config
 from ssvep_projects import PRESETS, run_ssvep_tool
+
+
+def _overrides(data):
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ToolError("invalid_config", "无法解码 --config 配置文件。请将文件另存为 UTF-8。") from None
+    try:
+        return parse_json(text.removeprefix("\ufeff"))
+    except (ValueError, RecursionError):
+        # The project loader reports safe field names and positions. Use it
+        # only for diagnostics: its grid defaults would override reader settings.
+        try:
+            load_config(text)
+        except ValueError as exc:
+            raise ToolError("invalid_config", str(exc)) from None
+        raise ToolError("invalid_config", "请检查 --config 文件的 JSON 格式。") from None
 
 
 def main():
@@ -31,7 +49,7 @@ def main():
                 data = _read_regular(args.config, 16 * 1024, installed=True)
             except OSError as exc:
                 parser.error("无法读取 --config 配置文件。" + project_io_message(exc, reading_config=True))
-            options = parse_json(data.decode("utf-8-sig"))
+            options = _overrides(data)
         run_ssvep_tool(root, "create_ssvep_project", {
             **project, "config": options, "preset": args.preset,
         })
@@ -40,8 +58,6 @@ def main():
         parser.error(str(exc))
     except OSError as exc:
         parser.error(project_io_message(exc))
-    except (ValueError, RecursionError):
-        parser.error("请提供没有重复键的 UTF-8 JSON 配置文件。")
     print(root / checked["entry"])
 
 
