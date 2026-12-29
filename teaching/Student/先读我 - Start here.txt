@@ -1,0 +1,23 @@
+MyNur   ·   信号体验课   /   Student activities   ·   82f3514d
+
+把整个 ZIP 解压到同一文件夹，打开 00-Open.html。所有练习都使用合成信号，不用账号或设备。
+
+1. 只打开一次 Student-Worksheet.html。保留该标签页，切换中英文不会清空作答。
+   作答不会自动保存。刷新或关闭前，可打印或另存为 PDF，请关掉浏览器页眉页脚。也可用「预测记录单.pdf」或纸笔。
+2. 打开 00-Start.html，完成三道挑战。请在支持 JavaScript 的浏览器中使用。
+3. 分别打开 workshop83.html 和 workshop84.html，两局都选「综合演示」，记录各自的星数。
+4. 打开 Lab.html，点「打开作品」或「打开」，逐一选入这两份游戏，查看预计集齐时间。保留原件。
+5. 打开 Replay.html，选「翻页器」和「中途断流」。对照第 7 步和第 14 步的结果。
+   若某个页面打不开，请回到完整解压的文件夹。不要在 ZIP 预览窗口操作。
+
+Extract the whole ZIP into one folder and open 00-Open.html. The signals are simulated.
+No sign-in, sensor or software installation is needed. Use a browser with JavaScript enabled.
+
+1. Open Student-Worksheet.html once and keep that tab open. Language changes keep your answers.
+   There is no autosave. Print or save to PDF before closing or reloading. Turn browser headers and footers off.
+   You can also use Student-Worksheet.pdf or spare paper.
+2. Open 00-Start.html and try the three challenges.
+3. Play workshop83.html and workshop84.html with 综合演示 (mixed) and record both scores.
+4. In Lab.html, use 打开作品 or 打开 (Open) to inspect each file. Keep both originals.
+5. In Replay.html, use 翻页器 (page turner) and 中途断流 (dropout). Compare steps 7 and 14.
+   If a page is missing, reopen the extracted folder. Do not use the ZIP preview.

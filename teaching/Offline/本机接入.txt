@@ -1,0 +1,95 @@
+MyNur 0.3.3-rc.1 候选版  |  Windows PowerShell  |  English below
+
+插件包与 MCP 压缩包均在工作台的 Offline 文件夹。下载或解压不会自动安装。
+完整路径只用于本机设置。请向助手提供项目短名和设置，不要发送本机路径。
+需要 Python 3.10+。只玩 HTML 无需接入。每个客户端选一种方式。
+升级前保留旧安装包、解压目录和原配置，作品留在原处。
+
+A  已有 DeepSeek Harness（已用 0.4.0-rc.1 SDK 验证 8 个工具）
+以下命令会更改所选 DSH 配置，本套材料未运行安装或移除命令。
+在本文件所在目录打开 PowerShell。不要解压 TGZ。只运行对应的一行。
+
+Web
+dsh plugin --profile web add ./dsh-mynur-0.3.3-rc.1.tgz
+
+SDK
+dsh plugin --profile sdk add ./dsh-mynur-0.3.3-rc.1.tgz
+
+重启刚才选的配置，确认 MyNur 的 8 个工具可用。
+
+B  Codex 或支持 mcpServers 的客户端
+将同级 MyNur-MCP-0.3.3-rc.1.zip 全部解压到新目录。
+在含 server.py 的目录打开 PowerShell，先做离线自检。
+python -I -B -X utf8 server.py --check
+
+看到 MyNur 0.3.3-rc.1 OK · 8 tools · 3 prompts 后，按客户端选一行。
+若使用自定义目录，先看下方「同一份作品怎么找」。
+Codex
+python -I -B -X utf8 server.py --print-config codex
+JSON
+python -I -B -X utf8 server.py --print-config json
+
+同一份作品怎么找
+默认都使用主目录下的 MyNur\Projects。若入口是 我的 作品\harbor6\index.html，
+两端都要选「我的 作品」的完整绝对路径。DSH 的 outputRoot 优先于
+MYNUR_HARNESS_OUTPUT。打印配置不读取此变量。自定义时在打印命令末尾加
+--output-root "作品父目录的完整绝对路径"（替换引号内的文字，保留引号）。
+
+打印不会修改设置。只在本机合入 Codex 的 [mcp_servers.mynur] 一节，
+或 JSON 的 mcpServers 下的 mynur 条目。保留其他设置，不要公开配置输出。
+重启客户端。若找不到作品或设置不符，先核对父目录和短名，不要同名新建。
+
+回退  MCP 恢复旧 mynur 条目并重启。DSH 在原配置中移除候选插件，
+再按 A 把文件名换成保留的旧 TGZ 文件名，安装并重启。Web 移除命令如下，SDK 将 web 换成 sdk。
+dsh plugin --profile web remove dsh-mynur
+移除插件会保留作品。0.3.2 不支持试算，复核时只查原作。
+
+
+MyNur 0.3.3-rc.1 candidate  |  Windows PowerShell
+
+Find both packages in the Offline folder. Downloading or extracting them does not install anything.
+Keep full paths in local settings. Give the assistant the project name and settings only.
+Use Python 3.10+. HTML games work without setup. Choose one method per client.
+Keep the old packages, extracted folders, settings and projects.
+
+A  Existing DeepSeek Harness (8 tools verified with SDK 0.4.0-rc.1)
+Installing or removing a plugin changes the selected profile. These setup commands were not run as part of the checks.
+Open PowerShell beside this file. Leave the TGZ intact. Run ONE command.
+
+Web
+dsh plugin --profile web add ./dsh-mynur-0.3.3-rc.1.tgz
+
+SDK
+dsh plugin --profile sdk add ./dsh-mynur-0.3.3-rc.1.tgz
+
+Restart that profile and look for eight MyNur tools.
+
+B  Codex or a client supporting mcpServers
+Find MyNur-MCP-0.3.3-rc.1.zip beside this file. Extract it fully to a new folder.
+Open PowerShell in the folder containing server.py. Run the offline check.
+python -I -B -X utf8 server.py --check
+
+Expect MyNur 0.3.3-rc.1 OK · 8 tools · 3 prompts. Choose one command.
+For a custom location, read “Use the same projects folder” first.
+Codex
+python -I -B -X utf8 server.py --print-config codex
+JSON
+python -I -B -X utf8 server.py --print-config json
+
+Use the same projects folder
+Both default to MyNur\Projects under your home folder. For 我的 作品\harbor6\index.html,
+use the absolute path to 我的 作品 in both clients. DSH outputRoot takes precedence
+over MYNUR_HARNESS_OUTPUT. The print command ignores that variable.
+For a custom root, append --output-root "absolute path to the projects folder"
+to the print command. Replace the quoted text and keep the quotes.
+
+Printing changes no settings. Merge only [mcp_servers.mynur] in Codex or
+the mynur entry under mcpServers in JSON. Keep other settings and keep the
+output private. Restart the client. If a project is missing or differs, check
+its parent and folder name locally before proceeding. Do not recreate it.
+
+Rollback  Restore the previous MCP entry and restart. For DSH, remove the
+candidate from the same profile, install your saved TGZ using its old filename
+in A, then restart. For SDK replace web with sdk in the Web command below.
+dsh plugin --profile web remove dsh-mynur
+Removing the plugin keeps projects. With 0.3.2, check originals without previews.

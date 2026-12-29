@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-6ve2WRBTvLBAhUsIwyYuS5gcoqKKTTC1MLTcrYicnNs='; script-src 'sha256-+LgOXAtOoRDspd92oY7IhRuvYdv2qsyec5woMZmLUgc='; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyNur · 预测记录单</title>
+<style>
+@page{size:A4 portrait;margin:12mm 14mm}
+:root{color-scheme:light;--ink:#102f33;--dim:#375958;--accent:#056552;--line:#93aba6;--soft:#e9f6ef;--paper:#f3f7f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.5 "Microsoft YaHei","PingFang SC",sans-serif}
+html:lang(en) body{font-family:"Segoe UI",Arial,"Microsoft YaHei",sans-serif}
+html[lang=en] .zh,html[lang=zh-CN] .en,[hidden],.paper{display:none!important}
+main,.bar{max-width:970px;margin:auto}
+.bar{padding:20px 0 16px}
+.actions,.buttons,.top,.mark,h2,.write{display:flex;align-items:center}
+.actions,.buttons,.top,h2{gap:10px}
+.actions{justify-content:space-between}
+.buttons{gap:6px}
+button,textarea{font:inherit;color:inherit}
+button{background:white;border-radius:10px;border:1px solid var(--line);padding:5px 14px;min-height:44px;font-weight:600;cursor:pointer}
+button[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:currentColor;text-decoration:underline;text-underline-offset:4px}
+#print{background:var(--accent);color:white;border-color:var(--accent)}
+:focus-visible{outline:3px solid #005cb2;outline-offset:3px}
+.bar p{color:var(--dim);font-size:.92rem}
+main{background:white;border:1px solid #d5e4df;border-radius:18px;padding:36px 46px 22px;margin-bottom:28px}
+header{position:relative;border-bottom:2px solid var(--accent);padding-bottom:18px}
+.top{font-size:.9rem;color:var(--dim)}
+.mark{font:700 26px/1 Georgia,serif;color:var(--accent);letter-spacing:-.04em;gap:4px}
+.mark svg{width:30px}
+.top>span{border-left:1px solid var(--line);padding-left:12px;letter-spacing:.04em}
+.coast{position:absolute;right:0;bottom:8px;width:195px;color:var(--accent)}
+h1,h2,p{margin:0}
+h1{font-size:2rem;line-height:1.24;margin-top:10px}
+h2{margin:30px 0 0;font-size:1.3rem;line-height:1.35}
+h2 b{color:var(--accent);font:700 1.12em Georgia,serif}
+code{font:normal .92rem Consolas,monospace;margin-left:auto;color:var(--dim)}
+p{margin-top:8px}
+em{font:600 .95em "Microsoft YaHei",sans-serif;font-style:normal;white-space:nowrap;color:var(--accent)}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin-top:14px}
+th,td{border:1px solid var(--line);text-align:left;padding:7px 10px;overflow-wrap:anywhere}
+thead th{font-size:.95rem;background:var(--soft);border-bottom:1.3px solid var(--dim)}
+tbody th{font-weight:400}
+td{padding:4px}
+.lesson th:first-child{width:42%}
+.lesson th:nth-child(2){width:20%}
+.games th:first-child{width:32%}
+.games th:last-child{width:27%}
+.games strong{display:inline-block;min-width:46px}
+textarea{display:block;resize:vertical;min-height:46px;field-sizing:content;width:100%;border-radius:6px;border:1px solid #c6dbd5;background:#f6faf8;padding:8px;line-height:1.38;scroll-margin-block:14px}
+html:not(.ready) textarea{display:none}textarea:focus{background:white}
+.write{display:block;margin-top:12px}
+.write textarea{margin-top:6px}
+footer{font-size:.9rem;margin-top:26px;padding-top:12px;border-top:1px solid var(--line);color:var(--dim)}
+.mobile{display:none}
+@media screen and (max-width:990px){body{padding-inline:14px}main{padding:26px}}
+@media screen and (max-width:750px){
+ body{padding-inline:10px}main{padding:16px;border-radius:12px}.bar{padding:10px 3px 14px}.actions{gap:6px;flex-wrap:wrap}
+ button{font-size:.91rem;padding:6px 10px}.bar p{font-size:.88rem}
+ .coast{display:none}h1{font-size:1.62rem}h2{flex-wrap:wrap;gap:6px;font-size:1.18rem}h2 code{width:100%;margin-left:0}
+ table,tbody,th,td{display:block}table{margin-top:10px}thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ table tbody tr{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px;padding:0 10px 10px}
+ tbody tr th:first-child{grid-column:1/-1;width:auto!important;background:var(--soft);margin:0 -10px;padding:10px;font-weight:600}
+ td,th{border:0}td{padding:8px 0 0}.mobile{display:block;font-size:.92rem;color:var(--dim);margin-bottom:4px}
+ .games code{font-size: .88rem}.games strong{min-width:40px}
+}
+@media(forced-colors:active){textarea,button,#print,button[aria-pressed=true]{border:1px solid ButtonText}:focus-visible{outline-color:Highlight}}
+@media print{
+ .bar,.mobile,textarea,noscript{display:none!important}
+ .paper{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3;font-size:10.5pt}
+ body{background:white;font-size:10.5pt;line-height:1.4}
+ main{padding:0;max-width:none;margin:0;border:0;border-radius:0}
+ header{padding-bottom:3mm}.coast{width:44mm;bottom:0}.mark{font-size:18pt}.mark svg{width:7mm}.top{font-size:10pt}h1{margin-top:2mm;font-size:22pt}
+ h2{margin-top:5mm;font-size:14pt;break-after:avoid}code{font-size:9.6pt}
+ p{margin-top:1.6mm}table{margin-top:2.5mm;font-size:10.3pt}thead th{font-size:9.8pt}
+ th,td{padding:1.5mm 2.2mm;line-height:1.3}td{vertical-align:middle}.lesson tbody tr{height:16mm}.games tbody tr{height:10mm}
+ .games strong{min-width:12mm}
+ .write{margin-top:3mm;break-inside:avoid}
+ .write .paper{min-height:9mm;border-bottom:1px solid var(--line);padding-top:1mm}
+ footer{margin-top:4mm;font-size:9pt;padding-top:2mm}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+<div class="actions" hidden>
+<div class="buttons" role="group" aria-label="语言 / Language">
+<button type="button" lang="zh-CN" data-lang="zh-CN" aria-pressed="true">中文</button>
+<button type="button" lang="en" data-lang="en" aria-pressed="false">English</button>
+</div>
+<button type="button" id="print"><span class="zh" lang="zh-CN">打印 / 存为 PDF</span><span class="en" lang="en">Print / PDF</span></button>
+</div>
+<noscript>请在启用 JavaScript 的浏览器中打开，才能填写或切换语言。Enable JavaScript to type or switch languages.</noscript>
+<p><span class="zh" lang="zh-CN">练习请在新标签页打开。先选好字再切换语言，已填内容会保留。不自动保存，刷新或关闭会清空，请打印或另存为 PDF。长回答会分页，保存时请选全部页面。</span><span class="en" lang="en">Open exercises in a new tab. Finish typing before switching languages. Your entries stay until you reload or close this tab. Print or save as PDF to keep them. Long answers may span several pages. Select all pages when saving.</span></p>
+<p><span class="zh" lang="zh-CN">误删请先在原框按 Ctrl+Z 撤销（Mac 用 ⌘Z）。不要填写个人信息。打印时关闭页眉和页脚，避免显示本地路径。</span><span class="en" lang="en">Deleted by mistake? In the same field, press Ctrl+Z (⌘Z on Mac). Leave out personal details. Turn off print headers and footers to hide the local path.</span></p>
+</div>
+<main>
+<header>
+<div class="top"><b class="mark"><svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="26" r="2.5"/></svg>MyNur</b><span>Signal Lab</span></div>
+<svg class="coast" aria-hidden="true" viewBox="0 0 232 110" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+<circle cx="110" cy="49" r="15" stroke="#956323"/>
+<path d="M5 80h140m-90-2 27-10 13 2 19-8 17 1 14 7 12-3M64 87H21m102 0H76m30 8h32m-101 0h34m84 0h49m-78 7h33" />
+<path d="M24 65h38l-6 8H31zM43 64V33l-16 25h16m5-17 11 17H48zM71 30q5-2 9 3 2-6 8-7m-1-8q4-1 7 2 1-4 6-5"/>
+<path d="M129 87l12-10 16-2 8-10h25l10 11 15 3 11 8zM166 65l5-36h13l5 36m-20-36h17m-14 0V18h11v11m-15-11 10-7 9 7zm10-7V6m-8 33h15m-17 12h19m-12 14v-8h5v8"/>
+<path d="M164 23h-19m18-5-9-4m35 9h19m-18-5 9-4" stroke="#956323"/>
+</svg>
+
+<h1><span class="zh" lang="zh-CN">预测记录单</span><span class="en" lang="en">Predict, test, explain</span></h1>
+</header>
+<section>
+<h2><b>01</b><span class="zh" lang="zh-CN">调门槛，集齐五星</span><span class="en" lang="en">Collect five stars</span> <code>00-Start.html</code></h2>
+<p><span class="zh" lang="zh-CN">完整解压学生包，所有文件放在同一文件夹。打开 <code>00-Start.html</code>，每题先写预测，再操作验证。</span><span class="en" lang="en">Extract the entire student ZIP. Keep all files in the same folder. Open <code>00-Start.html</code>. Predict before each test.</span></p>
+<table class="lesson"><thead><tr><th scope="col" id="lesson0"><span class="zh" lang="zh-CN">挑战</span><span class="en" lang="en">Challenge</span></th><th scope="col" id="lesson1"><span class="zh" lang="zh-CN">先猜</span><span class="en" lang="en">Prediction</span></th><th scope="col" id="lesson2"><span class="zh" lang="zh-CN">结果和理由</span><span class="en" lang="en">Result and evidence</span></th></tr></thead><tbody>
+<tr><th id="lessonq0" scope="row"><span class="zh" lang="zh-CN">1. 从 85% 起，只调一次。按 − 还是 + 能集齐五星？</span><span class="en" lang="en">1. Start at 85%. To collect five stars, would you press − or + once?</span></th><td><label class="mobile" aria-hidden="true" for="lesson00"><span class="zh" lang="zh-CN">先猜</span><span class="en" lang="en">Prediction</span></label><textarea id="lesson00" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq0 lesson1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="lesson01"><span class="zh" lang="zh-CN">结果和理由</span><span class="en" lang="en">Result and evidence</span></label><textarea id="lesson01" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq0 lesson2"></textarea><span class="paper" aria-hidden="true"></span></td></tr>
+<tr><th id="lessonq1" scope="row"><span class="zh" lang="zh-CN">2. 最迟第 22 秒集齐五星。门槛最高能设为百分之几？取整数。</span><span class="en" lang="en">2. What is the highest whole-number threshold (%) for five stars by second 22?</span></th><td><label class="mobile" aria-hidden="true" for="lesson10"><span class="zh" lang="zh-CN">先猜</span><span class="en" lang="en">Prediction</span></label><textarea id="lesson10" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq1 lesson1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="lesson11"><span class="zh" lang="zh-CN">结果和理由</span><span class="en" lang="en">Result and evidence</span></label><textarea id="lesson11" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq1 lesson2"></textarea><span class="paper" aria-hidden="true"></span></td></tr>
+<tr><th id="lessonq2" scope="row"><span class="zh" lang="zh-CN">3. 第 15 秒信号中断。门槛降到 0%，这一秒能得星吗？</span><span class="en" lang="en">3. At second 15 the signal cuts out. At a 0% threshold, can that second earn a star?</span></th><td><label class="mobile" aria-hidden="true" for="lesson20"><span class="zh" lang="zh-CN">先猜</span><span class="en" lang="en">Prediction</span></label><textarea id="lesson20" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq2 lesson1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="lesson21"><span class="zh" lang="zh-CN">结果和理由</span><span class="en" lang="en">Result and evidence</span></label><textarea id="lesson21" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="lessonq2 lesson2"></textarea><span class="paper" aria-hidden="true"></span></td></tr></tbody></table>
+<p><span class="zh" lang="zh-CN">第二题选「挑战更早通关」，第三题选「最后一题」。猜错也保留原来的想法。</span><span class="en" lang="en">For Q2 select <em lang="zh-CN">挑战更早通关</em>. For Q3 select <em lang="zh-CN">最后一题</em> and choose <em lang="zh-CN">可以得星</em> (yes) or <em lang="zh-CN">不能得星</em> (no).</span></p>
+</section>
+<section>
+<h2><b>02</b><span class="zh" lang="zh-CN">同一段信号，目标改成六星</span><span class="en" lang="en">Same signal, six stars</span> <code>Lab.html</code></h2>
+<p><span class="zh" lang="zh-CN">先猜两局各得几星，再按下表顺序分别打开包内的两个游戏。每局选「综合演示」，点「开始领航」，记下最终星数。</span><span class="en" lang="en">Predict both star counts first. Open the two included games in the order shown below. In each game, choose <em lang="zh-CN">综合演示</em> (mixed signal), press <em lang="zh-CN">开始领航</em> (start) and record the final count.</span></p>
+<table class="games"><thead><tr><th scope="col" id="games0"><span class="zh" lang="zh-CN">门槛和游戏文件</span><span class="en" lang="en">Threshold and file</span></th><th scope="col" id="games1"><span class="zh" lang="zh-CN">预测星数</span><span class="en" lang="en">Stars predicted</span></th><th scope="col" id="games2"><span class="zh" lang="zh-CN">实际星数</span><span class="en" lang="en">Stars earned</span></th><th scope="col" id="games3"><span class="zh" lang="zh-CN">第几秒集齐</span><span class="en" lang="en">Finish time (s)</span></th></tr></thead><tbody>
+<tr><th id="gamesq0" scope="row"><strong>83%</strong><code>workshop83.html</code></th><td><label class="mobile" aria-hidden="true" for="games00"><span class="zh" lang="zh-CN">预测星数</span><span class="en" lang="en">Stars predicted</span></label><textarea id="games00" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq0 games1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="games01"><span class="zh" lang="zh-CN">实际星数</span><span class="en" lang="en">Stars earned</span></label><textarea id="games01" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq0 games2"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="games02"><span class="zh" lang="zh-CN">第几秒集齐</span><span class="en" lang="en">Finish time (s)</span></label><textarea id="games02" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq0 games3"></textarea><span class="paper" aria-hidden="true"></span></td></tr>
+<tr><th id="gamesq1" scope="row"><strong>84%</strong><code>workshop84.html</code></th><td><label class="mobile" aria-hidden="true" for="games10"><span class="zh" lang="zh-CN">预测星数</span><span class="en" lang="en">Stars predicted</span></label><textarea id="games10" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq1 games1"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="games11"><span class="zh" lang="zh-CN">实际星数</span><span class="en" lang="en">Stars earned</span></label><textarea id="games11" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq1 games2"></textarea><span class="paper" aria-hidden="true"></span></td><td><label class="mobile" aria-hidden="true" for="games12"><span class="zh" lang="zh-CN">第几秒集齐</span><span class="en" lang="en">Finish time (s)</span></label><textarea id="games12" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="gamesq1 games3"></textarea><span class="paper" aria-hidden="true"></span></td></tr></tbody></table>
+<p><span class="zh" lang="zh-CN">在 <code>Lab.html</code> 点「打开作品」（小屏点「打开」），逐个导入核对集齐时间。没集齐就填“未通关”。</span><span class="en" lang="en">In <code>Lab.html</code>, use <em lang="zh-CN">打开作品</em> (open) or <em lang="zh-CN">打开</em> on mobile to import each file. Enter the time after <em lang="zh-CN">预计第</em> or write “not reached” if you see <em lang="zh-CN">最多</em> (at most).</span></p>
+<div class="write"><label id="evidence-label" for="evidence"><span class="zh" lang="zh-CN">回到体验课查图，哪一秒的分数能解释两局的差别？</span><span class="en" lang="en">Which second on the lesson graph explains the difference?</span></label><textarea id="evidence" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="evidence-label"></textarea><span class="paper" aria-hidden="true"></span></div>
+</section>
+<section>
+<h2><b>03</b><span class="zh" lang="zh-CN">断流后，翻页器会怎样？</span><span class="en" lang="en">What happens after a dropout?</span> <code>Replay.html</code></h2>
+<p><span class="zh" lang="zh-CN">选「翻页器」和「中途断流」。回放第 7 步与体验课第 15 秒来自不同的模拟信号。</span><span class="en" lang="en">Use <em lang="zh-CN">翻页器</em> (page turner) and <em lang="zh-CN">中途断流</em> (dropout). Replay step 7 and lesson second 15 use separate signals.</span></p>
+<div class="write"><label id="predict-label" for="predict"><span class="zh" lang="zh-CN">先猜：信号恢复后，会立刻翻页吗？</span><span class="en" lang="en">Predict first. Will the page turn as soon as the signal returns?</span></label><textarea id="predict" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="predict-label"></textarea><span class="paper" aria-hidden="true"></span></div>
+<div class="write"><label id="observe-label" for="observe"><span class="zh" lang="zh-CN">按「下一步」逐步查看。第 7 步和第 14 步的判定有什么不同？</span><span class="en" lang="en">Use <em lang="zh-CN">下一步</em> (next step). Compare the decisions at steps 7 and 14.</span></label><textarea id="observe" rows="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-labelledby="observe-label"></textarea><span class="paper" aria-hidden="true"></span></div>
+</section>
+<footer><span class="zh" lang="zh-CN">全程离线。信号由程序模拟，不连接设备，也不采集个人信号。</span><span class="en" lang="en">Offline exercise with simulated signals. No device input or personal signals are recorded.</span></footer>
+</main>
+<script>'use strict';
+const root=document.documentElement;
+const languages=[...document.querySelectorAll('[data-lang]')];
+const fields=[...document.querySelectorAll('textarea')];
+let guarded=false;
+function leave(event){
+  event.preventDefault();
+  event.returnValue=true;
+}
+function refresh(){
+  const changed=fields.some(field=>field.value.length>0);
+  if(changed===guarded)return;
+  guarded=changed;
+  if(changed)window.addEventListener('beforeunload',leave);
+  else window.removeEventListener('beforeunload',leave);
+}
+function choose(lang){
+  root.lang=lang;
+  document.title=lang==='en'?'MyNur · Student worksheet':'MyNur · 预测记录单';
+  for(const button of languages)button.setAttribute('aria-pressed',String(button.dataset.lang===lang));
+}
+for(const button of languages)button.addEventListener('click',()=>choose(button.dataset.lang));
+for(const field of fields){
+  field.addEventListener('input',()=>{
+    field.nextElementSibling.textContent='';
+    refresh();
+  });
+}
+function copyAnswers(){
+  for(const field of fields)field.nextElementSibling.textContent=field.value;
+}
+window.addEventListener('beforeprint',copyAnswers);
+window.addEventListener('afterprint',()=>{
+  for(const field of fields)field.nextElementSibling.textContent='';
+});
+document.getElementById('print').addEventListener('click',()=>window.print());
+function fromHash(){choose(location.hash==='#en'?'en':'zh-CN')}
+window.addEventListener('hashchange',fromHash);
+fromHash();
+root.classList.add('ready');
+document.querySelector('.actions').hidden=false;
+refresh();</script>
+</body>
+</html>

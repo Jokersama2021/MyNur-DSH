@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN" id="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-eD1xe4kYXEGdaVyeyJ5UyJfQYweCHo+Gk8ANWp3hiuo='; script-src 'sha256-HNE0jjI1TOgPv0ssf/UJgKU/hSL+pDD5H6FSV7wR/c4='; base-uri 'none'; form-action 'none'">
+<title>MyNur · 教师入口 / Teacher desk</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;color:#112f33;background:#f7f9f5;--teal:#086957;--muted:#445f60;--line:#cbdcd5}
+body,h1,h2,p{margin:0}
+body{border-top:5px solid var(--teal)}
+.wrap{width:min(1100px,93%);margin:auto}
+.row,header,.brand,.switch,.send,.tag,.block,.tools a,footer{display:flex;align-items:center}
+header,.send,.tools a,footer{justify-content:space-between}
+header{gap:10px;padding:13px 0}
+.brand{gap:10px;font-weight:650}.brand b{font:bold 1.85rem Georgia,serif;letter-spacing:-.06em;color:var(--teal)}
+.brand span{padding-left:12px;border-left:1px solid var(--line)}
+.brand svg{height:30px;width:30px;color:var(--teal)}
+#en:not(:target) .wrap [lang=en],#en:target .wrap [lang=zh-CN]{display:none}
+.switch{font-weight:650;min-height:44px;color:var(--teal);border:1px solid #a6bfb5;background:white;border-radius:10px;padding:5px 16px;cursor:pointer}
+a:focus-visible{outline:3px solid #146dce;outline-offset:3px}
+a{color:var(--teal);text-decoration:none;overflow-wrap:anywhere}
+.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:20px;padding:22px 32px 24px;background:#083d40;color:#fff}
+.art{position:absolute;right:0;bottom:0;height:100%;width:38%;z-index:-1}
+.tag{color:#b5ecdb;font-weight:650;font-size:.95rem;gap:10px}
+.tag::before{content:"";width:24px;border-top:2px solid}
+h1{text-wrap:balance;font-size:clamp(1.9rem,3.4vw,2.8rem);line-height:1.2;margin:.32em 0;letter-spacing:-.035em}
+.hero p{color:#e3f5ef;font-size:1.05rem}
+.hero>div,.hero p,.hero h1{max-width:61%}
+.launch{display:flex;align-items:center;flex-wrap:wrap;gap:9px 16px;margin-top:16px}
+.launch a{display:inline-flex;align-items:center;justify-content:space-between;gap:15px;background:#ffdd98;color:#093536;min-height:46px;padding:9px 18px;border-radius:10px;font-weight:700}
+.launch a:after{content:"→";font-size:1.15rem}.launch a:hover{background:#ffedbc}.launch a:focus-visible{outline-color:white}
+.launch .questions{background:transparent;color:#e0f8ec;border:1px solid #87b8b1;font-size:.96rem;padding:8px 12px}
+.launch .questions:hover{background:#165453}
+.launch .questions:after{content:none}
+.launch small{flex-basis:100%;font-size:.94rem;color:#d9eee9}.paper{display:none}
+.send{gap:18px;padding:18px 0;border-bottom:1px solid var(--line)}
+h2{font-size:1.3rem;line-height:1.35}
+.send p b{white-space:nowrap}.send p{color:var(--muted);margin-top:5px}
+.send a{flex:none;display:block;background:var(--teal);color:white;border-radius:13px;padding:12px 18px;font-weight:650}
+.send strong{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:1.05rem}
+.name{display:block;font:500 .9rem/1.5 Consolas,monospace;margin-top:3px;overflow-wrap:anywhere}
+.block{gap:14px;margin:20px 0 14px;flex-wrap:wrap}
+.warn{color:#79430f;background:#fff0d6;border:1px solid #e6c99a;padding:4px 11px;border-radius:9px;font-size:.9rem;font-weight:650}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tools a{height:100%;border:1px solid var(--line);border-radius:13px;background:white;gap:14px;padding:12px 18px;justify-content:start}
+.tools>div:last-child{grid-column:1/-1}.tools b{font-size:1.08rem}
+.tools .name{color:var(--muted)}
+.tools i{display:grid;place-items:center;font:700 .94rem "Segoe UI",sans-serif;color:#0e5e4d;background:#e0efe9;border-radius:50%;width:36px;height:36px;flex:none}
+.tools a:after{content:"›";font:1.65rem Georgia,serif;margin-left:auto}
+.tools a:hover,.switch:hover{background:#e7f4ef;border-color:var(--teal)}.send a:hover{background:#034e43}
+footer{gap:10px;margin-top:20px;border-top:1px solid var(--line);padding:13px 0 18px;color:var(--muted);font-size:.9rem}
+@media(max-width:840px){
+.send{align-items:stretch;flex-direction:column;gap:12px}.tools{gap:9px}
+.tools a{padding:12px;gap:9px}.tools i{width:30px;height:30px}
+.hero{padding:22px}.hero p{font-size:1rem}.hero>div,.hero p,.hero h1{max-width:69%}.art{right:-8%}
+}
+@media(max-width:660px){
+.tools{grid-template-columns:1fr}
+.art{display:none}.hero>div,.hero p,.hero h1{max-width:none}
+header{padding:11px 0}.brand b{font-size:1.5rem}.brand{gap:6px}.brand svg{width:23px}.brand span{font-size:.92rem;padding-left:7px}
+.switch{padding-inline:11px}.block,footer{align-items:flex-start;flex-direction:column;gap:7px}
+.hero{border-radius:14px;padding:16px}.launch{margin-top:12px;gap:6px}.hero h1{font-size:1.69rem;margin:.47em 0}.tag{font-size:.9rem}
+.send{padding:16px 0}.send a{padding:11px 12px}.name{font-size:.83rem}.tools .name{font-size:.83rem}
+}
+@media(max-width:370px){.brand svg{display:none}.brand span{max-width:7.2em}.send .name{font-size:.76rem}}
+@media(forced-colors:active){a,.switch{outline:1px solid LinkText}.art{display:none}}
+@media print{
+@page{margin:15mm}
+:root{font-size:11pt;background:white}body{border:0}.wrap{width:100%}
+header{padding:12px 0}.art,.switch,.tools i,.tools a:after,.send strong i{display:none}
+.hero,.send,.tools,.block,.tools a,.send a,footer{display:block;background:none;border-radius:0;border:none}
+.hero,.send,.tools .name,footer{padding:0;margin:0}
+.hero h1,.hero p,.hero>div{max-width:none}
+.hero h1{font-size:20pt}.send,.block,footer{padding:7px 0;border-top:1px solid #99aba4;margin-top:7px}
+.launch{display:block;margin-top:9px}.project{display:inline}.launch a{font-weight:bold}.launch a:after{content:none}.launch small,.paper{display:block;font-size:11pt}
+.launch .questions:before{content:"  ·  "}.tools>div{padding:4px 0}
+.warn{display:inline-block;margin-top:6px;background:none}
+.tools>div{break-inside:avoid}.tools b,.name{display:block;font-size:11pt}
+.send strong{display:none}.send .name{font-size:12pt;font-weight:700;margin-top:8px}
+a[href]:not(.switch){display:contents}
+*{color:black!important;outline:none!important}
+}
+</style>
+</head>
+<body id="zh">
+<div class="wrap">
+<header>
+<div class="brand">
+<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.8" aria-hidden="true"><path d="M3 22V9l6.5 9L16 9l6.5 9L29 9v13"/><circle cx="16" cy="23" r=".8"/></svg>
+<b>MyNur</b><span lang="zh-CN">教师入口</span><span lang="en">Teacher desk</span>
+</div>
+<a class="switch" href="#en" lang="zh-CN"><span lang="en-GB">English</span></a><a class="switch" href="#zh" lang="en"><span lang="zh">中文</span></a>
+</header>
+<main>
+<section class="hero">
+<svg class="art" viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<defs><linearGradient id="beam"><stop stop-color="#ffefb3" stop-opacity="0"/><stop offset="1" stop-color="#ffedac" stop-opacity=".92"/></linearGradient></defs>
+<circle cx="330" cy="52" r="20" fill="#ffe39f"/><circle cx="338" cy="45" r="19" fill="#083d40"/>
+<path fill="#fcf0c2" d="M120 42l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM364 82l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM237 22l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+<path fill="#155659" d="M0 186l115-48 38 15 42-35 52 32 57-27 49 13 47-24v88H0z"/>
+<path fill="#297271" d="M0 178l104-18 54 8 99-27 60 24 83-36v71H0z"/>
+<path fill="#0f4d54" d="M0 170h400v30H0z"/>
+<path d="M0 192l230-118v11L0 206z" fill="url(#beam)"/>
+<path d="M132 175h56m-44 8h34m-44 7h28" stroke="#aadacb" stroke-width="2" stroke-linecap="round"/>
+<path fill="#ffe8bc" d="M224 92h23l9 77h-41z"/><path fill="#d87242" d="M219 131l31-13 2 18-35 14zm5-39h23l1 8-27 12zM217 68l18-14 19 14z"/>
+<path fill="#ffde82" d="M224 70h23v17h-23z"/><path d="M214 89h42m-21-33V39m-1 31v17" stroke="#193941" stroke-width="4"/><path fill="#ffa96b" d="M236 39l20 5-20 5z"/>
+<path fill="#062f35" d="M150 200l21-17 24-5 14-16 57-5 20 11 58-12 56-38v82z"/>
+<path fill="#124749" d="M260 200l42-19 54-13 44-23v55z"/></svg>
+<div class="tag"><span lang="zh-CN">8–10 分钟 · 两人一组</span><span lang="en">8–10 minutes · Work in pairs</span></div>
+<h1><span lang="zh-CN">差一星，怎么调门槛？</span><span lang="en">One star short. What now?</span></h1>
+<p><span lang="zh-CN">先看图预测，再改游戏规则，最后用回放观察断流。全程用合成信号，无需设备。</span><span lang="en">Predict, edit a rule and replay a dropout. Synthetic signals only. No device needed.</span></p>
+<div class="launch"><div class="project">
+<a lang="zh-CN" href="Present.html">只投问题</a>
+<a lang="en" href="Present.html#en">Present questions</a></div>
+<a lang="zh-CN" class="questions" href="Questions-zh.pdf">五题打印版 · PDF</a>
+<a lang="en" class="questions" href="Questions-en.pdf">Print five questions · PDF</a>
+<small lang="zh-CN">均无答案。投屏按左右方向键翻页。</small>
+<small lang="en">No answers. Use ← → for slides.</small>
+<span class="paper" lang="zh-CN">Present.html · Questions-zh.pdf</span><span class="paper" lang="en">Present.html · Questions-en.pdf</span>
+</div>
+</section>
+<section class="send">
+<div><h2><span lang="zh-CN">只向学生发送这个 ZIP</span><span lang="en">Send students only this ZIP</span></h2>
+<p><span lang="zh-CN">让学生完整解压到新文件夹，用浏览器打开 <b>00-Open.html</b>。</span><span lang="en">Extract all files to a new folder. Open <b>00-Open.html</b> in a browser.</span></p></div>
+<a href="MyNur-Student-Kit-82f3514d.zip" download><strong><span lang="zh-CN">保存学生包</span><span lang="en">Save student kit</span><i aria-hidden="true">↓</i></strong><span class="name">MyNur-Student-Kit-82f3514d.zip</span></a>
+</section>
+<section>
+<div class="block"><h2><span lang="zh-CN">教师资料</span><span lang="en">Teacher materials</span></h2>
+<div class="warn"><span lang="zh-CN">含答案，勿转发整包。投影前先检查。</span><span lang="en">Includes answers. Keep the full kit private and check the screen before projecting.</span></div></div>
+<div class="tools">
+<div><a href="01-教师先读我.txt"><i aria-hidden="true">01</i><div><b lang="zh-CN">先读课前说明</b><b lang="en">Read before class</b><span class="name">01-教师先读我.txt</span></div></a></div>
+<div><a href="Guide.html" lang="zh-CN"><i aria-hidden="true">02</i><div><b>打开中英文图解</b><span class="name">Guide.html</span></div></a>
+<a href="Guide.html#en" lang="en"><i aria-hidden="true">02</i><div><b>Open the bilingual guide</b><span class="name">Guide.html</span></div></a></div>
+<div><a href="MyNur-教师讲义.pdf"><i aria-hidden="true">03</i><div><b lang="zh-CN">查看教师讲义</b><b lang="en">View the teacher handout</b><span class="name">MyNur-教师讲义.pdf</span></div></a></div>
+<div><a href="命令与请求.txt"><i aria-hidden="true">04</i><div><b lang="zh-CN">新建示例与工具命令</b><b lang="en">Create an example and try the tools</b><span class="name">命令与请求.txt</span></div></a></div>
+<div><a href="已有作品复核请求.txt"><i aria-hidden="true">05</i><div><b lang="zh-CN">复核已有作品</b><b lang="en">Check an existing project</b><span class="name">已有作品复核请求.txt</span></div></a></div>
+</div>
+</section>
+</main>
+<footer><span lang="zh-CN">打不开？请完整解压教师包，保留本页和旁边的文件，再试一次。</span><span lang="en">Missing file? Extract the full teacher kit and keep this page beside the other files.</span><span lang="zh-CN">打印前关闭页眉和页脚。</span><span lang="en">Turn off print headers and footers.</span></footer>
+</div>
+<script>(() => {
+  const links = [...document.querySelectorAll('a[href]:not(.switch):not([download])')];
+  const switches = [...document.querySelectorAll('.switch')];
+  let interacted = false, switching = false;
+  function syncLanguage() {
+    document.documentElement.lang = location.hash === '#en' ? 'en' : 'zh-CN';
+    if (switching && document.hasFocus())
+      switches.find(a => a.getClientRects().length)?.focus({preventScroll:true});
+    switching = false;
+  }
+  for (const type of ['keydown', 'pointerdown', 'wheel']) {
+    addEventListener(type, () => { interacted = true; switching = false; }, {capture:true, passive:true});
+  }
+  function ordinary(e) {
+    return e.isTrusted && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && !e.currentTarget.target;
+  }
+  switches.forEach(a => a.addEventListener('click', e => {
+    if (!ordinary(e)) return;
+    e.preventDefault();
+    switching = true;
+    location.replace(a.hash);
+  }));
+  addEventListener('hashchange', syncLanguage);
+  syncLanguage();
+  addEventListener('pagehide', () => { interacted = switching = false; });
+  links.forEach((a, index) => a.addEventListener('click', e => {
+    if (!ordinary(e) || e.detail || document.activeElement !== a) return;
+    try { if (history.state === null) history.replaceState({teacherLink:index}, ''); } catch {}
+  }));
+  addEventListener('pageshow', e => {
+    let link;
+    try {
+      const state = history.state;
+      if (!Number.isInteger(state?.teacherLink) || Object.keys(state).length !== 1) return;
+      link = links[state.teacherLink];
+      history.replaceState(null, '');
+    } catch { return; }
+    if (!e.persisted && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') return;
+    if (!interacted && document.hasFocus() && document.activeElement === document.body && link?.getClientRects().length)
+      link.focus({preventScroll:true});
+  });
+})();</script></body>
+</html>

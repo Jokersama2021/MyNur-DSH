@@ -1,0 +1,43 @@
+MyNur　·　差一颗星，门槛怎么调？　/　English below
+离线教师材料　/　0.3.3-rc.1　/　82f3514d
+
+给学生只发 MyNur-Student-Kit-82f3514d.zip。
+该 ZIP 含学生版的课堂、工坊和回放，两份灯塔作业，以及中英文空白记录单。
+请让学生完整解压后打开 00-Open.html，保留文件名和完整目录。两份作业也可独立双击试玩。
+记录单 Student-Worksheet.html 只需打开一次。切换标签页完成练习，切回即可填写。
+误删文字可在原输入框按 Ctrl+Z 撤销，Mac 用 ⌘Z。记录单不会自动保存。请在刷新或关闭前打印或保存成 PDF。填写内容较长时请保存全部页面。中英文空白 PDF 各一页，可供手写。
+
+教师先打开 Start-Teacher.html，选「只投问题」进入 Present.html。中英各五题，页面不含解答。
+左右方向键翻页，数字按钮可直接选题。按 B 暂时黑屏，再按 B 或轻触屏幕恢复。投影前请先进入提问页。
+也可打开五题打印版，中文 Questions-zh.pdf，英文 Questions-en.pdf，均不含答案。
+无脚本时五题依次向下排列。打印题目可选 A4 横向，每题一页。Guide.html 有中英操作图解，含答案，适合备课。
+请用 MyNur-教师讲义.pdf 讲解。第一页有五个可点击的目录项，PDF 书签可直接去每一页。
+讲义首页有对照结果。第 10 页含 83% 六星示例结果，第 11 页含三题答案。先让学生预测，再展示结果。分发练习请用学生 ZIP。
+课堂三题全对后停在第三题打印，会附上三题复盘。回看第一或第二题时只打印当前题。
+打印讲义与记录单选 A4 纵向，按打印机可打印范围调整。直接从网页打印请关闭浏览器页眉和页脚，避免带出本机路径。
+
+怎样复现第 5、6 页
+两份作业标题都叫月湾灯塔，均为极光配色、目标六星。请按门槛区分。
+从课堂第一题把 85% 降一格，答对后用 84% 打开工坊。灯塔的初始设置是 84% 和 5 星。
+把标题填为“月湾灯塔”，配色选极光，目标加一颗星。分别设 83% 与 84%，用综合演示核对。
+如果从第三题进入工坊，初始为 81% 和 5 星。直接打开 Lab.html 时默认 60% 和 5 星。
+在工坊导入作业时，“原来”随导入的文件更新。要再看课堂带入的对照，请从对应题目重新进入。
+回放每步代表半秒合成信号。第 7 步累计 1 条指令，但这一步没有新增指令。第 14 步累计 2 条。
+第 12 页为选做。新建「星港灯塔」看「命令与请求.txt」第一至三项，已有项目直接看「已有作品复核请求.txt」。学生从工坊下载的「月湾灯塔」是单页作业，如需用 Connect 核对，只看第四项。
+
+本套讲义与学生作业为独立配套材料，正式发布包保持原样。仅演示合成信号，未测试真实设备或个人表现。
+项目源码 https://github.com/Jokersama2021/MyNur-DSH/commit/82f3514da2ba127083b6ba7264d407afe2550bee
+
+English · Teacher setup
+
+Share only MyNur-Student-Kit-82f3514d.zip. Unzip it into a new folder and open 00-Open.html. The Chinese game controls are identified in the English worksheet. No sign-in or device is needed. These are simulated signals.
+
+Before showing your screen, open Start-Teacher.html, choose English and select Present questions. The five questions have no answer key. Use the left and right arrows to navigate. Press B to blank the screen, then B again to resume. Without JavaScript, scroll through the questions or use Questions-en.pdf. Questions-zh.pdf contains the same prompts in Chinese.
+
+In pairs, keep one worksheet tab open and switch back to it after each activity. Save all pages to PDF before closing. For paper copies, use the blank Student-Worksheet.pdf. Turn off browser print headers and footers to hide local paths.
+
+Keep the handout and illustrated guide for preparation. The first page of the handout shows results. Page 10 gives the 83% example and page 11 has lesson answers. Let students predict before showing them.
+
+The first lesson challenge uses five stars. For the two six-star games, use 综合演示 (mixed signal) in both. Import each file separately in Lab.html to check its finish time. In Replay.html, compare steps 7 and 14. Replay steps are half-seconds on a different signal.
+
+Optional developer tools are listed in 教师入口 under 04 and 05. Use 04 for a new example or a standalone game file. Use 05 to check an existing project without changing it. Keep full paths on your own machine.

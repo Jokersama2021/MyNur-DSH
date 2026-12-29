@@ -1,0 +1,5 @@
+*.pdf binary
+*.html text eol=lf
+*.txt text eol=lf
+# Generated guide contains seven full-size inline screenshots.
+Teacher/Guide.html -diff

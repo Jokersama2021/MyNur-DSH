@@ -1,0 +1,237 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-XIrQ5Mxug1WIZe33kbGmTM5w5PHhXYIjr7dMPP7UaJI='; script-src 'sha256-bMqMllmeRFTBQrXBOqYttbYzgaSdOJ07Gb1MgqgVKMw='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><title>MyNur · 课堂提问</title><style>*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#fffaf0;--dim:#b8d7d3;--accent:#ffda8e;--line:#356369;--sea:#072b36;--pad:clamp(18px,4.8vw,96px);font:500 16px/1.5 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;background:var(--sea);color:var(--ink);font-variant-numeric:tabular-nums}
+body{margin:0}body:has(dialog[open]){overflow:hidden}
+a,button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border:0;background:transparent;touch-action:manipulation;text-decoration:none;padding:0}
+:focus-visible{outline:3px solid #fff;outline-offset:5px;box-shadow:0 0 0 5px #05232d}
+svg{display:block;flex:none}h1,h2,p{margin:0}h1{font:700 1.65rem/1 Georgia,serif;display:flex;align-items:center;gap:.24em}
+h1 svg{width:1.14em}
+header,nav,.cluster,.prev,.next,.utility,.meta,.kicker,.signal,.footer-topic{display:flex;align-items:center}
+header,nav{justify-content:space-between;gap:16px}
+header{border-bottom:1px solid var(--line);padding-block:clamp(10px,1.8vh,22px)}
+.shell{width:min(100% - var(--pad)*2,1620px);margin-inline:auto}
+.ready .shell{min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+.cluster{gap:clamp(8px,1.3vw,24px)}.tag{color:var(--dim);border-left:1px solid var(--line);padding-left:clamp(10px,1.3vw,24px);font-size:clamp(.85rem,1.21vw,1.26rem)}
+.utility{min-height:44px;min-width:44px;justify-content:center;gap:.42rem;padding:7px 12px;font-size:clamp(.94rem,1.2vw,1.22rem);border-radius:9px}
+.utility svg{width:1.22em;height:1.22em}.utility:hover,.dot:hover{background:#164650}
+#locale,.prev{border:1px solid #61898a}#locale{font-weight:650}
+#en,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);top:0;left:0}
+[hidden],html:not(.ready) .js,html.ready .nojs,html[lang="zh-CN"] [lang="en"],html[lang="en"] [lang="zh-CN"]{display:none!important}
+#backEn,.nojs a[href="#zh"]{display:none}
+html:not(.ready):has(#en:target) :is(#backEn,.nojs a[href="#zh"]){display:flex}
+html:not(.ready):has(#en:target) :is(#back,.nojs a[href="#en"]),html:not(.ready):has(#en:target) [lang="zh-CN"]{display:none!important}
+html:not(.ready):has(#en:target) [lang="en"]{display:inline!important}
+main{flex:1;display:grid;align-content:center}
+section{display:grid;grid-template-columns:minmax(0,1.34fr) minmax(0,1fr);gap:clamp(30px,5vw,110px);align-items:center;padding-block:clamp(28px,6vh,98px);break-inside:avoid}
+html:not(.ready) section+section{border-top:1px solid var(--line)}
+.kicker{gap:.72em;color:#a4e3d6;font-size:clamp(1rem,1.7vw,1.9rem);font-weight:650;line-height:1.25}
+.kicker b{font:700 1em/1.03 ui-monospace,Consolas,monospace;color:var(--accent);letter-spacing:.04em}
+.kicker:before{width:1.85em;height:.15em;content:"";background:currentColor}
+h2{font-size:clamp(2.05rem,min(4.48vw,8.9vh),5.35rem);line-height:1.25;letter-spacing:-.019em;text-wrap:balance;margin:.5em 0 .46em}
+html[lang=en] h2{font-size:clamp(2rem,min(4.06vw,8.65vh),5rem);line-height:1.09;letter-spacing:-.032em}
+h2 em{font-style:normal;color:var(--accent);white-space:nowrap}
+.body{max-width:28em;font-size:clamp(1.14rem,min(2.05vw,3.8vh),2.2rem);line-height:1.65;color:#d2e5e2;text-wrap:pretty}
+html[lang=en] .body{line-height:1.45}
+.nowrap{white-space:nowrap}
+.meta{gap:.58em;color:var(--dim);font-size:clamp(.95rem,1.28vw,1.45rem);margin-top:clamp(18px,3.9vh,50px);overflow-wrap:anywhere}
+.meta svg{width:1.35em;height:1.35em;color:#9ad9cd}
+figure{display:flex;align-items:center;justify-content:center;margin:0;min-width:0;position:relative;min-height:12em;isolation:isolate}
+figure svg{width:100%;max-height:54vh;overflow:visible}
+figure:before{content:"";position:absolute;inset:-6% 0;background:radial-gradient(ellipse closest-side,rgba(52,162,155,.18),transparent);z-index:-1}
+svg text{font-family:"Segoe UI","Microsoft YaHei UI",Arial,sans-serif;font-variant-numeric:tabular-nums;text-anchor:middle;fill:var(--ink);font-weight:700}
+.stars{fill:transparent;stroke:var(--accent);stroke-width:2.5}
+.guide{stroke:#588b8f;stroke-width:2;fill:none}.aqua{stroke:#8ce0ce;fill:none;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.gold{stroke:var(--accent);fill:none;stroke-width:5;stroke-linecap:round}
+svg .hot{fill:var(--accent)}svg .muted{fill:var(--dim);font-weight:550}
+nav{padding-block:clamp(12px,2.3vh,30px);border-top:1px solid var(--line)}
+.footer-topic{gap:14px;color:var(--dim);font-size:clamp(.94rem,1.24vw,1.3rem)}
+.count{font-family:ui-monospace,Consolas,monospace;color:var(--ink);white-space:nowrap;font-size:1.14em;letter-spacing:.03em}
+.prev,.next{border-radius:12px;min-height:52px;gap:.6em;justify-content:center;min-width:clamp(110px,10vw,186px);padding:10px 18px;font-size:clamp(1.06rem,1.44vw,1.65rem);font-weight:680}
+.next{color:#0b3038;background:var(--accent);border:1px solid transparent}
+.prev:hover:not(:disabled){background:#164650}.next:hover:not(:disabled){background:#ffe5ac}
+button:disabled{cursor:default;opacity:.53}
+.move{display:flex;gap:12px;align-items:center}
+.move svg{height:1.22em;width:1.22em}
+#steps{display:flex;align-items:center}.dot{width:clamp(44px,3.45vw,65px);height:46px;display:grid;place-items:center;border-radius:12px;font:600 clamp(1rem,1.4vw,1.34rem)/1 ui-monospace,Consolas,monospace;color:var(--dim)}
+.dot[aria-current]{color:var(--accent);border-bottom:3px solid currentColor;border-radius:2px;margin-bottom:-3px}
+dialog{max-width:none;max-height:none;inset:0;margin:0;width:100%;height:100%;padding:0;outline:none;background:#000;color:#899594;border:none}
+dialog::backdrop{background:#000}
+#restore{width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center;padding:20px;font-size:1rem}
+#restore:focus-visible{box-shadow:none;outline-offset:-6px;outline:2px solid #667672}
+#status{color:var(--accent);text-align:right}
+@media(max-width:1070px){.wide{display:none}.tag{font-size:1rem}.utility{padding-inline:9px}.prev,.next{padding-inline:14px}.move{gap:9px}section{gap:28px;grid-template-columns:minmax(0,1.23fr) minmax(0,1fr)}}
+@media(max-width:780px){.tag{display:none}.shell{width:calc(100% - 40px)}.utility{padding-inline:7px}.cluster{gap:6px}.footer-topic{gap:8px}nav{gap:8px}.dot{width:41px}h1{font-size:1.45rem}.prev,.next{min-height:46px;min-width:90px;gap:6px;padding-inline:10px}.utility svg{width:22px;height:22px}}
+@media(max-width:680px){.button-text{display:none}header{gap:6px}.prev,.next{min-width:48px}.utility{min-width:42px}.cluster{gap:5px}#locale{padding-inline:10px}nav{gap:8px}.count{font-size:1rem}section{padding-block:24px;gap:14px}h2,html[lang=en] h2{font-size:clamp(1.55rem,4.8vw,2rem)}.body{font-size:1.05rem}.meta{margin-top:12px}.kicker{font-size:.97rem}}
+@media(max-width:550px),(max-width:780px) and (min-aspect-ratio:0/1) and (orientation:portrait){.shell{width:calc(100% - 32px)}.cluster{gap:3px}section{grid-template-columns:minmax(0,1fr);gap:12px;padding-block:22px}figure{min-height:0}figure svg{height:min(30vh,64vw);width:100%}h2,html[lang=en] h2{font-size:clamp(1.8rem,7.8vw,3.15rem)}.body{font-size:clamp(1.08rem,4.8vw,1.38rem)}.meta{font-size:.92rem}.dot{width:36px;height:44px}nav{padding-block:10px}.move{gap:7px}.footer-topic{display:none}header{padding-block:8px}.utility{padding:6px;min-width:39px}.kicker{font-size:1rem}}
+@media(max-width:380px){h1{font-size:1.25rem}.cluster{gap:0}#locale{padding-inline:6px;font-size:.9rem}.shell{width:calc(100% - 24px)}.dot{width:33px}.prev,.next{min-width:44px;min-height:44px}.move{gap:6px}nav{gap:3px}}
+@media(max-width:355px){h1 svg{display:none}.utility{min-width:38px}.shell{width:calc(100% - 20px)}}
+@media(max-height:515px) and (orientation:landscape){.shell{width:calc(100% - 42px)}header,nav{padding-block:5px}.utility{min-height:39px;padding-block:5px}.prev,.next{min-height:40px;padding-block:6px}.dot{height:40px}section{padding-block:14px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}figure svg{height:52vh}figure{min-height:0}.meta{margin-top:9px;font-size:.87rem}.kicker{font-size:.87rem}.body{font-size:1.02rem;line-height:1.4}h2,html[lang=en] h2{font-size:clamp(1.35rem,4vw,2.2rem);margin:.34em 0}.wide{display:none}.tag{font-size:.9rem}}
+@media screen and (min-width:1024px){
+ html[lang="zh-CN"] #q1{text-wrap:wrap}
+ html[lang="zh-CN"] #q4{text-wrap:wrap;max-width:9.3em}
+}
+@media screen and (max-width:380px) and (max-height:640px) and (orientation:portrait){
+ section{padding-block:10px;gap:8px}
+ h2,html[lang=en] h2{font-size:1.55rem;margin:.35em 0}
+ .body{font-size:1rem;line-height:1.45}
+ figure svg{height:26vh}
+}
+@media screen and (max-width:640px) and (max-height:360px) and (orientation:landscape){
+ section{padding-block:6px;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+ h2,html[lang=en] h2{font-size:1.3rem;margin:.25em 0}
+ .body{font-size:1rem;line-height:1.3}
+}
+@media(forced-colors:active){:root{--line:CanvasText;--ink:CanvasText;--accent:CanvasText;--dim:CanvasText}svg text,svg .hot,svg .muted{fill:CanvasText}.stars,.guide,.gold,.aqua{stroke:CanvasText}button,.utility{border:1px solid ButtonText}.dot[aria-current]{border:3px solid Highlight}:focus-visible{outline:3px solid Highlight}dialog,#restore{forced-color-adjust:none;background:#000;color:#aaa}}
+@page{size:A4 landscape;margin:14mm}
+@media print{
+ :root{color-scheme:light;--sea:white;--ink:#062d36;--line:#53787c;--dim:#214453;--accent:#91410c;color:#072b36;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body{overflow:visible!important}.shell,.ready .shell,main{display:block;width:100%;min-height:0}
+ header,nav,.js,dialog,#status,#notice,.nojs{display:none!important}
+ main section,main section[hidden]{display:grid!important;break-after:page;break-inside:avoid;height:171mm;grid-template-columns:1.28fr 1fr;gap:10mm;padding:0}
+ main section:last-of-type{break-after:auto}
+ h2,html[lang=en] h2{font-size:29pt;line-height:1.16}.body,.kicker,.meta,.meta svg{color:#164251}.body{font-size:16pt}.kicker{font-size:15pt}.meta{font-size:13pt}
+ figure:before{display:none}figure svg{max-height:110mm;height:auto}.aqua{stroke:#11655f}.guide{stroke:#638186}
+}</style></head><body><div id="en"></div>
+<div class="shell"><header><div class="cluster"><h1><svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 26V10l7 11 7-11 7 11 7-11v16"/><circle cx="18" cy="26" r="2.5"/></svg>MyNur</h1><span class="tag"><span lang="zh-CN">课堂提问 · 合成信号</span><span lang="en">Class questions · Simulated signals</span></span></div>
+<div class="cluster"><a class="utility" id="back" aria-label="教师入口" href="Start-Teacher.html"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 2 12l7 7M2 12h14a5 5 0 0 0 5-5V5"/></svg><span class="button-text"><span lang="zh-CN">教师入口</span><span lang="en">Teacher desk</span></span></a><a class="utility nojs" id="backEn" href="Start-Teacher.html#en" aria-label="Back to the teacher desk"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 2 12l7 7M2 12h14a5 5 0 0 0 5-5V5"/></svg><span class="button-text">Teacher desk</span></a>
+<button class="utility js" id="pause" aria-keyshortcuts="b"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM6.5 7.5h11v9h-11z"/></svg><span class="wide"><span lang="zh-CN">黑屏</span><span lang="en">Blank</span></span></button>
+<button class="utility js" id="full"><span id="expand"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m0 6v5h5M15 4h5v5m0 6v5h-5"/></svg></span><span id="collapse" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4m0 6h5v5M15 4v5h5m0 6h-5v5"/></svg></span></button>
+<button class="utility js" id="locale"><span lang="zh-CN">English</span><span lang="en">中文</span></button><div class="nojs"><a class="utility" href="#en">English</a><a class="utility" href="#zh">中文</a></div></div></header>
+<p id="status" role="status"></p><main id="deck"><section aria-labelledby="q0"><div><p class="kicker"><b>01</b><span lang="zh-CN">体验课 · 第一题</span><span lang="en">Lesson · Question 1</span></p><h2 id="q0"><span lang="zh-CN">从 <em>85%</em> 出发，<span class="nowrap">只调一格，</span>选减还是加？</span><span lang="en">Start at <em>85%</em>. One move. Lower it or raise it?</span></h2><p class="body"><span lang="zh-CN">目标是集齐五颗星。先写下选择，再和同桌说说理由。</span><span lang="en">You need five stars. Write down your choice, then tell your partner why.</span></p><p class="meta"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8m-4 -4v4"/></svg><span lang="zh-CN">在体验课里验证 · 00-Start.html</span><span lang="en">Test your idea in 00-Start.html</span></p></div><figure aria-hidden="true"><svg viewBox="0 0 470 340" focusable="false"><g class="guide"><path transform="rotate(-110 235 215)" d="M235 37v22"/><path transform="rotate(-100 235 215)" d="M235 37v7"/><path transform="rotate(-90 235 215)" d="M235 37v12"/><path transform="rotate(-80 235 215)" d="M235 37v7"/><path transform="rotate(-70 235 215)" d="M235 37v12"/><path transform="rotate(-60 235 215)" d="M235 37v7"/><path transform="rotate(-50 235 215)" d="M235 37v12"/><path transform="rotate(-40 235 215)" d="M235 37v7"/><path transform="rotate(-30 235 215)" d="M235 37v12"/><path transform="rotate(-20 235 215)" d="M235 37v7"/><path transform="rotate(-10 235 215)" d="M235 37v12"/><path transform="rotate(0 235 215)" d="M235 37v22"/><path transform="rotate(10 235 215)" d="M235 37v12"/><path transform="rotate(20 235 215)" d="M235 37v7"/><path transform="rotate(30 235 215)" d="M235 37v12"/><path transform="rotate(40 235 215)" d="M235 37v7"/><path transform="rotate(50 235 215)" d="M235 37v12"/><path transform="rotate(60 235 215)" d="M235 37v7"/><path transform="rotate(70 235 215)" d="M235 37v12"/><path transform="rotate(80 235 215)" d="M235 37v7"/><path transform="rotate(90 235 215)" d="M235 37v12"/><path transform="rotate(100 235 215)" d="M235 37v7"/><path transform="rotate(110 235 215)" d="M235 37v22"/><path d="M84 270A161 161 0 1 1 386 270" stroke-dasharray="3 6" /><path d="M72 293H398"/></g><path class="gold" d="M235 37v25"/><text x="235" y="205" font-size="86" class="hot">85%</text><g class="aqua"><path d="M59 229h46m260 0h46m-23 -23v46"/></g><g class="stars"><path transform="translate(157,254) scale(0.88)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(196,254) scale(0.88)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(235,254) scale(0.88)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(274,254) scale(0.88)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(313,254) scale(0.88)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/></g></svg></figure></section>
+<section aria-labelledby="q1"><div><p class="kicker"><b>02</b><span lang="zh-CN">体验课 · 第二题</span><span lang="en">Lesson · Question 2</span></p><h2 id="q1"><span lang="zh-CN">最迟<em>第 22 秒</em>集齐<span class="nowrap">五星，</span>门槛最高设多少？</span><span lang="en">Five stars by <em>second 22</em>. How high can you set the threshold?</span></h2><p class="body"><span lang="zh-CN">只填整数。去体验课的信号图上找五个可能得星的时刻。</span><span lang="en">Use a whole percentage. Find five possible scoring times on the lesson graph.</span></p><p class="meta"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8m-4 -4v4"/></svg><span lang="zh-CN">体验课 → 挑战更早通关</span><span lang="en">In the lesson, choose <span class="nowrap">挑战更早通关</span>.</span></p></div><figure aria-hidden="true"><svg viewBox="0 0 470 340" focusable="false"><g class="guide"><circle cx="235" cy="173" r="148"/><circle cx="235" cy="173" r="136"/><path transform="rotate(0 235 173)" d="M235 43v18"/><path transform="rotate(30 235 173)" d="M235 43v10"/><path transform="rotate(60 235 173)" d="M235 43v10"/><path transform="rotate(90 235 173)" d="M235 43v18"/><path transform="rotate(120 235 173)" d="M235 43v10"/><path transform="rotate(150 235 173)" d="M235 43v10"/><path transform="rotate(180 235 173)" d="M235 43v18"/><path transform="rotate(210 235 173)" d="M235 43v10"/><path transform="rotate(240 235 173)" d="M235 43v10"/><path transform="rotate(270 235 173)" d="M235 43v18"/><path transform="rotate(300 235 173)" d="M235 43v10"/><path transform="rotate(330 235 173)" d="M235 43v10"/></g><path class="aqua" d="M235 25a148 148 0 0 1 110 247"/><circle cx="345" cy="272" r="8" class="hot"/><text x="235" y="186" font-size="88" class="hot">22<tspan font-size="42"> s</tspan></text><g class="stars"><path transform="translate(161,233) scale(0.85)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(198,233) scale(0.85)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(235,233) scale(0.85)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(272,233) scale(0.85)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(309,233) scale(0.85)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/></g></svg></figure></section>
+<section aria-labelledby="q2"><div><p class="kicker"><b>03</b><span lang="zh-CN">体验课 · 第三题</span><span lang="en">Lesson · Question 3</span></p><h2 id="q2"><span lang="zh-CN">门槛降到 <em>0%</em>，断流的这一秒能得星吗？</span><span lang="en">At a <em>0%</em> threshold, can a dropout earn a star?</span></h2><p class="body"><span lang="zh-CN">第 15 秒，信号中断。先选“能”或“不能”，再用体验课的信号图解释。</span><span lang="en">The signal cuts out at second 15. Choose yes or no, then explain using the lesson graph.</span></p><p class="meta"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8m-4 -4v4"/></svg><span lang="zh-CN">体验课 → 最后一题</span><span lang="en">In the lesson, choose <span class="nowrap">最后一题</span>.</span></p></div><figure aria-hidden="true"><svg viewBox="0 0 470 340" focusable="false"><g class="guide"><path d="M35 85h400M35 168h400M35 251h400M89 54v222M381 54v222" stroke-dasharray="5 7"/><path d="M35 251h400"/></g><g class="aqua"><path d="M35 158h37l14 -36 23 95 24 -119 15 60h30M292 158h32l13 -40 19 66 17 -49 14 23h48"/><path d="M179 158h10M281 158h10" stroke-dasharray="1 7" opacity=".5"/></g><text x="235" y="119" font-size="62" class="hot">?</text><text x="235" y="208" font-size="31" class="muted">15 s</text></svg></figure></section>
+<section aria-labelledby="q3"><div><p class="kicker"><b>04</b><span lang="zh-CN">双人对照 · 月湾灯塔</span><span lang="en">In pairs · Moon Bay Lighthouse</span></p><h2 id="q3"><span lang="zh-CN">同一段信号，<em>83%</em> 和 <em>84%</em> 各能拿几颗星？</span><span lang="en">Same signal, <em>83%</em> or <em>84%</em>. How many stars in each game?</span></h2><p class="body"><span lang="zh-CN">目标六星。先猜，再玩两局「综合演示」。用工坊核对集齐时间，哪一秒是关键？</span><span lang="en">Aim for six stars. Predict, then play both on <span class="nowrap">综合演示</span> (mixed). Check finish times in Lab.html. Which second matters?</span></p><p class="meta"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8m-4 -4v4"/></svg><span lang="zh-CN">打开 workshop83.html 和 workshop84.html</span><span lang="en">Open workshop83.html and workshop84.html.</span></p></div><figure aria-hidden="true"><svg viewBox="0 0 470 340" focusable="false"><g class="guide"><path d="M235 48v228" stroke-dasharray="4 6"/><path d="M20 184h190M260 184h190"/></g><text x="115" y="139" font-size="74" class="hot">83%</text><text x="355" y="139" font-size="74" class="hot">84%</text><g class="stars"><path transform="translate(32.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(65.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(98.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(131.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(164.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(197.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/></g><g class="stars"><path transform="translate(272.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(305.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(338.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(371.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(404.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/><path transform="translate(437.5,231) scale(0.78)" d="M0 -13 4 -4 14 -3 7 4 8 14 0 9 -8 14 -7 4 -14 -3 -4 -4Z"/></g></svg></figure></section>
+<section aria-labelledby="q4"><div><p class="kicker"><b>05</b><span lang="zh-CN">回放 · 翻页器</span><span lang="en">Replay · Page turner</span></p><h2 id="q4"><span lang="zh-CN">断流后，信号一<span class="nowrap">恢复</span>就会<em>立刻翻页</em>吗？</span><span lang="en">When the signal returns, will the page <em>turn right away</em>?</span></h2><p class="body"><span lang="zh-CN">先猜，再用「下一步」比较第 7 步和第 14 步。每一步有没有发出新指令？</span><span lang="en">Predict first. Use <span class="nowrap">下一步</span> (next step). At steps 7 and 14, did each step send a new command?</span></p><p class="meta"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8m-4 -4v4"/></svg><span lang="zh-CN">Replay.html → 翻页器 → 中途断流</span><span lang="en">Replay.html → <span class="nowrap">翻页器</span> → <span class="nowrap">中途断流</span></span></p></div><figure aria-hidden="true"><svg viewBox="0 0 470 340" focusable="false"><g class="guide"><path d="M36 246V86q0-13 13-13h102l35 36v137q0 13-13 13H49q-13 0-13-13ZM151 73v36h35M284 246V86q0-13 13-13h102l35 36v137q0 13-13 13H297q-13 0-13-13ZM399 73v36h35"/></g><g font-size="62"><text x="111" y="179">07</text><text x="359" y="179">14</text></g><text x="235" y="168" font-size="48" class="hot">?</text><g class="aqua"><path d="M68 213h86M316 213h86"/></g><path class="gold" d="M200 194h68m-12 -12 12 12-12 12"/></svg></figure></section></main>
+<nav class="js" id="navigation"><div class="footer-topic"><span class="count" id="count">01 / 05</span><span class="wide"><span lang="zh-CN">← → 翻页　B 黑屏</span><span lang="en">← → Navigate　B Blank</span></span></div>
+<div id="steps" role="group"><button class="dot">1</button><button class="dot">2</button><button class="dot">3</button><button class="dot">4</button><button class="dot">5</button></div>
+<div class="move"><button id="prev" class="prev"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7 -7-7 7 7 7"/></svg><span class="button-text"><span lang="zh-CN">上一题</span><span lang="en">Back</span></span></button>
+<button id="next" class="next"><span class="button-text"><span lang="zh-CN">下一题</span><span lang="en">Next</span></span><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7 -7 7 7-7 7"/></svg></button></div></nav></div>
+<div class="sr" id="notice" role="status" aria-live="polite" aria-atomic="true"></div>
+<dialog id="shade"><button id="restore" type="button" autofocus><span lang="zh-CN">轻触屏幕或按 B 继续</span><span lang="en">Tap or press B to resume</span></button></dialog>
+<script>(() => {
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const root=document.documentElement, pages=[...$('deck').querySelectorAll('section')], steps=[...$('steps').querySelectorAll('button')];
+  const shade=$('shade'), prev=$('prev'), next=$('next'), full=$('full'), locale=$('locale'), pause=$('pause');
+  let index=0, en=location.hash==='#en', before=null;
+  const text=(zh,eng)=>en?eng:zh;
+  const label=(el,s)=>{el.setAttribute('aria-label',s);el.title=s};
+  function controls(){
+    const current=document.fullscreenElement;
+    label(full,current?text('退出全屏','Exit full screen'):text('进入全屏','Full screen'));
+    full.setAttribute('aria-pressed',String(!!current));
+    $('expand').hidden=!!current;
+    $('collapse').hidden=!current;
+  }
+  function draw(n,nav=false){
+    const old=index;
+    index=Math.max(0,Math.min(pages.length-1,n));
+    pages.forEach((page,i)=>{
+      page.hidden=i!==index;
+      const s=steps[i], title=page.querySelector('h2 [lang="'+(en?'en':'zh-CN')+'"]').textContent;
+      if(i===index)s.setAttribute('aria-current','step');else s.removeAttribute('aria-current');
+      label(s,(i+1)+'. '+title);
+      if(i===index)$('notice').textContent=text('第 '+(i+1)+' 题，','Question '+(i+1)+'. ')+title;
+    });
+    $('count').textContent='0'+(index+1)+' / 05';
+    const edge=(index===0&&document.activeElement===prev)||(index===pages.length-1&&document.activeElement===next);
+    prev.disabled=index===0;next.disabled=index===pages.length-1;
+    if(edge)steps[index].focus({preventScroll:true});
+    if(nav&&index!==old&&window.scrollY>0)window.scrollTo(0,0);
+    $('status').textContent='';
+  }
+  function switchLang(){
+    root.lang=en?'en':'zh-CN';
+    document.title=text('MyNur · 课堂提问','MyNur · Class questions');
+    $('back').href='Start-Teacher.html'+(en?'#en':'');
+    label($('back'),text('返回教师入口，含教师材料','Back to the teacher desk'));
+    label(pause,text('暂时黑屏 (B)','Blank screen (B)'));
+    label(prev,text('上一题','Previous question'));label(next,text('下一题','Next question'));
+    label($('steps'),text('选择问题','Choose a question'));
+    label($('navigation'),text('题目导航','Question controls'));
+    label(shade,text('已黑屏','Blank screen'));
+    controls();draw(index);
+  }
+  function closeShade(){
+    if(!shade.open)return;
+    shade.close();
+    if(before&&before!==document.body&&before.isConnected&&before.focus)before.focus({preventScroll:true});
+    before=null;
+  }
+  function blank(){
+    if(shade.open){closeShade();return}
+    before=document.activeElement;
+    shade.showModal();
+  }
+  // Reuse only the adjacent entry for this exact local desk. Keep the link for other cases.
+  function returnToDesk(e){
+    if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||location.protocol!=='file:')return;
+    const nav=window.navigation;
+    if(!nav?.currentEntry||!nav.canGoBack||typeof nav.traverseTo!=='function')return;
+    const prev=nav.entries()[nav.currentEntry.index-1];
+    if(!prev?.url||!prev.key)return;
+    const desk=new URL('Start-Teacher.html',location.href).href;
+    const allowed=en?[desk+'#en']:[desk,desk+'#zh'];
+    if(!allowed.includes(prev.url))return;
+    let result;
+    try{result=nav.traverseTo(prev.key)}catch{return}
+    e.preventDefault();
+    // A cancellation must not trigger another navigation. A fresh click can use the link.
+    Promise.all([result.committed,result.finished]).catch(()=>{
+      $('back').removeEventListener('click',returnToDesk);
+      $('status').textContent=text('仍在本页。如需返回，请再点教师入口。','Still here. Select Teacher desk again to return.');
+    });
+  }
+  $('back').addEventListener('click',returnToDesk);
+  locale.addEventListener('click',()=>{
+    en=!en;
+    try{history.replaceState(history.state,'',location.pathname?location.href.split('#')[0]+(en?'#en':'#zh'):'#zh')}catch{}
+    switchLang();
+  });
+  window.addEventListener('hashchange',()=>{en=location.hash==='#en';switchLang()});
+  prev.addEventListener('click',()=>draw(index-1,true));
+  next.addEventListener('click',()=>draw(index+1,true));
+  steps.forEach((el,i)=>el.addEventListener('click',()=>draw(i,true)));
+  if(typeof shade.showModal!=='function')pause.hidden=true;
+  // A double click should not land on the content beneath a newly opened or dismissed curtain.
+  let lastTap=null;
+  function guard(e){
+    if(e.type==='click'&&!e.detail)return;
+    if(lastTap&&e.timeStamp-lastTap.t<450&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<14){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if(e.type==='click'&&(pause.contains(e.target)||$('restore').contains(e.target))){
+      lastTap={t:e.timeStamp,x:e.clientX,y:e.clientY};
+    }
+  }
+  document.addEventListener('pointerdown',guard,true);
+  document.addEventListener('click',guard,true);
+  pause.addEventListener('click',blank);
+  $('restore').addEventListener('click',closeShade);
+  shade.addEventListener('cancel',e=>{e.preventDefault();closeShade()});
+  if(!document.fullscreenEnabled||!root.requestFullscreen)full.hidden=true;
+  full.addEventListener('click',async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else await root.requestFullscreen();
+    }catch{$('status').textContent=text('此窗口不支持全屏，可以继续翻页。','Full screen is unavailable. You can still change slides.')}
+  });
+  document.addEventListener('fullscreenchange',()=>{$('status').textContent='';controls()});
+  document.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    const k=e.key, blackout=k==='b'||k==='B', button=e.target.closest&&e.target.closest('button,a');
+    if(e.repeat&&(k==='Enter'||k===' '||blackout)){e.preventDefault();return}
+    if(shade.open){
+      if(k==='Escape'||blackout){e.preventDefault();closeShade()}
+      return;
+    }
+    if(blackout&&!pause.hidden){e.preventDefault();blank();return}
+    if(k===' '&&button)return;
+    const jumps={'ArrowRight':index+1,'ArrowLeft':index-1,'PageUp':index-1,'PageDown':index+1,'Home':0,'End':pages.length-1,' ':index+1};
+    if(Object.prototype.hasOwnProperty.call(jumps,k)){e.preventDefault();if(!e.repeat)draw(jumps[k],true)}
+  });
+  switchLang();root.classList.add('ready');
+})();</script></body></html>
