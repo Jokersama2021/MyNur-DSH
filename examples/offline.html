@@ -51,13 +51,21 @@ h1 { font-size:clamp(2rem,3.6vw,2.74rem);letter-spacing:.018em;line-height:1.25;
 .tiles .pict .ic { width:29px;height:29px }
 .tiles a>svg,.links a>svg { color:var(--accent) }
 h2 { font-size:1.2rem;line-height:1.4 }
-.try { display:grid;grid-template-columns:1fr 1.2fr;align-items:center;gap:clamp(25px,6vw,90px);padding:28px 14px }
+.try { display:grid;grid-template-columns:1fr 1.2fr;align-items:center;column-gap:clamp(25px,6vw,90px);padding:28px 14px }
+.try .outcome { grid-column:2;grid-row:1;align-self:start }
+.try figure { grid-column:2;grid-row:2/5;align-self:start }
+.try>:first-child { grid-row:1/3;align-self:end }
+.try .levels { grid-row:3;align-self:start }
+.try #takeTrial { grid-row:4;justify-self:start }
 .try .explain { color:var(--muted);font-size:.93rem;margin:6px 0 12px }
 .levels { display:flex;gap:9px;flex-wrap:wrap }
 .levels button { min-height:44px;padding:9px 16px;font-weight:650;color:var(--accent);background:var(--surface);border:1px solid var(--line);border-radius:10px }
 .levels button[aria-pressed=true] { background:var(--accent);border-color:var(--accent);color:var(--surface) }
 .levels button[aria-pressed=true]::before { content:"✓";margin-right:7px }
 .levels button:hover { border-color:var(--accent) }
+#takeTrial { display:inline-flex;max-width:100%;gap:8px;align-items:center;min-height:44px;
+  margin-top:4px;color:var(--accent);font-size:.94rem;font-weight:650;text-underline-offset:4px }
+#takeTrial .ic { flex:none;width:18px }
 .outcome { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap }
 .outcome b { font-size:1.08rem;text-wrap:balance }
 .stars { display:flex;gap:4px;color:#a96306 }
@@ -115,7 +123,7 @@ p,li,small,code { overflow-wrap:anywhere }
   .harbour { width:94% }
   .scene::before { background:linear-gradient(90deg,#072f3a,#072f3aed 21%,#072f3a00 80%) }
   .scene p { max-width:19em }
-  .try { gap:27px }
+  .try { column-gap:27px }
   .status { display:none }
   .tiles a { gap:12px;padding:10px 5px }
   .tiles .pict { width:44px;height:44px;border-radius:13px }
@@ -137,10 +145,16 @@ p,li,small,code { overflow-wrap:anywhere }
   .scene h1 { font-size:clamp(1.5rem,5.8vw,2rem);margin-top:7px }
   .scene p { max-width:23em;font-size:.9rem }
   .cta { margin-top:17px;min-height:44px;font-size:.94rem;padding:10px 16px }
-  .tiles { grid-template-columns:1fr;gap:5px;padding:13px 0 16px }
-  .tiles a { padding:10px 3px }
+  .tiles { grid-template-columns:1fr;gap:3px;padding:10px 0 12px }
+  .tiles a { padding:9px 3px }
   .tiles strong { font-size:1.06rem }
-  .try { grid-template-columns:1fr;gap:15px;padding:24px 4px }
+  .try { grid-template-columns:minmax(0,1fr);gap:10px;padding:16px 4px 22px }
+  .try>:first-child,.try .outcome,.try .levels,.try figure,.try #takeTrial { grid-area:auto }
+  .try .explain { margin-bottom:0 }
+  .try .outcome { gap:4px 10px }
+  .try .stars { gap:2px }
+  .try .stars svg { width:17px;height:17px }
+  .try .bars { margin-top:0 }
   .bars { gap:2px }
   .links li { grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:13px 0 }
   .links span { grid-column:1;grid-row:2 }
@@ -248,20 +262,21 @@ p,li,small,code { overflow-wrap:anywhere }
   </div>
   <section class="try" hidden aria-labelledby="tryTitle">
     <div>
-      <h2 id="tryTitle">再加一颗星，还能通关吗？</h2>
-      <p class="explain">目标 6 星。用 36 秒合成信号试试不同门槛。</p>
-      <div class="levels" role="group" aria-label="选择得星门槛">
-        <button type="button" aria-pressed="false">81%</button>
-        <button type="button" aria-pressed="false">83%</button>
-        <button type="button" aria-pressed="true">84%</button>
-      </div>
+      <h2 id="tryTitle">哪档门槛能点亮第六颗星？</h2>
+      <p class="explain">目标 6 星。选个门槛，看 36 秒内能否集齐。</p>
+    </div>
+    <div class="outcome"><b role="status" aria-atomic="true" id="answer" aria-describedby="sample"></b><div class="stars" aria-hidden="true"></div></div>
+    <div class="levels" role="group" aria-label="选择得星门槛">
+      <button type="button" aria-pressed="false">81%</button>
+      <button type="button" aria-pressed="false">83%</button>
+      <button type="button" aria-pressed="true">84%</button>
     </div>
     <figure>
-      <div class="outcome"><b role="status" aria-atomic="true" id="answer" aria-describedby="sample"></b><div class="stars" aria-hidden="true"></div></div>
       <div class="bars" aria-hidden="true"></div>
       <p id="sample"></p>
       <figcaption>每柱 1 秒，虚线是门槛，短横表示无分数。圆点只标到第 6 星。试算不改作品。</figcaption>
     </figure>
+    <a id="takeTrial" href="Classroom/Lab.html?warmup=84"><span>把 84% 和 6 星带到工坊</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
   </section>
 </section>
 <section id="teach" class="sheet" aria-labelledby="classes">
@@ -279,7 +294,7 @@ p,li,small,code { overflow-wrap:anywhere }
   </ul>
   <details><summary>学生说网页打不开，或者找不到刚改的游戏</summary>
     <p>点链接后若文件不存在，请后退，完整解压原来的 ZIP，再打开入口。上课和改作请发完整 ZIP。工坊下载的游戏 HTML 可以单独试玩。</p>
-    <p>工坊有两份独立的草稿，每次只下载正在编辑的那一款。离开前分别确认下载完成。「已改」表示设置与起点有变化，下载后也会保留。继续创作时，在工坊点「打开作品」，选择保存的游戏 HTML。</p>
+    <p>工坊有两份独立的草稿，每次只下载正在编辑的那一款。离开前分别确认下载完成。「已改」表示设置与起点有变化，下载后也会保留。继续创作时，在工坊点「打开作品」，选择保存的游戏 HTML。窄屏上按钮简写为「打开」和「下载」。可在「核对下载」查看本页两份草稿的最近请求。</p>
   </details>
 </section>
 <section id="tools" class="sheet" aria-labelledby="toolsTitle">
@@ -309,7 +324,7 @@ p,li,small,code { overflow-wrap:anywhere }
   <details><summary>手里只有从工坊下载的 HTML</summary>
     <p>完整解压 Connect 包，在含 <code>connect.py</code> 的目录打开 PowerShell。把引号内的整段文字换成游戏 HTML 的完整本地路径，保留引号。请核对文件名，避免使用 <code>..</code>。此命令只做离线核对。</p>
     <pre id="inspect" data-copy="复制命令，需换路径">python -B connect.py --inspect ".\我的游戏.html"</pre>
-    <p>要改规则，回到工坊点「打开作品」。不必把文件名当成项目短名。请保留原件，不要直接运行来源不明的文件。</p>
+    <p>要改规则，回到工坊点「打开作品」（窄屏为「打开」）。不必把文件名当成项目短名。请保留原件，不要直接运行来源不明的文件。</p>
   </details>
 </section>
 </main>
@@ -339,10 +354,6 @@ for(const tab of tabs)tab.addEventListener('click',ev=>{
     window.scrollTo(0,0);
   }
 });
-window.addEventListener('hashchange',()=>{
-  selectPage();
-  window.scrollTo(0,0);
-});
 const values=__SCORES__;
 const row=document.querySelector('.bars');
 const stars=document.querySelector('.stars');
@@ -364,6 +375,9 @@ if(window.ResizeObserver)new ResizeObserver(alignSample).observe(row);
 function tryLevel(button){
   if(button.getAttribute('aria-pressed')==='true'&&answer.textContent)return;
   const level=parseInt(button.textContent,10);
+  const carry=document.getElementById('takeTrial');
+  carry.href='Classroom/Lab.html?warmup='+level;
+  carry.querySelector('span').textContent='把 '+level+'% 和 6 星带到工坊';
   let count=0, end=null, nearest=null;
   for(const el of levels)el.setAttribute('aria-pressed',String(el===button));
   values.forEach((value,index)=>{
@@ -384,7 +398,7 @@ function tryLevel(button){
   Array.from(stars.children).forEach((el,i)=>el.classList.toggle('lit',i<count));
   answer.textContent=level+'% · '+(end===null?'最多 '+count+' 星，还差 '+(6-count)+' 星':'第 '+end+' 秒集齐 6 星');
 }
-for(const b of levels)b.addEventListener('click',()=>tryLevel(b));
+for(const b of levels)b.addEventListener('click',()=>{tryLevel(b);remember();});
 tryLevel(levels[2]);
 document.querySelector('.try').hidden=false;
 // The page works from file:// even when clipboard access is unavailable.
@@ -446,6 +460,79 @@ for (const sample of document.querySelectorAll('#tools pre')) {
     }
   });
 }
+// Mark direct, same-tab workshop and replay visits only. History state also
+// stores the home page position, independently of the Navigation API marker.
+if(globalThis.navigation?.updateCurrentEntry && location.protocol==='file:'){
+  const exits=[...document.querySelectorAll('.tiles a, #takeTrial')];
+  navigation.addEventListener('navigate',event=>{
+    if(event.navigationType!=='push'||event.destination.sameDocument)return;
+    const link=event.sourceElement;
+    const target=event.userInitiated&&exits.includes(link)&&!link.target?link.getAttribute('href'):null;
+    try { navigation.updateCurrentEntry({state:{mynurHome:target}}); } catch {}
+  });
+}
+// Restore disclosure state and keyboard position. Leave scroll restoration to the browser.
+const sections=[...document.querySelectorAll('details')];
+const controls=[...document.querySelectorAll('a,button,summary')];
+// A hash traversal can leave the old navigation link focused outside the viewport.
+let previousFocus, focusTimer;
+function remember(freshVisit=false) {
+  clearTimeout(focusTimer);
+  const tab=tabs.findIndex(el=>el.hasAttribute('aria-current'));
+  if(!document.hasFocus()||document.activeElement?.closest('[hidden]')||tabs[tab]?.hash!==(location.hash||'#play'))return;
+  const entry={tab,open:sections.map(el=>el.open),focus:controls.indexOf(document.activeElement),
+    level:levels.findIndex(el=>el.getAttribute('aria-pressed')==='true')};
+  try {
+    if(freshVisit===true||JSON.stringify(history.state?.start)!==JSON.stringify(entry)){
+      history.replaceState({start:entry},'');
+    }
+  } catch {}
+}
+function restore() {
+  let entry;
+  try { entry=history.state?.start; } catch {}
+  if(!Number.isInteger(entry?.tab)||!tabs[entry.tab]?.hasAttribute('aria-current')||
+     !Array.isArray(entry.open)||entry.open.length!==sections.length||
+     !entry.open.every(value=>typeof value==='boolean'))return false;
+  sections.forEach((el,i)=>{ if(el.open!==entry.open[i])el.open=entry.open[i]; });
+  if(Number.isInteger(entry.level)&&levels[entry.level])tryLevel(levels[entry.level]);
+  const target=Number.isInteger(entry.focus)&&controls[entry.focus];
+  if(document.hasFocus()&&target&&target.getClientRects().length&&
+     (document.activeElement===document.body||document.activeElement===previousFocus))target.focus({preventScroll:true});
+  return true;
+}
+restore();
+// Holding Tab can exhaust Chromium's navigation quota. Save the last stop,
+// flushing immediately when a link takes the reader away.
+document.addEventListener('focusin',()=>{
+  clearTimeout(focusTimer);
+  focusTimer=setTimeout(remember,150);
+});
+document.addEventListener('click',event=>{
+  const link=event.target.closest('a[href]');
+  if(!link)return;
+  // On a restored file: page, refresh only the user's outgoing entry before
+  // Navigation marks the visit. Never manufacture a marker on Forward.
+  const direct=event.isTrusted&&!event.defaultPrevented&&!event.ctrlKey&&!event.metaKey&&
+    !event.shiftKey&&!event.altKey&&!link.target&&link.matches('.tiles a, #takeTrial');
+  remember(direct);
+});
+window.addEventListener('pagehide',()=>clearTimeout(focusTimer));
+const disclosures=new MutationObserver(remember);
+for(const section of sections)disclosures.observe(section,{attributeFilter:['open']});
+window.addEventListener('popstate',()=>{ previousFocus=document.activeElement; });
+window.addEventListener('hashchange',()=>{
+  selectPage();
+  clearTimeout(focusTimer);
+  if(!restore()){
+    window.scrollTo(0,0);
+    remember();
+  }
+  previousFocus=null;
+});
+window.addEventListener('pageshow',event=>{
+  if(event.persisted&&document.activeElement===document.body)restore();
+});
 </script>
 </body>
 </html>

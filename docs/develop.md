@@ -160,6 +160,10 @@ Connect 自检会核对整个 `live.js`。修改接收器后，请先审阅变�
 
 要一次带走全部七份 ZIP，在含构建脚本的源码根目录运行 `python -IBS tools/build_offline.py ./dist`。只需 Python 3.10+，无需 npm。完整解压 `MyNur-Offline-<version>.zip`，打开 `从这里开始.html`。课堂、工坊和回放三页可直接打开。按需解压课堂、学生、改作、成品游戏、SSVEP、Connect 或 MCP 包。校验清单见 `SHA256SUMS.txt`。合集不含 DSH 插件，0.3.2 未提供合集。
 
+在首页试试三档门槛。「把 83% 和 6 星带到工坊」会同时设置灯塔和飞车，门槛随你选的档位变化。普通「作品工坊」入口仍从 60%、5 星开始。课堂练习只带入 5 星。工坊内点「恢复默认」可回到 60%、5 星，继续改动前能点「撤销」。
+
+从首页进入工坊或回放，浏览器能核实来路时会显示「返回首页」，窄屏可能只有左箭头。没有按钮时可用浏览器后退。首页用当前标签页的历史记录保留试算档位和展开的说明，浏览器禁用该功能时可能要重新选择。
+
 ### 给班级分发
 
 在源码目录中运行这两条命令，只需 Python 3.10 或更新版本。
@@ -175,7 +179,7 @@ python -IBS tools/build_classroom.py --students ./dist/class
 
 1. 打开 `00-Start.html`，点柱子或在图上拖动，再点「回到第 26 秒」。查看分数不改星数。按一次减号，门槛从 85% 降到 84%，第 26 秒刚好拿到第五颗星。
 2. 点「用 84% 打开作品工坊」，再点「恢复默认」。在继续修改前点「撤销」，检查门槛是否回到 84%。设置变化会重新开局。把目标调到 6 星，点「对照四种信号」。84% 时，综合演示最多 5 星，稳定信号在第 24 秒集齐 6 星。点「原来」和「现在」可比较两套规则，只看对照不会改动草稿。
-3. 打开 `Replay.html`，选「翻页器」和「中途断流」。依次跳到第 5、7、14 步，观察页码。点「对比得分线 1」，对照原设置已发的两条指令和试算的零条。画面仍按原设置回放。
+3. 打开 `Replay.html`，选「翻页器」和「中途断流」。依次跳到第 5、7、14 步，观察页码。点「对比得分线 1」，对照原设置已发的两条指令和试算的零条。可以跳到首次不同的一步。画面和指令顺序仍按原设置显示。屏幕太小无法同时显示对比和暂停按钮时，展开对比会暂停播放。
 
 从源码根目录运行 `node tests/replay-player.mjs "/path/to/classroom/Replay.html"`，将参数换成解压后的回放文件，即可离线核对回放状态和播放提示。
 
@@ -191,13 +195,16 @@ python -IBS tools/replay_frames.py --output-dir ./dist/pages
 
 这三条命令依次生成 `Lab.html`、`Replay.html` 和 `replay.json`。旧版 PowerShell 可能把屏幕上打印的中文路径显示为乱码，文件仍按指定路径保存。已有同名文件时会停止。省略 `--output-dir` 时，程序将内容写入标准输出。若使用早期源码，没有这个选项，可以直接从课堂包取出两个网页。
 
-开发者可选做浏览器回归。测试机需已装 Chrome，Node.js 能加载 `playwright-core`。首条命令用含 `从这里开始.html` 的合集目录，其余用课堂包目录或对应文件。第二个参数是浏览器程序路径。
+开发者可选做浏览器回归。测试机需已装 Chrome，Node.js 能加载 `playwright-core`。前四条命令用含 `从这里开始.html` 的合集目录，其余用课堂包目录或对应文件。第二个参数是浏览器程序路径。
 
 ```sh
 node tests/check-start.mjs "/path/to/offline" "/path/to/chrome"
 node tests/check-copy.mjs "/path/to/offline" "/path/to/chrome"
+node tests/check-start-history.mjs "/path/to/offline" "/path/to/chrome"
+node tests/check-start-handoff.mjs "/path/to/offline" "/path/to/chrome"
 node tests/check_workshop.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-signals.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-download-history.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-lesson-display.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-workshop-touch.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-range-touch.mjs "/path/to/classroom" "/path/to/chrome"
@@ -207,6 +214,7 @@ node tests/check-lesson-touch.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-lesson-review.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-lesson-return.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/replay-player.mjs "/path/to/classroom/Replay.html" "/path/to/chrome"
+node tests/check-replay-pause.mjs "/path/to/classroom/Replay.html" "/path/to/chrome"
 ```
 
 ### 用网页工坊改一份项目
@@ -216,6 +224,8 @@ node tests/replay-player.mjs "/path/to/classroom/Replay.html" "/path/to/chrome"
 用本分支源码构建课堂包，解压后打开 `Lab.html`。点「打开作品」，选灯塔或飞车项目的 `index.html`。这一步也适用于 DSH、MCP 和 Python 生成的原版游戏。已发布的 0.3.2 工坊只支持重新打开工坊下载的作品。
 
 工坊核对原版模板和合成数据，只复制标题、主题、门槛和目标星数。滑杆每格为 1%。遇到小数门槛，工坊会先列出转换前后的合成试跑结果。例如目标为 5 星时，原作 81.8% 在第 22 秒达标，副本 82% 在第 23 秒达标。确认后才会转换，取消会保留当前草稿。下载的 HTML 是独立副本，不含原项目短名，也不会改动项目里的文件。若需沿用原门槛，可以直接用连接器打开原版项目。
+
+「核对下载」列出两款游戏当前的设置和各自最近请求下载时的设置。它只记本页的草稿，无法确认文件已保存。重新打开作品后该草稿从头记录。窄屏上「打开作品」和「下载作品」简写为「打开」和「下载」。
 
 两款游戏的草稿只保留在当前页面。刷新或关闭前，请分别下载改过的游戏，并在浏览器的下载列表确认完成。当前开发版在任一草稿有改动时会请求浏览器显示离页提醒。浏览器可能不显示提醒，也可能在下载后仍提醒，因为工坊无法确认文件是否已保存。使用正式版 0.3.2 或旧源码 `7884c8f` 时，请勿依赖离页提醒。
 

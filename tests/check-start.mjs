@@ -101,6 +101,28 @@ try {
   await page.locator('.levels button').first().click();
   await checkSample(23,82.2,true);
   await check('play');
+  // Reveal only the 83% button if necessary. A locator tap can auto-scroll
+  // the result into view and conceal a broken first-screen layout.
+  for (const viewport of [{width:390,height:730},{width:320,height:568}]) {
+    await page.setViewportSize(viewport);
+    await page.goto('about:blank');
+    await page.goto(pathToFileURL(join(folder,'从这里开始.html')).href);
+    const trial = page.locator('.levels button').filter({hasText:'83%'});
+    const [x,y,top] = await trial.evaluate(e=>{
+      if (e.getBoundingClientRect().bottom>innerHeight) e.scrollIntoView({block:'nearest',behavior:'instant'});
+      const b = e.getBoundingClientRect();
+      return [b.x+b.width/2,b.y+b.height/2,scrollY];
+    });
+    if(viewport.width===390)assert.equal(top,0,'The 83% control should fit the first phone viewport');
+    await page.touchscreen.tap(x,y);
+    assert.equal(await answer.textContent(),'83% · 第 26 秒集齐 6 星');
+    assert.equal(await page.evaluate(()=>scrollY),top);
+    const result = await answer.boundingBox(), button = await trial.boundingBox();
+    assert(result.y>=0 && result.y+result.height<=button.y && button.y+button.height<=viewport.height,
+      viewport.width+'px: expected visible result above button, got result at '+result.y+', button at '+button.y);
+    if (viewport.width===390) assert(await answer.evaluate(e=>
+      e.offsetHeight<1.5*parseFloat(getComputedStyle(e).lineHeight)), 'The 83% result should fit one line');
+  }
   assert.deepEqual(errors,[]);
   console.log('Start navigation, history, trial and forced colors OK');
 } finally {

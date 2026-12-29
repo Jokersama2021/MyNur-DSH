@@ -10,11 +10,17 @@ For a guided lesson in Chinese, [download the offline classroom kit](https://git
 
 If you [build the classroom kit from the current source](develop.md#给班级分发), open `Lab.html` and raise the goal by one star. Click 对照四种信号 (Compare four signals). Switch between 原来 (Starting settings) and 现在 (Current) to see how long each signal takes to reach the goal. If the editor rounded the threshold on import, the starting settings are those of the rounded copy. The comparison leaves your draft and the game in progress unchanged. The 0.3.2 download does not have this comparison.
 
-For the full offline kit, run `python -IBS tools/build_offline.py ./dist` from the source root with Python 3.10+. Extract the entire `MyNur-Offline-<version>.zip` and open `从这里开始.html` (Start here). The kit is unavailable in 0.3.2. Install the DSH plugin separately if needed.
+**Already have `MyNur-Offline-<version>.zip`?** Extract it fully and open `从这里开始.html` (Start here). The lesson and editor need only a browser. Skip 开发工具 (Developer tools). Under 动手体验, click 开始三道挑战 to open `Classroom/00-Start.html`. The six-star chart on the home page is a separate preview. Choose a percentage and follow the link below it to try both games with that threshold and six stars. The regular 作品工坊 link starts with 60% and five stars.
 
-Open the editor in your browser, choose a game and change its title or threshold. Drafts aren't saved automatically. Click 下载作品 to download the current game. If you edit both games, download each separately and check that both downloads finish before leaving.
+1. Each bar represents one second. Click a bar to inspect the score. Press − once to lower the threshold to 84% and earn star five at second 26. Click 挑战更早通关.
+2. Find the highest whole percentage that earns five stars by second 22. At 81.8%, the score clears 81% but falls short of 82%. Set 81% and click 最后一题.
+3. At second 15 the signal drops out. Even at 0%, a missing score earns no star. Choose 不能得星, then 用 81% 打开作品工坊 to edit your first game.
 
-Double-click the downloaded HTML to play offline. To edit it again, return to the editor, click 重新编辑 (0.3.2) or 打开作品 (0.3.3-rc.1) and select the downloaded file. The editor uses Chinese labels and simulated input. No Python or hardware is required.
+To build this kit from source, run `python -IBS tools/build_offline.py ./dist` with Python 3.10+ at the source root. The kit is unavailable in 0.3.2. Install the DSH plugin separately if needed.
+
+Open the editor in your browser, choose a game and change its title (作品标题) or threshold (得星门槛). Drafts aren't saved automatically. Click 下载作品 (下载 on a narrow screen) to download the current game. 核对下载 shows the latest request for each draft. Check the browser’s downloads to confirm the file was saved. If you edit both games, download each separately before leaving.
+
+Double-click the downloaded HTML to play offline. To edit it again, return to the editor, click 重新编辑 (0.3.2) or 打开作品 (打开 on a narrow screen in 0.3.3-rc.1) and select the downloaded file. The editor uses Chinese labels and simulated input. No Python or hardware is required.
 
 For an optional local LSL connection, [download Connect 0.3.2](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Connect-0.3.2.zip) for stable games and exported copies. To keep the Remix racer's original 84.00001% threshold, [choose Connect 0.3.3-rc.1](connect.md#english). You can stop after the offline check. Use 完成并关闭 (Finish and close) if shown. For live input, click 查找 LSL 来源 and select the exact source and EEG channel. Signal reception starts when you press Start in the game.
 
