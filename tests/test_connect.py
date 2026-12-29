@@ -175,6 +175,16 @@ class ConnectTest(unittest.TestCase):
             "00-Start.html": "Lab.html",
             "Replay.html": "Lab.html",
             "课程 (2).ZIP": "解压",
+            "MyNur-Classroom-0.3.3-rc.1.zip": "Lab.html",
+            "MyNur-Students-0.3.3-rc.1 (2).zip": "Lab.html",
+            "MyNur-Games-0.3.3-rc.1.zip": "index.html",
+            "从这里开始.html": "合集首页",
+            "从这里开始 (2).HTML": "作品工坊",
+            "Lab (2).html": "作品工坊",
+            "00-Start (12).html": "Lab.html",
+            "Replay (2).html": "Lab.html",
+            "Lab (copy).html": "校验",
+            "从这里开始 (2a).html": "校验",
             "notes.html": "校验",
             "moved.html": "移动",
         }
@@ -249,7 +259,8 @@ class ConnectTest(unittest.TestCase):
             game = "mynur-" + template
             projects.run_tool(self.root, "create_project", {"project_id": game, "template_id": template})
             original = (self.root / game / "index.html").read_bytes()
-            for name in ("Lab.html", f"{game}-1a23bc45.html", f"{game}-1a23bc45 (2).html"):
+            for name in ("Lab.html", "Lab (2).html", "从这里开始 (2).html", "00-Start.html",
+                         "Replay (2).html", f"{game}-1a23bc45.html", f"{game}-1a23bc45 (2).html"):
                 with self.subTest(template=template, name=name):
                     copy = self.root / name
                     copy.write_bytes(original)

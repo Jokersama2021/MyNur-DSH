@@ -37,6 +37,103 @@ class PickerTest(unittest.TestCase):
         return next(w for w in self.picker.frame.winfo_children()
                     if isinstance(w, connect_ui.ttk.Button) and w.cget("text") == "查找 LSL 来源")
 
+    def test_offline_welcome_and_retry_at_minimum_width(self):
+        picker = self.picker
+        game = picker.game.path
+        folder = game.parent
+        lab = folder / "MyNur-Lab-demo.html"
+        lab.write_bytes(b"not a game")
+        width, height = self.root.minsize()
+
+        def labels(widget):
+            for child in widget.winfo_children():
+                if isinstance(child, tk.Label):
+                    yield child
+                yield from labels(child)
+
+        def visible(text):
+            label = next(w for w in labels(picker.frame) if text in w.cget("text"))
+            self.assertTrue(label.winfo_ismapped(), text)
+            self.assertGreaterEqual(label.winfo_width(), label.winfo_reqwidth(), text)
+            top = label.winfo_rooty() - picker.view.winfo_rooty()
+            self.assertGreaterEqual(top, 0, text)
+            self.assertLessEqual(top + label.winfo_reqheight(), picker.view.winfo_height(), text)
+
+        with patch.object(connect_ui, "__file__", str(folder / "connect_ui.py")), \
+                patch.object(connect_ui, "discover") as discover, \
+                patch.object(connect_ui.webbrowser, "open") as opened, \
+                patch.object(connect_ui.filedialog, "askopenfilename", side_effect=[str(lab), str(game)]):
+            self.root.geometry(f"{width}x{max(400, self.root.winfo_pixels('2.08i'))}")
+            self.root.focus_force()
+            picker.select()
+            self.root.update()
+            for text in ("选择游戏文件", "离线核对", "不连接设备", "工坊", "HTML", "index.html"):
+                with self.subTest(text=text):
+                    visible(text)
+            self.root.geometry(f"{width}x{height}")
+            self.root.update()
+            for text in ("选择游戏文件", "离线核对", "不连接设备"):
+                visible(text)
+            for button in (picker.go, picker.back):
+                self.assertTrue(button.winfo_ismapped())
+                self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth())
+                self.assertGreaterEqual(button.winfo_rooty(), picker.view.winfo_rooty() + picker.view.winfo_height())
+            self.assertIs(self.root.focus_get(), picker.go)
+            for _ in range(6):
+                if picker.view.yview()[1] == 1:
+                    break
+                picker.go.event_generate("<Next>")
+                self.root.update()
+            visible("下载作品")
+            for target in (picker.back, picker.go):
+                self.root.focus_get().event_generate("<Tab>")
+                self.root.update()
+                self.assertIs(self.root.focus_get(), target)
+            picker.go.event_generate("<Return>")
+            self.root.update()
+            self.assertIsNone(picker.game)
+            self.assertIs(self.root.focus_get(), picker.go)
+            self.assertEqual(picker.view.yview()[0], 0)
+            with self.subTest(state="retry"):
+                visible("下载作品")
+            picker.go.event_generate("<Return>")
+            self.root.update()
+            self.assertEqual(picker.game.path, game)
+            picker.select()
+            self.root.update()
+            visible("离线核对")
+            discover.assert_not_called()
+            opened.assert_not_called()
+
+
+    def test_tab_past_optional_search_restores_reading_position_unless_scrolled(self):
+        picker = self.picker
+        scan = self.scan_button()
+        self.root.geometry("%dx%d" % self.root.minsize())
+        picker.back.focus_force()
+        self.root.update()
+        picker.view.yview_moveto(.12)
+        self.root.update()
+        original = picker.view.yview()
+        picker.back.event_generate("<Tab>")
+        self.root.update()
+        self.assertIs(self.root.focus_get(), scan)
+        self.assertGreater(picker.view.yview()[0], original[0])
+        scan.event_generate("<Tab>")
+        self.root.update()
+        self.assertIs(self.root.focus_get(), picker.go)
+        self.assertEqual(picker.view.yview(), original)
+
+        scan.focus_set()
+        self.root.update()
+        scan.event_generate("<Prior>")
+        self.root.update()
+        manual = picker.view.yview()
+        self.assertNotEqual(manual, original)
+        picker.back.focus_set()
+        self.root.update()
+        self.assertEqual(picker.view.yview(), manual)
+
     def test_page_down_hint_reuses_the_header_only_for_hidden_game_details(self):
         picker = self.picker
         path = picker.game.path.with_name("课堂文件" * 14 + " (2).html")

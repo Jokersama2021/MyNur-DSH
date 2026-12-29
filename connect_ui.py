@@ -44,6 +44,7 @@ class Picker:
     def __init__(self, root):
         self.root = root
         self.game = None
+        self.return_view = None
         self.filename = None
         self.details = None
         self.session = ExitStack()
@@ -68,9 +69,9 @@ class Picker:
             style.theme_use("clam")
         style.configure("TButton", background=PAPER, foreground=TEAL, font=self.body,
                         bordercolor=HAIRLINE, lightcolor=PAPER, darkcolor=PAPER, padding=(12, 7))
-        style.map("TButton", background=[("active", "#e4f0ea")])
+        style.map("TButton", background=[("active", "#e4f0ea")], bordercolor=[("focus", TEAL)])
         style.configure("Go.TButton", font=self.emphasis, foreground="white", background=TEAL, bordercolor=TEAL,
-                        lightcolor=TEAL, darkcolor=TEAL)
+                        lightcolor=TEAL, darkcolor=TEAL, focuscolor="white")
         style.configure("Optional.TButton", font=self.small, padding=(8, 4), foreground=SUBTLE)
         style.map("Go.TButton", background=[("disabled", "#cfdbd6"), ("active", "#0a4036")],
                   foreground=[("disabled", "#506760")])
@@ -100,6 +101,8 @@ class Picker:
         root.minsize(min(root.winfo_pixels("3.3i"), root.winfo_screenwidth() - 32), max(200, min_height))
 
     def _scroll(self, first, last):
+        if self.return_view and self.return_view[1] != (float(first), float(last)):
+            self.return_view = None  # Manual scrolling or resizing supersedes Tab.
         if float(first) <= 0 and float(last) >= 1:
             self.scroll.pack_forget()
         elif not self.scroll.winfo_manager():
@@ -135,7 +138,7 @@ class Picker:
             if child is self.filename:
                 self._wrap_filename()
             elif isinstance(child, tk.Label):
-                child.configure(wraplength=self.width)
+                child.configure(wraplength=max(1, self.width - 2 * int(child.cget("padx"))))
         self._review_hint(event)
 
     def _wrap_filename(self):
@@ -154,16 +157,79 @@ class Picker:
 
     def _reveal(self, event):
         """Tab can land on an entry below the visible part of the page."""
-        if getattr(event.widget, "master", None) is not self.frame:
+        parent = getattr(event.widget, "master", None)
+        if parent is self.bar and self.return_view:
+            start, shown = self.return_view
+            self.return_view = None
+            if self.view.yview() == shown:
+                self.view.yview_moveto(start)
+        if parent is not self.frame:
             return
         top = event.widget.winfo_y()
         bottom = top + event.widget.winfo_height()
         y = self.view.canvasy(0)
         height = self.view.winfo_height()
         if top < y or bottom > y + height:
+            start = self.view.yview()[0]
             self.view.yview_moveto((top if top < y else bottom - height) / self.frame.winfo_height())
+            if event.widget is self.optional:
+                self.return_view = start, self.view.yview()
 
-    def reset(self, step, escape=None, *, note=""):
+    def _welcome(self):
+        """The artwork stays decorative. Keep both lines as native text labels."""
+        night = "#073641"
+        band = tk.Frame(self.frame, bg=night)
+        band.pack(fill="x", pady=(self.pad // 2, 0))
+        left = tk.Frame(band, bg=night, padx=self.pad * 2 // 3, pady=self.pad // 2)
+        left.pack(side="left")
+        self.header = tk.Label(left, text="离线核对  ·  不连接设备", fg="#bceade",
+                               font=(*self.small, "bold"), bg=night, padx=0)
+        self.header.pack(anchor="w")
+        tk.Label(left, text="选择游戏文件", fg="white", bg=night, font=self.heading,
+                 padx=0).pack(anchor="w", pady=(3, 0))
+
+        # The right edge may be clipped on a very narrow screen. The controls
+        # and file selection instructions never depend on the illustration.
+        coast = tk.Canvas(band, bg=night, width=1, height=1, takefocus=False,
+                          highlightthickness=0, borderwidth=0)
+        coast.pack(side="right", fill="both", expand=True)
+        coast.bind("<Configure>", self._draw_coast)
+
+    @staticmethod
+    def _draw_coast(event):
+        canvas = event.widget
+        canvas.delete("all")
+        w, h = event.width, event.height
+        if w < h * .7:
+            return
+        scale = min(w / 114, h / 82)
+        x = w - 42 * scale
+        y = h - 26 * scale
+
+        def shape(color, *points):
+            coords = [(x + a * scale, y + b * scale) for a, b in points]
+            canvas.create_polygon(*coords, fill=color, outline="")
+
+        shape("#0c5156", (-74, 14), (42, -60), (42, 26), (-52, 26))
+        shape("#16706a", (-76, 26), (42, -41), (42, 26))
+        shape("#428a80", (-105, 3), (0, -32), (11, -32), (11, -26), (-72, 14))
+        shape("#a6caaa", (-66, -6), (7, -31), (7, -27), (-46, 1))
+        shape("#0b444c", (-137, 26), (-68, 5), (-17, 10), (50, -3), (50, 28), (-137, 28))
+        shape("#7fbaa9", (-72, 10), (-34, 10), (-50, 12))
+        shape("#53958d", (-95, 17), (-57, 17), (-66, 19))
+        shape("#f3ebcf", (-3, 5), (1, -23), (12, -23), (17, 5))
+        shape("#ee7953", (-1, -8), (0, -16), (12, -19), (14, -11))
+        shape("#fdbb6d", (-3, -33), (7, -41), (16, -33))
+        shape("#ffdc86", (0, -34), (13, -34), (13, -24), (0, -24))
+        shape("#fffbe0", (3, -32), (10, -32), (10, -26), (3, -26))
+        shape("#172f39", (-3, -25), (16, -25), (16, -22), (-3, -22))
+        shape("#0a2b35", (-32, 28), (-11, 4), (18, 2), (51, -8), (51, 28))
+        for a, b in ((-52, -34), (-27, -44), (29, -29)):
+            shape("#faf2cf", (a, b-3), (a+1, b-1), (a+3, b), (a+1, b+1),
+                  (a, b+3), (a-1, b+1), (a-3, b), (a-1, b-1))
+
+    def reset(self, step, escape=None, *, note="", welcome=False):
+        self.optional = self.return_view = None
         self.filename = None
         self.details = None
         self.generation += 1
@@ -172,11 +238,15 @@ class Picker:
             for child in parent.winfo_children():
                 child.destroy()
         self.view.yview_moveto(0)
+        if welcome and not note:
+            self._welcome()
+            return
         if note:
             # A long title can push the reason for a failed action off-screen.
-            self.label(note, WARNING, face=self.small, space=self.pad // 2)
+            warning = self.label(note, WARNING, face=self.small, space=self.pad // 2)
+            warning.configure(bg="#fff0e2", padx=7, pady=5, wraplength=max(1, self.width - 14))
         else:
-            self.header = self.label(f"MyNur   /   {step}", TEAL, face=(*self.small, "bold"), space=self.pad)
+            self.header = self.label(f"MyNur   /   {step}", TEAL, face=(*self.small, "bold"), space=self.pad * 2 // 3)
         tk.Frame(self.frame, height=1, width=self.width, bg=HAIRLINE).pack(fill="x", pady=(8, 12))
 
     def label(self, text, color=INK, *, face=None, space=0):
@@ -241,22 +311,24 @@ class Picker:
             self.label("检查后可重新查找来源，或返回离线核对。", SUBTLE, space=8)
             self.actions("重新查找", self.scan, "返回核对", self._return_to_review)
             return
-        self.reset("离线核对完成" if self.game else "01  选择作品", note=note)
         if not self.game:
-            self.label("选择游戏文件", face=self.heading)
-            self.label("选工坊下载的 .html 文件，或游戏项目里的 index.html。", space=8)
-            self.label("选好后自动用合成信号试跑，不连接设备。", SUBTLE, face=self.small, space=4)
+            self.reset("01  选择作品", note=note, welcome=True)
+            if note:
+                self.label("重新选择游戏", face=self.heading)
+            self.label("工坊导出的 HTML 或项目的 index.html", space=self.pad // 2)
+            self.label("选好后用合成信号试跑 4 种场景。", SUBTLE, face=self.small, space=4)
             labs = [p for p in Path(__file__).parent.glob("MyNur-Lab-*.html")
                     if p.is_file() and not p.is_symlink()]
             if len(labs) == 1:
                 self.label("只有 MyNur-Lab 文件？", TEAL, face=self.emphasis, space=self.pad)
-                self.label("打开作品工坊，点「下载作品」，再回这里选择下载的游戏。", SUBTLE, face=self.small, space=4)
+                self.label("先在工坊里点「下载作品」，再回到这里选游戏。", SUBTLE, face=self.small, space=4)
                 self.actions("选择游戏 HTML", self.browse, "打开作品工坊",
                              lambda: self.open_lab(labs[0]))
             else:
                 self.label("还没有游戏？在工坊里点「下载作品」，再选下载的 HTML。", SUBTLE, face=self.small, space=self.pad)
                 self.actions("选择游戏 HTML", self.browse)
             return
+        self.reset("离线核对完成", note=note)
         self.label(self.game.title, face=self.heading)
         self.filename = self.label("所选文件  " + _game_filename(self.game.path), TEAL, space=6)
         self._wrap_filename()
@@ -286,6 +358,7 @@ class Picker:
         self.label(PRECAUTIONS.replace("。", "。 ").replace("，", "， ").rstrip(),
                    SUBTLE, face=self.small, space=6)
         scan = ttk.Button(self.frame, text="查找 LSL 来源", command=self.scan, style="Optional.TButton")
+        self.optional = scan
         scan.pack(anchor="w", pady=(8, 2))
         scan.bind("<Return>", self._activate)
         scan.bind("<KP_Enter>", self._activate)

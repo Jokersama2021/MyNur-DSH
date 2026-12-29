@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
+import re
 import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -123,13 +124,17 @@ def _game_hint(path):
     """Use names only to explain a failed validation. Never open another file."""
     name = path.name.lower()
     if name.endswith(".zip"):
-        return "若是 ZIP，请先解压，选择游戏的 index.html。用工坊时先点「下载作品」。" + SINGLE_GAME_HINT
+        return ("请先完整解压可信的 ZIP。课堂包或学生包请在 Lab.html 点「下载作品」，"
+                "再选下载的游戏 HTML。成品游戏请选择项目里的 index.html。" + SINGLE_GAME_HINT)
+    name = re.sub(r" \([0-9]+\)(?=\.html\Z)", "", name)
+    if name == "从这里开始.html":
+        return "若是合集首页，请在可信的合集里选「作品工坊」，点「下载作品」后再选游戏 HTML。"
     if name == "lab.html" or (name.startswith("mynur-lab-") and name.endswith(".html")):
-        return "若是作品工坊，请点「下载作品」后再选游戏 HTML。若是游戏，文件可能损坏，请重新导出。"
+        return "若是可信的作品工坊，请点「下载作品」后再选游戏 HTML。若是游戏，文件可能损坏，请重新导出。"
     if name in ("00-start.html", "replay.html"):
-        return "若是课堂页面，请打开 Lab.html，点「下载作品」后再选游戏。若是游戏，文件可能损坏，请重新导出。"
+        return "若是课堂页面，请在可信的随包 Lab.html 点「下载作品」后再选游戏。若是游戏，文件可能损坏，请重新导出。"
     if path.suffix.lower() != ".html":
-        return SINGLE_GAME_HINT + "若选的是项目目录，请直接选择其中的原版 index.html。课堂包请先打开 Lab.html 下载作品。"
+        return SINGLE_GAME_HINT + "若选的是项目目录，请直接选择其中的原版 index.html。课堂包请在可信的随包 Lab.html 点「下载作品」。"
     return BAD_GAME
 
 
