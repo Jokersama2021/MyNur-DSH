@@ -62,7 +62,7 @@ class Setup(unittest.TestCase):
         self.run_cli("--print-config", "json", "--output-root", "relative", success=False)
         self.assertEqual(list(self.base.iterdir()), [])
 
-    def test_check_rejects_mixed_game_modules_without_local_paths(self):
+    def copy_install(self):
         from tools.build_mcp import FILES
 
         folder = self.base / "private-install"
@@ -70,7 +70,20 @@ class Setup(unittest.TestCase):
             target = folder / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((ROOT / name).read_bytes())
+        return folder
 
+    def check_repair_hint(self, folder):
+        proc = subprocess.run([sys.executable, "-IBS", str(folder / "server.py"), "--check"],
+                              cwd=self.base, input=b"", capture_output=True, timeout=30)
+        self.assertEqual((proc.returncode, proc.stdout), (2, b""), proc.stderr)
+        message = proc.stderr.decode("utf-8")
+        for hint in ("整包", "新目录"):
+            self.assertIn(hint, message)
+        for private in ("Traceback", "private-install", str(self.base)):
+            self.assertNotIn(private, message)
+
+    def test_check_rejects_mixed_game_modules_without_local_paths(self):
+        folder = self.copy_install()
         # Keep real templates and calculations, varying only the old interface or reply.
         source = (folder / "signals.py").read_text(encoding="utf-8")
         for case, signature, change in (
@@ -87,14 +100,30 @@ def simulate({signature}):
     return result
 """
                 (folder / "signals.py").write_text(source + override, encoding="utf-8")
-                proc = subprocess.run([sys.executable, "-IBS", str(folder / "server.py"), "--check"],
-                                      cwd=self.base, input=b"", capture_output=True, timeout=30)
-                self.assertEqual((proc.returncode, proc.stdout), (2, b""), proc.stderr)
-                message = proc.stderr.decode("utf-8")
-                for hint in ("整包", "新目录"):
-                    self.assertIn(hint, message)
-                for private in ("Traceback", "private-install", str(self.base)):
-                    self.assertNotIn(private, message)
+                self.check_repair_hint(folder)
+
+    def test_broken_rehearsal_modules_fail_check_and_keep_stdio_alive(self):
+        wire = self.tool_requests(("create_ssvep_project", dict(project_id="book", preset="reader")),
+                                  ("rehearse_experiment", dict(project_id="book")), ("list_templates", {}))
+        for module, change in (("training.py", "def fit_validated("), ("training.py", "del fit_validated"),
+                               ("paradigm.py", "def make_plan(config): pass")):
+            with self.subTest(change=change):
+                folder = self.copy_install()
+                with (folder / "ssvep" / module).open("a", encoding="utf-8") as stream:
+                    stream.write("\n" + change + "\n")
+                self.check_repair_hint(folder)
+                with TemporaryDirectory(dir=self.base) as root:
+                    proc = subprocess.run([sys.executable, "-IBS", str(folder / "server.py"), "--output-root", root],
+                                          cwd=self.base, input=wire, capture_output=True, timeout=10, check=True)
+                self.assertEqual(proc.stderr, b"")
+                self.assertNotIn(b"private-install", proc.stdout)
+                _, created, failed, listing = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
+                self.assertFalse(created["isError"])
+                self.assertTrue(failed["isError"])
+                self.assertEqual(failed["structuredContent"]["error"]["code"], "simulation_unavailable")
+                self.assertNotIn(str(self.base), str(failed))
+                self.assertFalse(listing["isError"])
+                self.assertTrue(listing["structuredContent"]["templates"])
 
     def test_legacy_ssvep_runner_cannot_report_an_ignored_preview_as_success(self):
         saved = {"ok": True, "assessment": {"passed": True}}
@@ -116,17 +145,21 @@ def simulate({signature}):
                 self.assertNotIn(b"private", proc.stderr)
         self.assertEqual(list(self.base.iterdir()), [])
 
-    def test_unavailable_root_keeps_stdio_discovery_and_project_errors(self):
-        blocked = self.base / "private-file"
-        blocked.write_bytes(b"original")
+    @staticmethod
+    def tool_requests(*calls):
         requests = [
             dict(id=1, method="initialize", params=dict(protocolVersion=server.PROTOCOL, capabilities={},
                                                        clientInfo=dict(name="test", version="1"))),
             dict(method="notifications/initialized"),
-            dict(id=2, method="tools/call", params=dict(name="list_templates", arguments={})),
-            dict(id=3, method="tools/call", params=dict(name="create_project", arguments=dict(project_id="book"))),
         ]
-        wire = "".join(json.dumps(dict(jsonrpc="2.0", **r)) + "\n" for r in requests).encode()
+        for index, (name, arguments) in enumerate(calls, 2):
+            requests.append(dict(id=index, method="tools/call", params=dict(name=name, arguments=arguments)))
+        return "".join(json.dumps(dict(jsonrpc="2.0", **r)) + "\n" for r in requests).encode()
+
+    def test_unavailable_root_keeps_stdio_discovery_and_project_errors(self):
+        blocked = self.base / "private-file"
+        blocked.write_bytes(b"original")
+        wire = self.tool_requests(("list_templates", {}), ("create_project", dict(project_id="book")))
         for root in ("private-relative", ".", str(blocked), str(self.root / ".." / "private")):
             with self.subTest(root=root):
                 self.run_cli("--print-config", "json", "--output-root", root, success=False)

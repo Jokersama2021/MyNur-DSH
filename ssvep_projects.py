@@ -185,39 +185,54 @@ def _simulate(config, scenario):
     }
 
 
-def _with_preview(config, scenario, preview):
+def _with_preview(name, config, args):
     # Only decision thresholds may change. Both runs use the same seeded
-    # sample sequence, including the same timing, targets and interruptions.
+    # samples, including the same targets, timing and labels.
+    experiment = name == "rehearse_experiment"
+    markers = args.get("markers", True)
+    if type(markers) is not bool:
+        raise ToolError("invalid_markers", "markers 只能是布尔值 true 或 false。")
     keys = ("min_score", "min_margin")
+    preview = args.get("preview", {})
     if not isinstance(preview, dict) or preview.keys() - set(keys):
         raise ToolError("invalid_preview", "preview 只接受最低得分 min_score 和领先分差 min_margin。")
-    if not preview:
-        return _simulate(config, scenario)
-    try:
-        trial = normalize({**config, **preview})
-    except ValueError as exc:
-        raise ToolError("invalid_preview", str(exc)) from None
-    result = _simulate(config, scenario)
-    result["preview"] = {key: trial[key] for key in keys}
-    result["preview"].update(_simulate(trial, scenario))
+    if preview:
+        if not markers:
+            raise ToolError("invalid_preview", "无标记演练请省略 preview，或启用标记后再试算。")
+        try:
+            trial = normalize({**config, **preview})
+        except ValueError as exc:
+            raise ToolError("invalid_preview", str(exc)) from None
+
+    def run(settings, *, comparison):
+        if experiment:
+            return _rehearse(settings, markers, comparison=comparison)
+        return _simulate(settings, args.get("scenario", "sequence"))
+
+    result = run(config, comparison=False)
+    if preview:
+        result["preview"] = {key: trial[key] for key in keys}
+        result["preview"].update(run(trial, comparison=True))
     return result
 
 
-def _rehearse(config, markers):
+def _rehearse(config, markers, *, comparison):
     from ssvep.paradigm import make_plan, synthetic_dataset
     from ssvep.training import fit_validated, mapping_diagnostic, validate_runs
 
-    if type(markers) is not bool:
-        raise ToolError("invalid_markers", "markers 只能是布尔值 true 或 false。")
+    # Each plan, dataset and report is bound to one configuration. Never
+    # relabel earlier trials or apply a preview report to the saved settings.
     plan = make_plan(config, markers=markers)
     data = synthetic_dataset(plan, config)
     result = {
         "origin": "synthetic", "markers": markers, "runs": plan["runs"],
         "trials": len(data["trials"]), "device_checked": False,
-        "local_prerequisites": ["connect_device", "check_signal_in_studio",
-                                "enable_lsl_with_permission", "check_selected_source"],
         "validation": None, "fit": False, "model_saved": False,
     }
+    if not comparison:
+        result["local_prerequisites"] = [
+            "connect_device", "check_signal_in_studio", "enable_lsl_with_permission", "check_selected_source",
+        ]
     if not markers:
         result["next"] = "无标签演练完成。可以用免训练 CCA，监督训练另需带标记的独立轮次。"
         return result
@@ -225,13 +240,25 @@ def _rehearse(config, markers):
     report = validate_runs(data, config)
     result["validation"] = {key: report[key] for key in (
         "method", "accuracy", "passed", "recall", "confusion", "abstentions",
+        "classes", "min_accuracy", "min_recall", "abstentions_by_class",
     )}
-    if report["passed"]:
+    if report["passed"] and not comparison:
         fit_validated(data, config, report)
         result["fit"] = True
-        result["next"] = "合成数据已按轮验证并在内存拟合。真实采集前仍需在本机逐项检查。"
+        result["next"] = "合成数据已按轮验证并在内存拟合。"
+    elif report["passed"]:
+        result["next"] = "试算通过按轮验证，未拟合最终模型。"
     else:
-        result["next"] = "合成验证未通过，请核对目标频率、得分门槛与分差后再试。"
+        issues = []
+        if report["accuracy"] < report["min_accuracy"]:
+            issues.append(f"总正确率低于 {report['min_accuracy']:.0%}")
+        low = [label for label, recall in zip(report["classes"], report["recall"])
+               if recall < report["min_recall"]]
+        if low:
+            issues.append(f"{'、'.join(low)} 的召回率低于 {report['min_recall']:.0%}")
+        result["next"] = "合成验证未通过。" + "。".join(issues) + "。请核对各类的拒判数和混淆矩阵。"
+    if not comparison:
+        result["next"] += "动作自检请另用 simulate_ssvep_project 的 scenario=all，查看 assessment.passed。"
     return result
 
 
@@ -273,10 +300,8 @@ def run_ssvep_tool(root, name, args):
     try:
         if name == "validate_ssvep_project":
             result.update(valid=True, scope="core_and_config")
-        elif name == "simulate_ssvep_project":
-            result.update(_with_preview(config, args.get("scenario", "sequence"), args.get("preview", {})))
-        elif name == "rehearse_experiment":
-            result.update(_rehearse(config, args.get("markers", True)))
+        elif name in ("simulate_ssvep_project", "rehearse_experiment"):
+            result.update(_with_preview(name, config, args))
         elif name != "create_ssvep_project":
             raise ToolError("invalid_tool", "未知的项目工具。")
     except ValueError:

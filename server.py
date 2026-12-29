@@ -37,13 +37,14 @@ except (ImportError, SyntaxError, OSError):
 PROTOCOL = "2025-11-25"
 MAX_LINE = 64 * 1024
 INSTRUCTIONS = (
-    "Start with list_templates. Resolve output_root_error first. Only create on request. Preserve originals. "
-    "Use ssvep.create_examples for reader or grid. Validate and run simulate_ssvep_project with scenario=all. "
-    "For games, validate_project then simulate_project. Optional preview compares settings without saving. "
-    "Report saved and preview results separately. For SSVEP compare each assessment.passed. "
-    "Results are synthetic. Never run custom code or ask for recordings or device IDs. "
-    "Live setup needs local consent. Explain next steps in the user's language."
+    "Start with list_templates. Resolve output_root_error. Create only on request. Preserve originals. "
+    "For games, validate_project then simulate_project. For SSVEP, use ssvep.create_examples. "
+    "Validate first. Check actions with simulate_ssvep_project scenario=all and assessment.passed. "
+    "For marked rehearsals check validation.passed separately. Distinguish saved and preview results. "
+    "All trials are synthetic. Never run custom code or ask for recordings or device IDs. "
+    "Live setup requires local consent. Reply in the user's language."
 )
+
 
 # Discovery returns text only. Creating anything still takes an explicit tool call.
 PROMPTS = {
@@ -62,7 +63,8 @@ PROMPTS = {
     "mynur_experiment": (
         "对照有无标记的实验 · Rehearse an experiment",
         "用 MyNur 新建一个四向控制项目，核对后用 scenario=all 自检。通过后分别用有标记和无标记的"
-        "合成数据演练实验，告诉我哪些结果经过了按轮验证、目标与命令怎么对应，以及为什么有一组没有训练。",
+        "合成数据演练实验。只对带标记组用 preview 临时把最低得分改成 1，比较原作和试算的"
+        "按轮验证、各类召回率和拒判数。说明哪些结果拟合了最终模型，哪些没有。",
     ),
 }
 
@@ -147,16 +149,22 @@ SSVEP_TOOLS = [
         "preview": preview_schema(SETTINGS_SCHEMA, ("min_score", "min_margin")),
         "scenario": {"type": "string", "enum": [*SSVEP_SCENARIOS, "all"], "default": "sequence"},
     }),
-    tool("rehearse_experiment", "只用合成信号演练三轮采集。带标记时按轮验证，通过后仅在内存拟合。", {
+    tool("rehearse_experiment", "合成演练三轮。带标记时看 validation.passed，原配置通过才在内存拟合。"
+         "preview 另做按轮验证，不拟合最终模型。动作自检请另用 simulate_ssvep_project。", {
         "project_id": PROJECT_ID,
+        "preview": preview_schema(SETTINGS_SCHEMA, ("min_score", "min_margin")),
         "markers": {"type": "boolean", "default": True,
-                    "description": "无标记演练不训练模型。"},
+                    "description": "无标记演练不验证或训练模型，此时请省略 preview。"},
     }),
 ]
 SSVEP_NAMES = {item["name"] for item in SSVEP_TOOLS}
 TOOLS.extend(SSVEP_TOOLS)
 SCHEMAS = {item["name"]: item["inputSchema"] for item in TOOLS}
-_REPAIR = "试算模块版本不一致或文件不完整。请保留作品，将整包解压到新目录后重试。"
+SCHEMAS["rehearse_experiment"].update({
+    "if": {"required": ["markers"], "properties": {"markers": {"const": False}}},
+    "then": {"properties": {"preview": {"maxProperties": 0}}},
+})
+_REPAIR = "演练模块版本不一致或文件不完整。请保留作品，将整包解压到新目录后重试。"
 
 
 def encode(value):
@@ -172,9 +180,10 @@ def call_tool(root, name, args):
         runner = run_ssvep_tool if name in SSVEP_NAMES else run_tool
         try:
             data = runner(root, name, args)
-        except (KeyError, TypeError):
-            # An older signals module may not accept the current preview argument.
-            if name not in ("simulate_project", "simulate_ssvep_project"):
+        except (KeyError, TypeError, ImportError, SyntaxError, AttributeError):
+            # Experiment modules are loaded lazily. Keep discovery and the other
+            # tools available even when an installation is mixed or incomplete.
+            if name not in ("simulate_project", "simulate_ssvep_project", "rehearse_experiment"):
                 raise
             raise ToolError("simulation_unavailable", _REPAIR) from None
         if args.get("preview") and "preview" not in data:
@@ -366,20 +375,19 @@ def _check_install():
             check("create_ssvep_project", project_id=preset, preset=preset)
             check("validate_ssvep_project", project_id=preset)
             run = check("simulate_ssvep_project", project_id=preset, scenario="all", preview={"min_score": 1})
-            try:
-                if run["assessment"]["passed"] is not True or run["preview"]["assessment"]["passed"] is not False:
-                    raise ValueError(f"{preset} 的合成动作对照未通过。{_REPAIR}")
-            except (TypeError, KeyError):
-                raise ValueError(_REPAIR) from None
+            if run["assessment"]["passed"] is not True or run["preview"]["assessment"]["passed"] is not False:
+                raise ValueError(f"{preset} 的合成动作对照未通过。{_REPAIR}")
+        experiment = check("rehearse_experiment", project_id="reader", preview={"min_score": 1})
+        trial = experiment["preview"]
+        if (experiment["validation"]["passed"] is not True or experiment["fit"] is not True
+                or trial["validation"]["passed"] is not False or trial["fit"] is not False):
+            raise ValueError(_REPAIR)
         for game in TITLES:
             check("create_project", project_id=game, template_id=game)
             check("validate_project", project_id=game)
             run = check("simulate_project", project_id=game, scenario="all", preview={"threshold": 0.85})
-            try:
-                if mixed(run) != (5, True, 22) or mixed(run["preview"]) != (4, False, None):
-                    raise ValueError(f"{game} 的原作和试算对照未通过。{_REPAIR}")
-            except (TypeError, KeyError):
-                raise ValueError(_REPAIR) from None
+            if mixed(run) != (5, True, 22) or mixed(run["preview"]) != (4, False, None):
+                raise ValueError(f"{game} 的原作和试算对照未通过。{_REPAIR}")
 
 
 class _Parser(argparse.ArgumentParser):
@@ -407,9 +415,13 @@ def main(argv=None):
             if options.check:
                 if options.output_root is not None:
                     parser.fail("--check uses temporary projects. Omit --output-root.")
-                _check_install()
+                try:
+                    _check_install()
+                except (KeyError, TypeError):
+                    # A mixed installation can still return an older response shape.
+                    parser.fail(_REPAIR)
                 print(f"MyNur {VERSION} OK · {len(TOOLS)} tools · {len(PROMPTS)} prompts\n"
-                      "翻页、棋盘和两款游戏的合成检查与只读试算（preview）通过，未连接设备或 AI 客户端。")
+                      "游戏、动作和带标记实验的合成检查与只读试算（preview）通过，未连接设备或 AI 客户端。")
             else:
                 root = options.output_root or Path.home() / "MyNur" / "Projects"
                 print(_configuration(options.print_config, root))

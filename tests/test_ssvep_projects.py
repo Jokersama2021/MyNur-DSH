@@ -292,6 +292,68 @@ class ProjectTests(unittest.TestCase):
         self.assertFalse(result["validation"]["passed"] or result["fit"])
         self.assertEqual(result["validation"]["abstentions"], result["trials"])
 
+    def test_rehearsal_preview_validates_separate_plans_and_only_fits_the_original(self):
+        from ssvep import paradigm, training
+
+        validate_runs = training.validate_runs
+
+        def record(data, config):
+            report = validate_runs(data, config)
+            validations.append((data, config, report))
+            return report
+
+        # 9/12 correct clears the accuracy threshold, but one target has only 1/3 recall.
+        for name, saved, trial in (("fail", 0.9885, 0.988), ("pass", 0.988, 0.9885)):
+            self.call("create_ssvep_project", project_id=name, config={"min_score": saved, "min_margin": 0.09})
+            (self.root / name / "controls.py").write_bytes(b"raise AssertionError('do not execute')\n")
+            base = self.call("rehearse_experiment", project_id=name)
+            validations = []
+            with self.subTest(saved=saved), \
+                    patch.object(paradigm, "synthetic_dataset", wraps=paradigm.synthetic_dataset) as make_data, \
+                    patch.object(training, "mapping_diagnostic", wraps=training.mapping_diagnostic) as mapping, \
+                    patch.object(training, "validate_runs", record), \
+                    patch.object(training, "fit_validated", wraps=training.fit_validated) as fit:
+                result = self.call("rehearse_experiment", project_id=name, preview={"min_score": trial})
+                preview = result.pop("preview")
+                self.assertEqual(result, base)
+                self.assertFalse(result["controller_executed"])
+                self.assertEqual((preview["min_score"], preview["min_margin"]), (trial, 0.09))
+                for key in ("origin", "markers", "runs", "trials", "device_checked"):
+                    self.assertEqual(preview[key], base[key])
+                self.assertFalse(preview["fit"] or preview["model_saved"])
+                self.assertEqual((make_data.call_count, mapping.call_count, len(validations)), (2, 2, 2))
+                first, second = (item[0] for item in validations)
+                self.assertIsNot(first, second)
+                self.assertEqual(first["trials"], second["trials"])
+                for i, (level, output) in enumerate(((saved, result), (trial, preview))):
+                    plan, cfg = make_data.call_args_list[i].args
+                    data, checked, report = validations[i]
+                    self.assertEqual(cfg["min_score"], level)
+                    self.assertEqual(data["plan"], plan)
+                    self.assertEqual(plan["config"], cfg)
+                    self.assertEqual(checked, cfg)
+                    self.assertIs(mapping.call_args_list[i].args[0], data)
+                    self.assertEqual(output["mapping_diagnostic"]["matches"], 11 if level == 0.988 else 9)
+                    self.assertEqual(output["validation"]["passed"], level == 0.988)
+                    self.assertEqual(output["validation"], {k: report[k] for k in output["validation"]})
+                if saved == 0.988:
+                    fit.assert_called_once_with(*validations[0])
+                    self.assertIs(fit.call_args.args[0], first)
+                else:
+                    fit.assert_not_called()
+
+    def test_rehearsal_rejects_invalid_preview_before_fitting(self):
+        self.call("create_ssvep_project", preset="reader")
+        for markers in (True, False):
+            self.assertEqual(self.call("rehearse_experiment", markers=markers, preview={}),
+                             self.call("rehearse_experiment", markers=markers))
+        with patch("ssvep.training.fit_validated") as fit:
+            for change in (None, [], {"min_margin": 0}, {"min_score": True}, {"confirm_windows": 2}):
+                self.call("rehearse_experiment", preview=change, error="invalid_preview")
+            for markers, code in ((False, "invalid_preview"), (0, "invalid_markers")):
+                self.call("rehearse_experiment", markers=markers, preview={"min_margin": 0.2}, error=code)
+            fit.assert_not_called()
+
     def test_empty_controller_warns_without_changing_synthetic_results(self):
         self.call("create_ssvep_project")
         expected = self.call("simulate_ssvep_project", scenario="all")["assessment"]

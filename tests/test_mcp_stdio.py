@@ -109,7 +109,11 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                 title = schema["properties"]["config"]["properties"]["title"]
                 self.assertNotRegex("　 ", title["pattern"])
                 self.assertRegex("星港", title["pattern"])
-            if tool["name"] not in ("simulate_project", "simulate_ssvep_project"):
+            if tool["name"] == "rehearse_experiment":
+                markers = schema["properties"]["markers"]
+                self.assertEqual(markers["type"], "boolean")
+                self.assertIs(markers["default"], True)
+            if tool["name"] not in ("simulate_project", "simulate_ssvep_project", "rehearse_experiment"):
                 continue
             preview = schema["properties"]["preview"]
             self.assertEqual(preview["type"], "object")
@@ -117,7 +121,7 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(preview.get("required"))
             self.assertNotIn("default", preview)
             self.assertTrue(tool["annotations"]["readOnlyHint"])
-            if tool["name"] == "simulate_ssvep_project":
+            if tool["name"] != "simulate_project":
                 self.assertCountEqual(preview["properties"], ("min_score", "min_margin"))
                 for field in preview["properties"].values():
                     self.assertNotIn("default", field)
@@ -193,6 +197,47 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(strict["assessment"]["passed"])
         self.assertNotIn("actions", strict)
         self.assertEqual(await run(), original)
+        self.assertEqual(self.snapshot(), before)
+
+    async def test_rehearsal_preview_keeps_marked_results_separate(self):
+        async def run(**options):
+            return await self.call("rehearse_experiment", project_id="book", **options)
+
+        await self.call("create_ssvep_project", project_id="book", preset="reader", config={"min_margin": 0.12})
+        before = self.snapshot()
+        plain = await run(markers=False)
+        self.assertIsNone(plain["validation"])
+        self.assertNotIn("preview", plain)
+        self.assertEqual(await run(markers=False, preview={}), plain)
+        for options, code in (({"markers": 1}, "invalid_markers"),
+                              ({"markers": False, "preview": {"min_score": 1}}, "invalid_preview"),
+                              ({"preview": {"min_margin": 0}}, "invalid_preview"),
+                              ({"preview": {"runs": 4}}, "invalid_preview")):
+            failed = await run(error=True, **options)
+            self.assertEqual(failed["error"]["code"], code)
+
+        result = await run(preview={"min_score": 1})
+        preview = result.pop("preview")
+        self.assertEqual(result, await run())
+        self.assertEqual(result, await run(markers=True, preview={}))
+        self.assertEqual((result["origin"], result["runs"], result["trials"]), ("synthetic", 3, 6))
+        self.assertEqual((preview["min_score"], preview["min_margin"]), (1, 0.12))
+        self.assertIs(result["fit"], True)
+        self.assertIs(preview["fit"], False)
+        for branch, passed, misses in ((result, True, 0), (preview, False, 3)):
+            report = branch["validation"]
+            self.assertLessEqual({"method", "accuracy", "recall", "confusion"}, report.keys())
+            self.assertEqual(report["classes"], ["previous", "next"])
+            self.assertEqual((report["min_accuracy"], report["min_recall"]), (0.7, 0.5))
+            self.assertEqual(report["abstentions_by_class"], [misses, misses])
+            self.assertEqual(report["abstentions"], 2 * misses)
+            mapping = branch["mapping_diagnostic"]
+            self.assertEqual((mapping["total"], mapping["matches"]), (6, 6 - 2 * misses))
+            self.assertIs(report["passed"], passed)
+            self.assertIs(branch["model_saved"], False)
+        passing = (await run(preview={"min_margin": 0.0001}))["preview"]
+        self.assertIs(passing["validation"]["passed"], True)
+        self.assertIs(passing["fit"], False)
         self.assertEqual(self.snapshot(), before)
 
     async def test_ssvep_preset_defaults_from_tools_list(self):

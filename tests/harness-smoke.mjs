@@ -16,6 +16,7 @@ const { NativeToolRegistry } = host('@deepseek-ai/dsh-tools/pipeline')
 const prefix = 'mcp__mynur__'
 const comparison = { scenario: 'all', preview: { threshold: 0.85 } }
 const strictReader = { scenario: 'all', preview: { min_score: 1 } }
+const rehearsal = 'rehearse_experiment'
 const names = [
   'create_project', 'create_ssvep_project', 'list_templates', 'rehearse_experiment',
   'simulate_project', 'simulate_ssvep_project', 'validate_project', 'validate_ssvep_project',
@@ -84,6 +85,10 @@ async function checkSharedProjects(output, game, trial, call) {
     const strict = await checkReaderPreview(call, reader, demo)
     assert.equal(strict.preview.min_margin, 0.2)
     assert.deepEqual(strict, await direct('simulate_ssvep_project', { ...reader, ...strictReader }))
+    const experiment = { ...reader, preview: strictReader.preview }
+    const report = await call(rehearsal, experiment)
+    assert.equal(report.preview.min_margin, 0.2)
+    assert.deepEqual(report, await direct(rehearsal, experiment))
     assert.deepEqual(await snapshot(reader), before)
     assert.deepEqual(await snapshot(game), original)
   } finally {
@@ -121,17 +126,19 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
     assert.equal(server.status.toolCount, names.length)
   }, { timeout: 10_000 })
   assert.deepEqual(tools(), names.map(name => prefix + name))
-  const schema = ctx.tools.getAll().find(tool => tool.name === prefix + 'simulate_ssvep_project').parameters
-  const preview = schema.properties.preview
-  assert.ok(!schema.required.includes('preview') && !('default' in preview))
-  assert.deepEqual(preview.required ?? [], [])
-  assert.equal(preview.additionalProperties, false)
-  assert.deepEqual(Object.keys(preview.properties).sort(), ['min_margin', 'min_score'])
-  for (const rule of Object.values(preview.properties)) {
-    assert.equal(rule.type, 'number')
-    assert.equal(rule.exclusiveMinimum, 0)
-    assert.equal(rule.maximum, 1)
-    assert.ok(!('default' in rule))
+  for (const name of ['simulate_ssvep_project', rehearsal]) {
+    const schema = ctx.tools.getAll().find(tool => tool.name === prefix + name).parameters
+    const preview = schema.properties.preview
+    assert.ok(!schema.required.includes('preview') && !('default' in preview))
+    assert.deepEqual(preview.required ?? [], [])
+    assert.equal(preview.additionalProperties, false)
+    assert.deepEqual(Object.keys(preview.properties).sort(), ['min_margin', 'min_score'])
+    for (const rule of Object.values(preview.properties)) {
+      assert.equal(rule.type, 'number')
+      assert.equal(rule.exclusiveMinimum, 0)
+      assert.equal(rule.maximum, 1)
+      assert.ok(!('default' in rule))
+    }
   }
   t.diagnostic(`dsh-mcp-manager ${host('@deepseek-ai/dsh-mcp-manager/package.json').version} loaded ${tools().join(', ')}`)
 
@@ -143,11 +150,12 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
     })
     const { result } = results[0]
     assert.equal(result.isError, !!expectedError, `${name}: ${result.error?.message ?? 'unexpected success'}`)
+    if (typeof expectedError === 'function') return expectedError(result.error)
     if (expectedError) return assert.equal(result.error.info.code, expectedError)
     assert.equal(result.value.structuredContent?.ok, true, name)
     const text = result.content.find(block => block.type === 'text' && block.text.trim())?.text
     assert.ok(text, name)
-    if (name === 'simulate_project') assert.deepEqual(JSON.parse(text), result.value.structuredContent)
+    if (name === 'simulate_project' || name === rehearsal) assert.deepEqual(JSON.parse(text), result.value.structuredContent)
     return result.value.structuredContent
   }
 
@@ -222,12 +230,33 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
   assert.deepEqual(assessment.scenarios.dropout.commands, ['previous', 'next'])
   assert.deepEqual(assessment.scenarios.idle.commands, [])
   assert.deepEqual(assessment.scenarios.ambiguous.commands, [])
-  const marked = await call('rehearse_experiment', reader)
-  assert.equal(marked.origin, 'synthetic')
-  assert.equal(marked.fit, true)
-  const plain = await call('rehearse_experiment', { ...reader, markers: false })
+  const unmarked = { ...reader, markers: false }
+  const plain = await call(rehearsal, unmarked)
   assert.equal(plain.fit, false)
   assert.equal(plain.validation, null)
+  assert.deepEqual(await call(rehearsal, { ...unmarked, preview: {} }), plain)
+  await call(rehearsal, { ...unmarked, preview: strictReader.preview }, error => {
+    // A host may reject the combination before it reaches the MCP server.
+    if (error.info.code !== 'INVALID_ARGS') assert.equal(JSON.parse(error.message).error.code, 'invalid_preview')
+  })
+  const marked = await call(rehearsal, reader)
+  assert.equal(marked.origin, 'synthetic')
+  assert.equal(marked.fit, true)
+  const { preview, ...actual } = await call(rehearsal, { ...reader, preview: strictReader.preview })
+  assert.deepEqual(actual, marked)
+  assert.equal(actual.validation.passed, true)
+  assert.equal(preview.validation.passed, false)
+  assert.equal(preview.min_score, 1)
+  assert.equal(preview.min_margin, marked.parameters.min_margin)
+  assert.equal(preview.fit, false)
+  for (const report of [actual, preview]) {
+    assert.equal(report.model_saved, false)
+    assert.ok(report.mapping_diagnostic.total > 0)
+    const v = report.validation
+    assert.deepEqual(v.classes, ['previous', 'next'])
+    assert.ok(v.min_accuracy > 0 && v.min_recall > 0)
+    assert.equal(v.abstentions_by_class.reduce((a, b) => a + b, 0), v.abstentions)
+  }
   await call('create_ssvep_project', reader, 'MCP_TOOL_ERROR')
   t.diagnostic('Reader created, checked and exercised on synthetic input, with and without markers')
 
