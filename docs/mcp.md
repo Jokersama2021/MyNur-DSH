@@ -25,7 +25,7 @@ python create.py harbor --template lighthouse
 
 ## 2. 选择一个客户端
 
-**Codex** 用户在刚才的目录运行下列命令。
+**Codex** 用户请回到解压包中含 `server.py` 的目录，运行下列命令。
 
 ```sh
 python -I -B -X utf8 server.py --print-config codex

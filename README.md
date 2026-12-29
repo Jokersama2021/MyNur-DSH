@@ -12,6 +12,8 @@
 
 ## 让 DSH 做一个翻页器
 
+下方下载链接指向正式版 0.3.2。主分支为 0.3.3-rc.1 候选版，可核对旧项目。候选版生成的 Python 项目请用同版插件或 MCP 核对。旧版遇到新内核会提示 `core_changed`，请保留原文件并核对工具版本。
+
 安装 Python 3.10+ 和 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。运行下面的命令，再重启对应的 DSH 配置。SDK 用户将 `web` 换成 `sdk`。
 
 ```sh

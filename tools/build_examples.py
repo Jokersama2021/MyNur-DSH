@@ -60,7 +60,9 @@ def archive(path, directory, note):
 def build(output):
     version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
-    footer = f"\nhttps://github.com/Jokersama2021/MyNur-DSH/tree/v{version}\n"
+    # Source previews may be built before a release tag exists.
+    ref = "main" if "-" in version else "v" + version
+    footer = f"\nhttps://github.com/Jokersama2021/MyNur-DSH/tree/{ref}\n"
     with TemporaryDirectory() as folder:
         games = Path(folder).resolve() / "games"
         apps = games.parent / "apps"

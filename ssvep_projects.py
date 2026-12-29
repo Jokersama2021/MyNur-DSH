@@ -11,7 +11,7 @@ from ssvep.settings import DEFAULTS, load_config, normalize
 from ssvep.synthetic import SCENARIOS, assess_controls, run_demo
 
 
-VERSION = "0.3.2"
+VERSION = "0.3.3-rc.1"
 PRESETS = ("grid", "reader")
 _ROOT = Path(__file__).resolve().parent
 _LIMIT = 96 * 1024

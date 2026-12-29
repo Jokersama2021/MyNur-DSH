@@ -2,6 +2,8 @@
 
 Build standalone SSVEP control apps or two offline signal games. This community plugin uses synthetic input by default.
 
+Downloads on this page use stable 0.3.2. The 0.3.3-rc.1 source build can check older projects. Use a matching plugin or MCP build to check newly generated Python projects. If an older copy reports `core_changed`, keep your project intact and check the tool version.
+
 [Offline game editor](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Lab-0.3.2.html) · [MCP for Codex and other clients](mcp.md#quick-start) · [Download the plugin](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/dsh-mynur-0.3.2.tgz) · [Play the games](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Games-0.3.2.zip) · [中文](../README.md)
 
 For a guided lesson in Chinese, [download the offline classroom kit](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Classroom-0.3.2.zip). Extract the entire folder and open `00-Start.html`. The three short challenges include a teacher guide, an editor and a signal replay.
