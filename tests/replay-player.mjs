@@ -51,7 +51,7 @@ const document = {
   getElementById:get, createElement:element, createElementNS:(_,tag)=>element(tag),
   addEventListener(type,fn){ this[type]=fn; }
 };
-vm.runInNewContext(scripts.logic + "\n" + scripts.player, {
+const loaded = vm.runInNewContext(scripts.logic + "\n" + scripts.player + "\npayload", {
   document, setInterval(fn){ assert.equal(tick,null,"duplicate timer"); tick=fn; return 1; }, clearInterval(){ tick=null; }
 });
 const play = get("play").onclick;
@@ -97,4 +97,55 @@ tick();
 document.hidden=true;
 document.visibilitychange();
 checkStopped(2);
+
+// The stricter comparison must track the selected prefix, never change the original run.
+document.hidden=false;
+function seek(step) {
+  get("slider").oninput({target:{value:String(step)}});
+  checkStopped(step);
+  return get("strict").textContent;
+}
+for (const mode of ["reader","grid"]) {
+  get(mode).onclick();
+  checkStopped(1);
+  const {config,scenarios} = data.templates[mode];
+  for (const [scene,frames] of Object.entries(scenarios)) {
+    get("scenario").value=scene;
+    get("scenario").onchange();
+    checkStopped(1);
+    for (let i=frames.length-1; i>=0; i--) {
+      const text = seek(i+1);
+      const pos = positionAt(data.templates[mode],frames,i);
+      const [state,reason] = explain(frames[i],config,pos.run,scene);
+      assert.equal(get("state").textContent,state);
+      assert.equal(get("reason").textContent,reason);
+      assert.equal(get("cutoff").textContent,"得分线 " + config.min_score.toFixed(2));
+      assert(get("index").textContent.includes("已发 " + pos.sent + " 条指令"));
+      assert(text.includes("得分线调到 1") && text.includes(state));
+      assert(text.includes("原设置已发 " + pos.sent + " 条指令，试算已发 0 条"));
+      assert(text.includes(frames[i].score===null ? "没有得分" : "最高分低于 1"));
+    }
+  }
+}
+assert.deepEqual(JSON.parse(JSON.stringify(loaded)),data);
+
+// A future perfect score only invalidates the comparison from that step onward.
+get("scenario").value="dropout";
+get("scenario").onchange();
+checkStopped(1);
+const dropout = loaded.templates.grid.scenarios.dropout;
+const perfect = dropout[4];
+const winner = perfect.scores.indexOf(perfect.score);
+assert(winner>=0);
+perfect.scores[winner] = 1;
+perfect.score = 1;
+for (const step of [5,6,dropout.length]) {
+  const text = seek(step);
+  assert.match(text,/暂不显示对照/);
+  assert.doesNotMatch(text,/试算已发 0/);
+}
+assert.match(seek(4),/试算已发 0/);
+get("reader").onclick();
+checkStopped(1);
+assert.match(get("strict").textContent,/试算已发 0/);
 console.log(checked,"replay states and playback announcements passed");

@@ -266,10 +266,11 @@ footer { color:var(--sub); font-size:12px; margin-top:10px }
   <div id="readout" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></div>
 </section>
 <details>
-  <summary>这一步是怎么判定的？</summary>
+  <summary>这一步如何判定？得分线调到 1 会怎样？</summary>
+  <p id="strict"></p>
   <p id="rule"></p>
   <p id="origin"></p>
-  <p>回放读取 Python 示例的合成结果，不连接设备。得分表示样本和各个参考信号的相关程度，不能当作真人识别准确率。</p>
+  <p>回放读取 Python 示例的合成结果，不连接设备。CCA 得分表示样本和参考信号的相关程度，不能用来判断信号质量或真人识别准确率。</p>
   <p>在项目目录复现同一段判定</p>
   <code id="command"></code>
 </details>
@@ -349,6 +350,15 @@ function show(step,save=true) {
   const frame = frames[index];
   const pos = positionAt(template, frames, index);
   const [state, reason] = explain(frame,config,pos.run,scene);
+  // A score of 1 could pass the stricter gate. Never infer later decisions
+  // from the original streak, or use future frames to explain this step.
+  const peak = Math.max(...frames.slice(0,index+1).map(f => f.score ?? 0));
+  const trial = frame.score === null ? "两种设置都是「" + state + "」，这一步没有得分。"
+    : "原设置「" + state + "」。" + (frame.candidate ? "领先分差已达标，但" : "")
+      + "最高分低于 1，试算时不发指令。";
+  write("strict", peak < 1
+    ? "用同一段合成输入试算，只把得分线调到 1。" + trial + "截至这一步，原设置已发 " + pos.sent + " 条指令，试算已发 0 条。"
+    : "已有得分达到 1，需重新计算连续确认次数，暂不显示对照结果。");
   let where;
   if (mode==="reader") {
     const book = template.book;
