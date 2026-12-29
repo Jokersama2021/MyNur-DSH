@@ -68,6 +68,8 @@ class Setup(unittest.TestCase):
         self.assertIn("游戏未通关", detail)
         self.assertIn("动作自检和按轮验证未通过", detail)
         self.assertIn("符合预期", detail)
+        self.assertIn("临时示例", detail)
+        self.assertIn("2/4 项通过，未通过的场景为依次选中、断流恢复", detail)
         self.run_cli("--check", "--output-root", str(self.root), success=False)
         self.run_cli("--print-config", "json", "--output-root", "relative", success=False)
         self.assertEqual(list(self.base.iterdir()), [])
@@ -410,6 +412,8 @@ def simulate({signature}):
         self.assertEqual(hello["capabilities"]["prompts"], {"listChanged": False})
         self.assertIn("scenario=all", hello["instructions"][:512])
         self.assertIn("synthetic", hello["instructions"][:512])
+        self.assertIn("original settings", hello["instructions"])
+        self.assertIn("confirm the project", hello["instructions"])
         self.assertIsNone(session.handle(dict(jsonrpc="2.0", method="notifications/initialized")))
         actual = send("prompts/list")["result"]["prompts"]
         self.assertEqual([p["name"] for p in actual], ["mynur_reader", "mynur_game", "mynur_experiment"])

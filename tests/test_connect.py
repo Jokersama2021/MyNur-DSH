@@ -96,7 +96,11 @@ class ConnectTest(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertTrue(both.startswith(original))
                 self.assertIn("临时试算 · 门槛 84% · 目标 5 星 · 原文件不变", both)
-                self.assertIn("综合  第 26 秒达标", both)
+                self.assertIn("试算·综合  第 26 秒达标（原作仅得 4 星）", both)
+                trial = connect.inspect_game(self.file, preview={"threshold": 0.84, "goal": 5})
+                outcomes = dict(trial.preview_forecast)
+                for label, saved_result in saved.forecast:
+                    self.assertIn(f"试算·{label}  {outcomes[label]}（原作{saved_result}）", both)
                 self.assertEqual((self.file.read_bytes(), self.file.stat().st_mtime_ns), before)
             probe.assert_not_called()
             host.assert_not_called()
@@ -124,6 +128,11 @@ class ConnectTest(unittest.TestCase):
                     self.assertEqual(caught.exception.code, 2)
                     self.assertNotIn("private", err.getvalue())
                     self.assertIn("--", err.getvalue())
+                    if "--inspect" not in options:
+                        self.assertIn('connect.py --inspect "我的游戏.html"', err.getvalue())
+                        self.assertIn("沿用原作", err.getvalue())
+                        self.assertNotIn("--preview-goal 5", err.getvalue())
+                        self.assertNotIn("--preview-threshold 0.84", err.getvalue())
                     if options[-1] in ("84", "84%"):
                         self.assertIn("84% 填 0.84", err.getvalue())
             read.assert_not_called()

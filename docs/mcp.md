@@ -18,7 +18,7 @@ python -I -B -X utf8 server.py --check
 
 在 macOS 或 Linux 上可把 `python` 换成 `python3`。Windows 装了启动器时可用 `py -3`。看到 `OK · 8 tools · 3 prompts`，说明安装自检通过。`--check` 只测试临时项目，不检查你的输出根目录或作品，也不需要客户端或设备。
 
-**离线看三组对照。** 先运行 `python server.py --help`。仅当列出 `--report` 时，运行 `python server.py --check --report text` 看原作和试算，或用 `python server.py --check --report json` 读取 `comparisons`。示例故意提高门槛，灯塔只得 4/5 星、翻页动作只通过 2/4 项、实验拒判 6/6 次都是预期结果。安装自检仍应显示 `OK`（JSON 为 `ok=true`）。
+**离线看三组对照。** 先运行 `python server.py --help`。仅当列出 `--report` 时，运行 `python server.py --check --report text` 看原作和试算，或用 `python server.py --check --report json` 读取 `comparisons`。示例故意提高门槛，灯塔只得 4/5 星、翻页器仅空闲和双目标两项符合预期（2/4 项，均无命令）、实验拒判 6/6 次都是预期结果。安装自检仍应显示 `OK`（JSON 为 `ok=true`）。
 
 **更新后先确认试算入口。** 固定源码 `a036811` 支持游戏、SSVEP 动作和带标记实验三种试算，但没有 `--report`。同为 `0.3.3-rc.1` 的不同构建可能支持不同参数。用新目录里的 `server.py` 重新生成配置，保留原作品根目录。重启客户端或重载 DSH 插件，再看当前工具列表，分别检查 `simulate_project`、`simulate_ssvep_project` 和 `rehearse_experiment` 有没有 `preview`。若看到 `simulation_unavailable`，请把完整包解压到新目录，更新入口并重连。
 
@@ -56,6 +56,8 @@ python -I -B -X utf8 server.py --print-config json
 先让客户端调用 `list_templates`。旧版可能不检查输出目录，未返回 `output_root_error` 也不能保证目录可写。若返回这个字段，即使能看到模板，也先别新建。按提示修正输出根目录，重启客户端后再查一次。
 
 **忘了短名？** 在本机打开当前 `outputRoot` 或 `--output-root` 指定的文件夹。只告诉助手选中作品的文件夹短名和类型即可。不要发送路径或目录清单。`list_templates` 列出的是示例，无法查找已保存的作品。
+
+**核对的是哪一份？** 不同输出目录下可能有同名作品。请对照原作的标题、门槛和目标星数，或翻页器的参数。若试跑返回的原作设置与上次核对不同，先确认目录和作品，再重新核对。
 
 **已有作品报 `not_found` 时，不要同名新建。** 若把 `Projects/book` 设成输出根目录，请改回上一级 `Projects`。移动作品后也要更新根目录。重启客户端，再用原短名核对。`index.html` 用 `validate_project`，`main.py` 和 `config.json` 用 `validate_ssvep_project`。网页作品的文件夹若改过名，请恢复原短名。同名目录即使为空也不会被覆盖。
 
@@ -150,7 +152,7 @@ Extract each version into its own folder. Use the scripts in the folder you chos
 
 Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This tests temporary projects only and skips your output root and projects.
 
-**Compare three offline examples.** Run `python server.py --help` first. Only if it lists `--report`, use `python server.py --check --report text` for a readable comparison or `python server.py --check --report json` for structured `comparisons`. The preview deliberately raises the thresholds. Expect 4/5 stars, 2/4 reader checks passing and 6/6 experiment trials rejected. The installation check should still show `OK` (`ok=true` in JSON).
+**Compare three offline examples.** Run `python server.py --help` first. Only if it lists `--report`, use `python server.py --check --report text` for a readable comparison or `python server.py --check --report json` for structured `comparisons`. The preview deliberately raises the thresholds. Expect 4/5 stars, 2/4 reader checks passing (idle and ambiguous input both correctly produce no commands) and 6/6 experiment trials rejected. The installation check should still show `OK` (`ok=true` in JSON).
 
 To configure the client, run `python -I -B -X utf8 server.py --print-config codex` or replace `codex` with `json`. The default output root is `~/MyNur/Projects`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
 

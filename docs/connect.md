@@ -43,7 +43,7 @@ py -3 .\connect.py --gui
 
 在 MyNur Connect 窗口点「选择游戏 HTML」，核对游戏标题、门槛和目标。四组 36 秒合成预测显示第几秒集齐目标星数，未达标时显示所得星数。离线试玩请双击游戏 HTML。
 
-**当前源码窗口**按游戏菜单显示场景。灯塔依次为「综合演示、稳定信号、质量较差、中途断流」，飞车为「混合信号、稳定信号、质量不佳、信号中断」。终端里分别叫「综合、稳定、质量异常、断流」。用 0.3.2 时，选好游戏后在核对区找「综合」，对应新版首行。
+**当前源码窗口**按游戏菜单显示场景。灯塔依次为「综合演示、稳定信号、质量较差、中途断流」，飞车为「混合信号、稳定信号、质量不佳、信号中断」。终端按「稳定、综合、质量异常、断流」排列。请按场景名核对。用 0.3.2 时，选好游戏后在核对区找「综合」，对应新版首行。
 
 **看到「离线核对完成」时**，对照「所选文件」和配色。这里只显示文件名，不显示父目录。同名时点「换个游戏」，从确认过的目录重选。点默认按钮「完成并关闭」即可。正式版 0.3.2 和早期候选版核对后直接关窗，无需点「查找 LSL 来源」。
 
@@ -72,7 +72,9 @@ python connect.py --inspect "我的游戏.html"
 python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goal 5
 ```
 
-两个选项仅限 `--inspect`。门槛为 0–1（0.84 即 84%），目标为 1–20 的整数。可省略其中一个，沿用原值。原报告后会追加四组试算结果，不改作品，也不连接设备。
+两个选项仅限 `--inspect`。门槛为 0–1（0.84 即 84%），目标为 1–20 的整数。省略一项就沿用原值。原报告后追加四组试算，不改作品，也不连接设备。当前源码在每行括号内列出原作结果。
+
+上例同时指定了门槛和目标。若原作目标是 6 星，只把门槛调到 84%，「综合」得 5 星，仍未达标。目标改为 5 星时，第 26 秒达标。
 
 从其他目录启动时，用双引号分别括住脚本和游戏的路径。比如，在同时包含「课堂 练习 (2)」和「我的作品」两个文件夹的上级目录中运行下面的命令。请换成自己的两个路径。
 
@@ -134,7 +136,7 @@ Need a game first? Open `Lab.html` from the Classroom ZIP or `MyNur-Lab-*.html` 
 
 In MyNur Connect, click 选择游戏 HTML and check the game title, threshold and goal. Each 36-second simulation shows when you reach the goal or how many stars you earn if you fall short. Double-click the game HTML to play offline.
 
-**The current source build** uses the game menu labels for mixed, steady, poor quality and dropout. The lighthouse shows 综合演示, 稳定信号, 质量较差 and 中途断流. The racer shows 混合信号, 稳定信号, 质量不佳 and 信号中断. Terminal reports call these 综合, 稳定, 质量异常 and 断流. In 0.3.2, look for 综合 in the results after selecting a game. It matches the first row in the new window.
+**The current source build** uses the game menu labels for mixed, steady, poor quality and dropout. The lighthouse shows 综合演示, 稳定信号, 质量较差 and 中途断流. The racer shows 混合信号, 稳定信号, 质量不佳 and 信号中断. Terminal reports list 稳定 (steady) before 综合 (mixed), followed by 质量异常 and 断流. Match rows by name. In 0.3.2, look for 综合 in the results after selecting a game. It matches the first row in the new window.
 
 **If you see 离线核对完成**, check 所选文件 (selected filename) and the palette. The window omits the parent folder. For identical filenames, use 换个游戏 (Change game) to select the file from the intended folder. 未更换作品 means the previous game is still selected. The default button 完成并关闭 (Finish and close) ends the check. On 0.3.2 and earlier candidate builds, close the window without clicking 查找 LSL 来源.
 
@@ -146,7 +148,9 @@ With Python 3.10+, run `python connect.py --check` to test the installation and 
 python connect.py --inspect "作品.html" --preview-threshold 0.84 --preview-goal 5
 ```
 
-Both options require `--inspect`. The threshold ranges from 0 to 1 (0.84 means 84%). The goal is an integer from 1 to 20. Omit either option to keep its original value. Four preview results follow the original report. The file stays unchanged and no device is contacted.
+Both options require `--inspect`. The threshold ranges from 0 to 1 (0.84 means 84%). The goal is an integer from 1 to 20. Omit either option to keep its original value. Four preview results follow the original report. The current source build shows the original result in parentheses on each preview line. The file stays unchanged and no device is contacted.
+
+The example sets both options. With a six-star goal, changing only the threshold to 84% earns five stars in 综合 (Mixed), one short. With a five-star goal, the game finishes at 26 seconds.
 
 For live input, install the optional requirements and a working liblsl. Verify the device and signal quality in Studio. Enable LSL only with permission on a trusted network. Run `python connect.py`, choose the game and click 查找 LSL 来源 (Find LSL sources). If the search fails, check the optional dependencies. If no source appears, check sharing, the source ID and channel units. Click 重新查找 (Retry) or 返回核对 (Back to offline results). Older windows use 查找 LSL 来源 to retry.
 

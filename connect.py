@@ -279,9 +279,10 @@ def show_report(game):
     for label, outcome in game.forecast:
         print(label, outcome, sep="  ")
     if game.preview_summary:
-        print(f"临时试算 · {game.preview_summary} · 原文件不变")
+        print(f"\n临时试算 · {game.preview_summary} · 原文件不变")
+        saved = dict(game.forecast)
         for label, outcome in game.preview_forecast:
-            print(label, outcome, sep="  ")
+            print(f"试算·{label}  {outcome}（原作{saved[label]}）")
 
 
 def _choose_game(path):
@@ -345,7 +346,8 @@ def _preview_args(parser, args):
     if not (args.preview_threshold or args.preview_goal):
         return None
     if not args.inspect:
-        parser.exit(2, "试算参数只能与 --inspect 一起使用。\n")
+        parser.exit(2, '试算仅限离线核对。将原命令的模式改为 --inspect，保留游戏路径和试算参数。\n'
+                       '未指定的门槛或目标沿用原作。命令开头示例：python connect.py --inspect "我的游戏.html"\n')
     preview = {}
     try:
         for key, values, convert in (("threshold", args.preview_threshold, float), ("goal", args.preview_goal, int)):

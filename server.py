@@ -45,6 +45,8 @@ INSTRUCTIONS = (
     "All trials are synthetic. Never run custom code or ask for recordings or device IDs. "
     "Live setup requires local consent. Reply in the user's language. "
     "Tool success alone does not mean a check passed or a game was won. "
+    "Compare the project ID, entry and original settings with the validated result. "
+    "If they differ, pause and confirm the project before rechecking. "
     "For a game goal of N stars, use scenario=mixed and preview on the confirmed project. "
     "The Nth highest non-null score (including ties) is the highest winning threshold. "
     "If fewer than N scores exist, no threshold can win."
@@ -466,22 +468,25 @@ def _check_install():
 
 def _check_text(report):
     pairs = report["comparisons"]
-    lines = ["试算故意提高了门槛。游戏未通关、动作自检和按轮验证未通过，均符合预期。"]
+    lines = ["这里只对照临时示例。试算故意提高了门槛，游戏未通关、动作自检和按轮验证未通过，均符合预期。"]
+    names = {"sequence": "依次选中", "idle": "空闲", "dropout": "断流恢复", "ambiguous": "双目标"}
     for side, label in (("saved", "原作"), ("preview", "试算")):
         game = pairs["game"][side]
         actions = pairs["actions"][side]
         marked = pairs["experiment"][side]
         status = f"第 {game['completed_at']} 秒完成" if game["completed"] else "未完成"
-        passed = sum(item["passed"] for item in actions["scenarios"].values())
+        failed = [names.get(key, key) for key, item in actions["scenarios"].items() if not item["passed"]]
+        count = len(actions["scenarios"])
+        detail = f"，未通过的场景为{'、'.join(failed)}" if failed else ""
         fit = "已在内存拟合" if marked["fit"] else "未拟合最终模型"
         lines.extend([
             f"{label} · 灯塔门槛 {game['threshold']:.0%}，翻页器最低得分 {actions['min_score']:g}",
             f"  灯塔综合演示  {game['stars']}/{game['goal']} 星，{status}",
-            f"  翻页动作自检  {passed}/{len(actions['scenarios'])} 项通过",
+            f"  翻页动作自检  {count - len(failed)}/{count} 项通过{detail}",
             f"  带标记实验    按轮正确率 {marked['accuracy']:.0%}，拒判 "
             f"{marked['abstentions']}/{marked['trials']} 次，{fit}",
         ])
-    lines.append("只使用临时作品，未保存模型。动作自检与按轮验证分别判断。")
+    lines.append("动作自检统计符合预期的场景数，未实际翻页。实验单独验证，未保存模型。")
     return "\n".join(lines)
 
 

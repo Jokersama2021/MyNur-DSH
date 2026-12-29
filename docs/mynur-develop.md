@@ -8,7 +8,7 @@
 
 若技能可见却找不到 `mcp__mynur__list_templates`，先说明工具尚不可用。请用户确认 DSH 使用 Python 3.10+，可将插件设置 `python` 或环境变量 `MYNUR_HARNESS_PYTHON` 指向本机已有、可信的解释器文件绝对路径，不附加参数，重启 DSH 后再查。
 
-调用 `mcp__mynur__list_templates`。正常时没有 `output_root_error`。若有，即使列出了模板也不要新建。请用户按提示修正输出根目录，重启对应的 DSH 配置，再次核对。`server.py --check` 只测试临时项目。
+调用 `mcp__mynur__list_templates`。正常时没有 `output_root_error`。若有，即使列出了模板也不要新建。请用户按提示修正输出根目录，重启对应的 DSH 配置，再次核对。`server.py --check` 只测试临时项目。解释安装报告时，`OK` 或顶层 `ok=true` 表示安装自检通过。`comparisons` 中的 `saved` 是临时示例原作，`preview` 提高门槛后未通过符合预期。不要据此判断用户作品。
 
 笼统的「做一个脑机控制项目」默认选 `grid`，明确是合成数据。想要打开浏览器就能玩，选 `lighthouse`。不要猜设备型号、通道、来源 ID 或训练效果。
 
@@ -19,9 +19,11 @@
 | 非方向自定义命令 | `create_ssvep_project`，`preset=grid`，`config.adapter=console` | 配对等长的 `frequencies_hz` 和 `commands`，再接应用回调。可参考 DSH 插件包内的[课堂提词器](stage.md)（`docs/stage.md`） |
 | 星港灯塔、逐光飞车 | `create_project`，`template_id=lighthouse` 或 `racer` | 标题、配色、星数、阈值 |
 
-作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。不要使用路径、设备名、身份信息。已有作品直接核对，跳过创建。遇 `already_exists` 保留原作。意图不明时先问要复用还是另建，不自动换名重试。
+作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。中文游戏名填 `config.title`，另取英文短名。不要使用路径、设备名、身份信息。已有作品直接核对，跳过创建。遇 `already_exists` 保留原作。意图不明时先问要复用还是另建，不自动换名重试。
 
 新建后沿用返回的 `project_id`，已有作品用用户确认的短名。核对、试跑和实验都用同一个短名，核实返回的 `project_id` 和 `entry`。例如新建四向作品 `maze` 后，下文的 `book` 都要换成 `maze`。失败时不改用示例短名。
+
+不同输出目录里可能有同名作品。核对时先与用户说的原作设置对照。试跑和演练时，再比较两次返回的原作字段。游戏看 `template_id`、`config`，翻页器和棋盘看 `template_version`、`controller`、`channel_count`、`parameters`。有出入就暂停，请用户在本机确认输出目录和作品，重新核对后再继续。不要用 `preview` 补成预期设置。可见字段相同也不能证明所有文件逐字节相同。
 
 交付时给出 `entry`，说明它相对于当前输出根目录，默认在用户主目录下的 `MyNur/Projects`，宿主可覆盖。忘记短名时，请用户在本机查看该目录，只提供所选文件夹的短名和类型。`index.html` 是网页游戏入口，`main.py` 是 Python 项目入口。`list_templates` 不列出已保存的作品。
 
