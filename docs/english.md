@@ -8,6 +8,8 @@ Downloads on this page use stable 0.3.2. It can check grid and reader projects c
 
 For a guided lesson in Chinese, [download the offline classroom kit](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-Classroom-0.3.2.zip). Extract the entire folder and open `00-Start.html`. The three short challenges include a teacher guide, an editor and a signal replay.
 
+If you [build the classroom kit from the current source](develop.md#给班级分发), open `Lab.html` and raise the goal by one star. Click 对照四种信号 (Compare four signals). Switch between 原来 (Original) and 现在 (Current) to see how long each signal takes to reach the goal. The comparison leaves your draft and the game in progress unchanged. The 0.3.2 download does not have this comparison.
+
 Open the editor in your browser, choose a game and change its title or threshold. Drafts aren't saved automatically. Click 下载作品 to download the current game. If you edit both games, download each separately and check that both downloads finish before leaving.
 
 Double-click the downloaded HTML to play offline. To edit it again, return to the editor, click 重新编辑 (0.3.2) or 打开作品 (0.3.3-rc.1) and select the downloaded file. The editor uses Chinese labels and simulated input. No Python or hardware is required.
@@ -40,7 +42,7 @@ In the mixed simulation, four valid scores reach 85% in 36 seconds, leaving you 
 
 Try asking “What happens in the mixed scenario at 84%? Keep my original unchanged.” If the tool offers `preview`, the trial reaches five stars at second 26. The saved game still uses 85%.
 
-With the default output folder, open `~/MyNur/Projects/nightport/index.html`. If `nightport` already exists, choose a new folder name for this example and open the returned entry. To retest an existing game, skip creation and use its saved threshold. The optional `mynur-develop` skill guides the host through eight tools under `mcp__mynur__`. They list templates, create an offline project, validate saved content against installed templates and simulate synthetic input. No hardware or account is required to run the standalone games.
+Each returned `entry` is relative to your MyNur output folder, normally `~/MyNur/Projects/`. If `nightport` already exists, choose an unused name for the new game. Double-click `index.html` in the returned folder (`nightport` in this example). To retest an existing game, skip creation and use its saved threshold. The optional `mynur-develop` skill guides the host through eight tools under `mcp__mynur__`. They list templates, create an offline project, validate saved content against installed templates and simulate synthetic input. No hardware or account is required to run the standalone games.
 
 If needed, set `MYNUR_HARNESS_PYTHON` to the absolute path of a local Python executable, such as `python.exe` on Windows. A folder or command line such as `py -3` won’t work. For a custom output folder, set `MYNUR_HARNESS_OUTPUT` to its absolute path. Restart DSH after changing either setting. Uninstall with `dsh plugin --profile web remove dsh-mynur`. The projects remain on disk.
 
@@ -52,7 +54,7 @@ Try this in DSH. If `book` already exists, ask to validate and simulate it witho
 
 If `simulate_ssvep_project` offers `preview` in DSH or MCP, ask “Which synthetic commands change if I temporarily set `min_score` to 1?” This leaves the original untouched and does not measure human performance.
 
-Use the returned entry to open a terminal in the folder containing `main.py`. You can also [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip), extract the ZIP into a fresh folder and open a terminal in `book`. To create the reader from source instead, run these commands from the repository root. If `games/book` exists, choose a new name in both commands. Stop if creation fails.
+Open a terminal in the folder containing the returned `main.py`, normally `~/MyNur/Projects/book/` for this example. You can also [download the standalone examples](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip), extract the ZIP into a fresh folder and open a terminal in `book`. To create the reader from source instead, run these commands from the repository root. If `games/book` exists, choose a new name in both commands. Stop if creation fails.
 
 ```sh
 python create_ssvep.py book --preset reader --output-root ./games
@@ -82,7 +84,7 @@ The baseline uses training-free canonical correlation analysis. A separate neare
 
 ### Optional live input for the reader
 
-1. In `book`, run `python -m pip install -r requirements-live.txt`. Make sure Python can load [liblsl](https://github.com/sccn/liblsl/releases).
+1. In your reader folder, run `python -m pip install -r requirements-live.txt`. Make sure Python can load [liblsl](https://github.com/sccn/liblsl/releases).
 2. Verify the connection and signal quality in Studio. Use normal acquisition only. With permission, share the required EEG channels via LSL on a trusted network. The default reader uses `CH1` and `CH2`.
 3. Run `python main.py --list-sources`. Match `sample_rate_hz` and `channels` in `config.json` to your source. Replace `SOURCE_ID` below with its exact, unique ID.
 4. Run `python experiment.py check --source-id "SOURCE_ID"`. This checks one received window. It cannot assess electrode contact. If the check fails, review the local suggestions, correct the settings and check again.

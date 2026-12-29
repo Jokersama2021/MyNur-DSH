@@ -170,7 +170,7 @@ python -IBS tools/build_classroom.py --students ./dist/class
 用当前源码构建后，可先花一分钟试试这三个页面。「回到第 26 秒」、撤销重置和回放关键步是新版操作。
 
 1. 打开 `00-Start.html`，点柱子或在图上拖动，再点「回到第 26 秒」。查看分数不改星数。按一次减号，门槛从 85% 降到 84%，第 26 秒刚好拿到第五颗星。
-2. 点「用 84% 打开作品工坊」，再点「恢复默认」。在继续修改前点「撤销」，检查门槛是否回到 84%。设置变化会重新开局。
+2. 点「用 84% 打开作品工坊」，再点「恢复默认」。在继续修改前点「撤销」，检查门槛是否回到 84%。设置变化会重新开局。把目标调到 6 星，点「对照四种信号」。84% 时，综合演示最多 5 星，稳定信号在第 24 秒集齐 6 星。点「原来」和「现在」可比较两套规则，只看对照不会改动草稿。
 3. 打开 `Replay.html`，选「翻页器」和「中途断流」。依次跳到第 5、7、14 步，观察页码。点「对比得分线 1」，对照原设置已发的两条指令和试算的零条。画面仍按原设置回放。
 
 从源码根目录运行 `node tests/replay-player.mjs "/path/to/classroom/Replay.html"`，将参数换成解压后的回放文件，即可离线核对回放状态和播放提示。
@@ -191,9 +191,12 @@ python -IBS tools/replay_frames.py --output-dir ./dist/pages
 
 ```sh
 node tests/check_workshop.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-signals.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-lesson-display.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-workshop-touch.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-range-touch.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-workshop-pointer.mjs "/path/to/classroom" "/path/to/chrome"
+node tests/check-button-repeat.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-lesson-touch.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-lesson-review.mjs "/path/to/classroom" "/path/to/chrome"
 node tests/check-lesson-return.mjs "/path/to/classroom" "/path/to/chrome"
