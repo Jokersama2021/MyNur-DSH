@@ -76,7 +76,7 @@ class ConnectTest(unittest.TestCase):
                 for preview in ({"threshold": 0}, {"goal": 20}, {"threshold": 0.84, "goal": 5}):
                     with self.subTest(template=template, preview=preview):
                         checked = connect.inspect_game(self.file, preview=preview)
-                        for key in ("page", "summary", "forecast"):
+                        for key in ("page", "summary", "forecast", "palette"):
                             self.assertEqual(getattr(checked, key), getattr(saved, key))
                         trial = projects.run_tool(self.root, "simulate_project", {
                             "project_id": project_id, "scenario": "all", "preview": preview,
@@ -114,6 +114,7 @@ class ConnectTest(unittest.TestCase):
             (*args, goal, "0"), (*args, goal, "21"), (*args, goal, "1.5"),
             (*args, level, "nan"), (*args, level, "inf"), (*args, level, "-0.1"),
             (*args, level, "1.01"), (*args, level, "private-value"),
+            (*args, level, "84"), (*args, level, "84%"),
         ]
         with patch.object(connect, "inspect_game") as read, patch.object(connect, "list_sources") as probe:
             for options in cases:
@@ -123,6 +124,8 @@ class ConnectTest(unittest.TestCase):
                     self.assertEqual(caught.exception.code, 2)
                     self.assertNotIn("private", err.getvalue())
                     self.assertIn("--", err.getvalue())
+                    if options[-1] in ("84", "84%"):
+                        self.assertIn("84% 填 0.84", err.getvalue())
             read.assert_not_called()
             probe.assert_not_called()
 
@@ -262,6 +265,18 @@ class ConnectTest(unittest.TestCase):
             probe.assert_not_called()
             host.assert_not_called()
 
+    def test_pasted_chinese_quotes_require_a_retry_without_guessing_the_path(self):
+        with patch.object(connect, "inspect_game", wraps=connect.inspect_game) as read, \
+                patch.object(connect, "list_sources") as probe:
+            answers = [f"“{self.file}”", f"「{self.file}」", f"'{self.file}'", ""]
+            status, log = self.run_cli("--text", answers=answers)
+            self.assertEqual(status, 0)
+            self.assertEqual(log.count("中文引号"), 2)
+            self.assertNotIn(connect.SINGLE_GAME_HINT, log)
+            self.assertIn("河湾赛车", log)
+            read.assert_called_once_with(str(self.file))
+            probe.assert_not_called()
+
     def test_redirected_paths_accept_utf8_or_the_local_windows_encoding(self):
         redirected = """
 import runpy, sys
@@ -379,7 +394,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                     patch.object(play_live.ThreadingHTTPServer, "__init__") as bind:
                 self.assertEqual(self.run_cli("--inspect", str(self.file)), (1, connect.UNREADABLE_GAME + "\n"))
                 picker.scan()
-                picker.review.assert_called_with(connect.UNREADABLE_GAME)
+                picker.review.assert_called_with(connect.UNREADABLE_GAME, retry=True)
                 self.assertIs(picker.game, chosen)
                 picker.launch(demo_source(), "CH1")
                 self.assertEqual(picker.message.configure.call_args.kwargs["text"], connect.UNREADABLE_GAME)
@@ -456,6 +471,62 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             self.assertEqual(seen, [("local-mock", "CH5")])
         self.assertEqual(self.file.read_bytes(), game.page)
 
+    def test_offline_review_identifies_the_file_without_defaulting_to_discovery(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        picker = connect_ui.Picker.__new__(connect_ui.Picker)
+        picker.game = connect.inspect_game(self.file)
+        picker.frame, picker.session, picker.scan = Mock(), Mock(), Mock()
+        picker.pad, picker.width, picker.heading, picker.small = 18, 440, None, None
+        picker.reset, picker.label, picker.actions, picker._forecast = Mock(), Mock(), Mock(), Mock()
+        with patch.object(connect_ui, "tk"), patch.object(connect_ui, "ttk") as ttk:
+            picker.review()
+        picker.reset.assert_called_once_with("离线核对完成", note="")
+        labels = [call.args[0] for call in picker.label.call_args_list]
+        self.assertTrue(any(text.endswith(self.file.name) for text in labels))
+        self.assertNotIn(str(self.root), "".join(labels))
+        self.assertTrue(any("可选" in text for text in labels))
+        self.assertIs(ttk.Button.call_args.kwargs["command"], picker.scan)
+        picker.scan.assert_not_called()
+        picker.actions.assert_called_once_with("完成并关闭", picker.close, "换个游戏", picker.browse)
+        self.assertTrue(any(text.endswith(" · 极光") for text in labels))
+
+        # An unsuccessful explicit search offers retry, not exit or an automatic rescan.
+        picker.review(connect.NO_SOURCES, retry=True)
+        picker.actions.assert_called_with("重新查找", picker.scan, "返回核对", picker.review)
+        picker.scan.assert_not_called()
+
+    def test_review_theme_follows_verified_page_not_a_replacement_file(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        first = connect.inspect_game(self.file)
+        config = projects._config("racer", {"title": first.title, "palette": "sunset"})
+        self.file.write_bytes(projects._render("speed", "racer", config))
+        second = connect.inspect_game(self.file)
+        self.assertEqual((first.title, first.summary), (second.title, second.summary))
+        self.assertEqual(connect_ui._review_summary(first), first.summary + " · 极光")
+        self.assertEqual(connect_ui._review_summary(second), second.summary + " · 晚霞")
+        preview = connect.inspect_game(self.file, preview={"goal": 6})
+        self.assertEqual(preview.palette, "sunset")
+        fields = (first.path, first.page, first.title, first.summary, first.forecast)
+        old = connect.Game(*fields, preview.preview_summary, preview.preview_forecast)
+        self.assertEqual((old.preview_summary, old.preview_forecast), (preview.preview_summary, preview.preview_forecast))
+        for game in (old, connect.Game(*fields), connect.Game(*fields, palette="unknown")):
+            self.assertEqual(connect_ui._review_summary(game), first.summary)
+
+    def test_display_filename_keeps_download_suffix_and_removes_controls(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        name = "工坊" * 70 + "\n\u202e (2).HTML"
+        shown = connect_ui._game_filename(self.root / name)
+        self.assertTrue(shown.endswith(" (2).HTML"))
+        self.assertTrue(shown.isprintable())
+        self.assertNotIn(str(self.root), shown)
+        self.assertEqual(connect_ui._game_filename(self.root / "speed"), "index.html")
+
     def test_lab_open_failure_offers_manual_retry_without_exposing_a_path(self):
         with patch.dict(sys.modules, {"tkinter": Mock()}):
             import connect_ui
@@ -465,9 +536,23 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         picker = connect_ui.Picker.__new__(connect_ui.Picker)
         picker.game = None
         picker.session, picker.reset, picker.label, picker.actions = Mock(), Mock(), Mock(), Mock()
-        picker.heading = None
+        picker.heading, picker.small, picker.pad = None, None, 18
         with patch.object(connect_ui, "__file__", str(self.root / "connect_ui.py")), \
                 patch.object(connect_ui.webbrowser, "open") as browser:
+            picker.review()
+            labels = [call.args[0] for call in picker.label.call_args_list]
+            self.assertTrue(any("index.html" in text for text in labels))
+            self.assertTrue(any("MyNur-Lab" in text for text in labels))
+            self.assertTrue(any("下载作品" in text for text in labels))
+            self.assertNotIn("还没有游戏", "".join(labels))
+            self.assertNotIn("private-marker", "".join(labels))
+            picker.label.reset_mock()
+            with patch.object(connect_ui.Path, "glob", return_value=[]):
+                picker.review()
+                picker.actions.assert_called_with("选择游戏 HTML", picker.browse)
+                labels = [call.args[0] for call in picker.label.call_args_list]
+                self.assertNotIn("MyNur-Lab", "".join(labels))
+                self.assertTrue(any("还没有游戏" in text and "下载作品" in text for text in labels))
             picker.review()
             for result in (False, OSError("private-marker"), connect_ui.webbrowser.Error("private-marker"), True):
                 picker.reset.reset_mock()

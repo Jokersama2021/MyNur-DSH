@@ -33,6 +33,10 @@ class PickerTest(unittest.TestCase):
         box.event_generate("<<ComboboxSelected>>")
         self.root.update()
 
+    def scan_button(self):
+        return next(w for w in self.picker.frame.winfo_children()
+                    if isinstance(w, connect_ui.ttk.Button) and w.cget("text") == "查找 LSL 来源")
+
     def test_failed_replacement_preserves_the_game_and_focuses_the_file_button(self):
         picker = self.picker
         width, height = (self.root.winfo_pixels(size) for size in ("3.9i", "2.7i"))
@@ -79,7 +83,6 @@ class PickerTest(unittest.TestCase):
     def test_short_window_keeps_actions_visible_and_scrolling_does_not_select_a_source(self):
         picker = self.picker
         self.root.geometry("380x300")
-        picker.review(connect.NO_SOURCES)
         self.root.update()
         for button in (picker.go, picker.back):
             self.assertTrue(button.winfo_ismapped())
@@ -87,6 +90,13 @@ class PickerTest(unittest.TestCase):
             self.assertLessEqual(button.winfo_rooty() + button.winfo_height(),
                                  self.root.winfo_rooty() + self.root.winfo_height())
         self.assertLess(picker.view.yview()[1], 1)
+        picker.review(connect.NO_SOURCES, retry=True)
+        self.root.update()
+        self.assertIs(self.root.focus_lastfor(), picker.go)
+        self.assertTrue(picker.go.winfo_ismapped())
+        self.assertEqual(picker.go.winfo_height(), picker.go.winfo_reqheight())
+        self.assertLessEqual(picker.go.winfo_rooty() + picker.go.winfo_height(),
+                             self.root.winfo_rooty() + self.root.winfo_height())
         picker.choose([dict(name="MyNur", source_id="first", rate_hz=500, channels=["CH1"])])
         self.root.update()
         picker.source.event_generate("<MouseWheel>", delta=-120)
@@ -165,15 +175,44 @@ class PickerTest(unittest.TestCase):
                     self.assertEqual((picker.source.current(), picker.channel.current()), (1, 1))
                     self.assertGreater((picker.view.yview()[0] - start) * direction, 0)
 
-    def test_enter_then_escape_cancels_without_discarding_the_game(self):
+    def test_no_sources_and_lookup_error_offer_explicit_retry_without_connecting(self):
         picker = self.picker
         original = picker.game
+        self.root.geometry("410x340")
+        with patch.object(connect_ui, "Thread") as worker, patch.object(self.root, "after") as schedule, \
+                patch.object(connect, "list_sources", side_effect=[[], ImportError()]) as lookup, \
+                patch.object(connect.Game, "open") as launch:
+            for attempt, notice in enumerate((connect.NO_SOURCES, connect.NO_LSL), start=1):
+                button = self.scan_button() if attempt == 1 else picker.go
+                button.invoke()
+                self.assertEqual(picker.go.cget("text"), "取消")
+                worker.call_args.kwargs["target"]()
+                schedule.call_args.args[1]()
+                self.root.update()
+                self.assertEqual(worker.call_count, attempt)
+                self.assertEqual(lookup.call_count, attempt)
+                self.assertEqual(picker.go.cget("text"), "重新查找")
+                self.assertEqual(picker.back.cget("text"), "返回核对")
+                self.assertTrue(any(isinstance(w, tk.Label) and w.cget("text") == notice
+                                    for w in picker.frame.winfo_children()))
+            picker.back.invoke()
+            self.assertIs(picker.game, original)
+            self.assertEqual(picker.go.cget("text"), "完成并关闭")
+            self.assertEqual(worker.call_count, 2)
+            launch.assert_not_called()
+
+    def test_enter_on_optional_search_then_escape_keeps_the_game(self):
+        picker = self.picker
+        original = picker.game
+        self.assertEqual(picker.go.cget("text"), "完成并关闭")
+        self.assertIs(self.root.focus_lastfor(), picker.go)
+        scan = self.scan_button()
         with patch.object(connect_ui, "Thread") as worker, patch.object(connect_ui, "discover") as discover, \
                 patch.object(self.root, "after"):
             # A fresh test window may not have received keyboard focus from the WM.
-            picker.go.focus_force()
+            scan.focus_force()
             self.root.update()
-            picker.go.event_generate("<Return>")
+            scan.event_generate("<Return>")
             self.root.update()
             worker.return_value.start.assert_called_once_with()
             self.assertEqual(picker.go.cget("text"), "取消")
@@ -182,7 +221,8 @@ class PickerTest(unittest.TestCase):
             picker.go.event_generate("<Escape>")
             self.root.update()
             self.assertIs(picker.game, original)
-            self.assertEqual(picker.go.cget("text"), "查找 LSL 来源")
+            self.assertEqual(picker.go.cget("text"), "完成并关闭")
+            self.assertIs(self.root.focus_lastfor(), picker.go)
             discover.assert_not_called()
 
 

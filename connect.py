@@ -70,6 +70,7 @@ class Game:
     forecast: tuple[tuple[str, str], ...]
     preview_summary: str = ""
     preview_forecast: tuple[tuple[str, str], ...] = ()
+    palette: str = ""
 
     def verify(self):
         """Check before discovery. GameServer also checks before binding."""
@@ -173,10 +174,10 @@ def inspect_game(path, *, preview=None):
         run = simulate("all", level, goal, preview=preview)
         report = _forecast(run["results"])
         if not preview:
-            return Game(path, page, title, summary, report)
+            return Game(path, page, title, summary, report, palette=config["palette"])
         trial = run["preview"]
         return Game(path, page, title, summary, report, _settings(trial["threshold"], trial["goal"]),
-                    _forecast(trial["results"]))
+                    _forecast(trial["results"]), palette=config["palette"])
     except (KeyError, TypeError):
         # A partial update may leave an older signals module without previews.
         raise Notice(INCOMPLETE) from None
@@ -286,6 +287,10 @@ def _choose_game(path):
     while True:
         if not path:
             path = _prompt("输入或拖入游戏 HTML 文件路径（回车取消）> ", file_path=True)
+            if path[0] + path[-1] in ("“”", "「」") and path[:-1].lower().endswith(".html"):
+                print("请去掉路径两端的中文引号，再粘贴游戏 HTML 路径。", file=sys.stderr)
+                path = None
+                continue
             if path[0] in "\"'" and path.endswith(path[0]):
                 path = path[1:-1]
             if not path:
@@ -350,7 +355,8 @@ def _preview_args(parser, args):
     except AttributeError:
         parser.exit(1, INCOMPLETE + "\n")
     except (ValueError, projects.ToolError):
-        parser.exit(2, "--preview-threshold 需为 0 到 1 的数字，--preview-goal 需为 1 到 20 的整数。每项只填一次。\n")
+        parser.exit(2, "--preview-threshold 需为 0 到 1 的数字，例如 84% 填 0.84。"
+                       "--preview-goal 需为 1 到 20 的整数。每项只填一次。\n")
     return preview
 
 

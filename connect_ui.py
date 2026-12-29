@@ -16,6 +16,17 @@ PAPER, INK, TEAL = "#f8faf7", "#102e2b", "#145649"
 SUBTLE, HAIRLINE, WARNING = "#49645e", "#d5e1dc", "#9d3c20"
 
 
+def _game_filename(path):
+    """Show only the chosen file, never a parent path or injected line/bidi controls."""
+    name = path.name if path.suffix.lower() == ".html" else "index.html"
+    return "".join(ch if ch.isprintable() else "�" for ch in name)
+
+
+def _review_summary(game):
+    theme = {"aurora": "极光", "sunset": "晚霞"}.get(getattr(game, "palette", ""))
+    return f"{game.summary} · {theme}" if theme else game.summary
+
+
 class Picker:
     def __init__(self, root):
         self.root = root
@@ -127,7 +138,7 @@ class Picker:
 
     def label(self, text, color=INK, *, face=None, space=0):
         widget = tk.Label(self.frame, text=text, bg=PAPER, fg=color, font=face or self.body,
-                          justify="left", anchor="w", wraplength=self.width, padx=0, pady=0)
+                          justify="left", anchor="w", wraplength=self.width, padx=0, pady=0, borderwidth=0)
         widget.pack(fill="x", pady=(space, 0))
         return widget
 
@@ -166,35 +177,55 @@ class Picker:
         if self.game and note:
             self.back.focus_set()
 
-    def review(self, note=""):
+    def review(self, note="", *, retry=False):
         self.session.close()
-        self.reset("01  选择作品", note=note)
+        if retry:
+            # Keep the error and an explicit retry within reach on a small display.
+            self.reset("02  核对信号", self.review, note=note)
+            self.label("未连接设备", face=self.heading)
+            self.label("检查后可重新查找来源，或返回离线核对。", SUBTLE, space=8)
+            self.actions("重新查找", self.scan, "返回核对", self.review)
+            return
+        self.reset("离线核对完成" if self.game else "01  选择作品", note=note)
         if not self.game:
-            self.label("打开你的游戏", face=self.heading)
-            self.label("先用合成信号核对作品，不连接设备。", SUBTLE, space=8)
-            if not note:
-                self.label("选工坊下载的游戏，或项目里的 index.html。", SUBTLE, space=8)
+            self.label("选择游戏文件", face=self.heading)
+            self.label("选工坊下载的 .html 文件，或游戏项目里的 index.html。", space=8)
+            self.label("选好后自动用合成信号试跑，不连接设备。", SUBTLE, face=self.small, space=4)
             labs = [p for p in Path(__file__).parent.glob("MyNur-Lab-*.html")
                     if p.is_file() and not p.is_symlink()]
             if len(labs) == 1:
+                self.label("只有 MyNur-Lab 文件？", TEAL, space=self.pad)
+                self.label("打开作品工坊，点「下载作品」，再回这里选择下载的游戏。", SUBTLE, face=self.small, space=4)
                 self.actions("选择游戏 HTML", self.browse, "打开作品工坊",
                              lambda: self.open_lab(labs[0]))
             else:
+                self.label("还没有游戏？在工坊里点「下载作品」，再选下载的 HTML。", SUBTLE, face=self.small, space=self.pad)
                 self.actions("选择游戏 HTML", self.browse)
             return
         self.label(self.game.title, face=self.heading)
-        self.label(self.game.summary, SUBTLE, face=self.small, space=4)
-        self.label("36 秒合成试跑 · 未连接设备", TEAL, space=14)
+        self.label("所选文件  " + _game_filename(self.game.path), TEAL, space=6)
+        self.label(_review_summary(self.game), SUBTLE, face=self.small, space=4)
+        self.label("36 秒合成试跑 · 未连接设备", TEAL, space=self.pad)
         board = tk.Frame(self.frame, bg=PAPER)
-        board.pack(fill="x", pady=(4, 0))
+        board.pack(fill="x", pady=(6, 0))
         for name, outcome in self.game.forecast:
-            cell = tk.Frame(board, bg="#e9f1ec", padx=9, pady=5)
-            tk.Label(cell, text=name, fg=TEAL, bg=cell["bg"], font=self.small).pack(side="left")
-            tk.Label(cell, text=outcome, fg=INK, bg=cell["bg"], font=self.small).pack(side="right", padx=(6, 0))
+            mixed = name == "综合"
+            cell = tk.Frame(board, bg=TEAL if mixed else "#e9f1ec", padx=9, pady=6)
+            tk.Label(cell, text=name, fg="white" if mixed else TEAL, bg=cell["bg"],
+                     font=self.small).pack(side="left")
+            tk.Label(cell, text=outcome, fg="white" if mixed else INK, bg=cell["bg"],
+                     font=self.small).pack(side="right", padx=(6, 0))
         board.bind("<Configure>", lambda event: self._forecast(board, event.width))
         self._forecast(board, self.width)
-        self.label(PRECAUTIONS, SUBTLE, face=self.small, space=12)
-        self.actions("查找 LSL 来源", self.scan, "换个游戏", self.browse)
+        self.label("离线试玩请在文件夹中双击游戏 HTML，无需连接设备。", space=12)
+        tk.Frame(self.frame, height=1, bg=HAIRLINE).pack(fill="x", pady=(self.pad, 12))
+        self.label("可选 · 连接设备", TEAL)
+        self.label(PRECAUTIONS, SUBTLE, face=self.small, space=6)
+        scan = ttk.Button(self.frame, text="查找 LSL 来源", command=self.scan)
+        scan.pack(anchor="w", pady=(8, 2))
+        scan.bind("<Return>", self._activate)
+        scan.bind("<KP_Enter>", self._activate)
+        self.actions("完成并关闭", self.close, "换个游戏", self.browse)
 
     @staticmethod
     def _forecast(board, width):
@@ -218,7 +249,7 @@ class Picker:
             self.select(None, str(exc))
             return
         except Notice as exc:
-            self.review(str(exc))
+            self.review(str(exc), retry=True)
             return
         self.reset("02  核对信号", self.review)
         current = self.generation
@@ -242,14 +273,14 @@ class Picker:
                 self.root.after(60, present)
                 return
             if isinstance(result, str):
-                self.review(result)
+                self.review(result, retry=True)
             else:
                 self.choose(result)
 
         try:
             Thread(target=search, daemon=True).start()
         except (OSError, RuntimeError):
-            self.review("暂时无法启动查找，请稍后重试。")
+            self.review("暂时无法启动查找，请稍后重试。", retry=True)
             return
         self.root.after(60, present)
 
