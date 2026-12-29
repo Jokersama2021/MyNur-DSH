@@ -15,6 +15,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from projects import _config, _payload, _render, _template
+from tools.build_classroom import lesson
+from tools.replay_frames import render_replay
 
 
 class LabTests(unittest.TestCase):
@@ -82,11 +84,14 @@ for (const game of Object.values(games)) {
         self.assertEqual(len(logic), 3)
         script = "\n".join(logic) + r"""
 const assert = require("node:assert/strict");
-const {games, editor, examples} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+const {games, editor, examples, lesson, replay} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 for (const game of Object.values(games)) {
   game.parts = game.parts.map(s => Buffer.from(s, "base64").toString("utf8"));
 }
 assert.deepEqual(readWork(games, editor), {editor:true});
+assert.deepEqual(readWork(games, lesson), {lesson:true});
+assert.deepEqual(readWork(games, replay), {replay:true});
+assert.equal(readWork(games, "<title>第五颗星 · MyNur 体验课</title>"), null);
 for (const [key, game] of Object.entries(games)) {
   const {config, page} = examples[key];
   assert.deepEqual(readWork(games, page), {key, config});
@@ -118,8 +123,33 @@ for (const [key, game] of Object.entries(games)) {
             config = _config(key, {"title": "海</script><b>&港$&", "palette": "sunset", "threshold": 0.29})
             page = _render("mynur-" + key, key, config).decode("utf-8")
             examples[key] = {"config": config, "page": page}
-        data = {"games": self.games, "editor": self.page, "examples": examples}
+        data = {"games": self.games, "editor": self.page, "examples": examples,
+                "lesson": lesson().decode(), "replay": render_replay(html=True).decode()}
         subprocess.run(["node", "-e", script], input=json.dumps(data).encode(), timeout=20, check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for classroom download checks")
+    def test_download_names_use_fresh_local_randomness_only(self):
+        helper, = re.findall(r"^  function downloadName\(.*?^  }", self.page, re.M | re.S)
+        script = r"""
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const code = require("node:fs").readFileSync(0, "utf8") + "\ndownloadName";
+const words = [0, 0x000001ab, 0xffffffff];
+const crypto = {getRandomValues(array) {
+  assert.equal(array.byteLength, 4);
+  array[0] = words.shift();
+  return array;
+}};
+const name = vm.runInNewContext(code, {crypto});
+assert.equal(name("mynur-racer"), "mynur-racer-00000000.html");
+assert.equal(name("mynur-racer"), "mynur-racer-000001ab.html");
+assert.equal(name("mynur-lighthouse"), "mynur-lighthouse-ffffffff.html");
+for (const crypto of [undefined, {getRandomValues() {throw Error("offline viewer")}}]) {
+  const offline = vm.runInNewContext(code, {crypto, Math:{floor:Math.floor, random:()=>0.5}});
+  assert.equal(offline("mynur-racer"), "mynur-racer-80000000.html");
+}
+"""
+        subprocess.run(["node", "-e", script], input=helper.encode(), timeout=20, check=True)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js needed for preview checks")
     def test_preview_uses_selected_scenarios_integer_limit_without_changing_exports(self):

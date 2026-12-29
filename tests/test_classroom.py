@@ -38,7 +38,9 @@ class ClassroomTests(unittest.TestCase):
                 self.assertEqual(z.read("Lab.html"), build_lab().encode("utf-8"))
                 self.assertEqual(z.read("Replay.html"), render_replay(html=True))
                 self.assertEqual(z.read("00-Start.html"), lesson())
-                self.assertIn("00-Start.html", z.read("Teacher.txt").decode("utf-8"))
+                guide = z.read("Teacher.txt").decode("utf-8")
+                self.assertIn("00-Start.html", guide)
+                self.assertIn("遇到重名仍请保留两份", guide)
                 for name in ("00-Start.html", "Lab.html", "Replay.html"):
                     html = z.read(name).decode("utf-8")
                     self.assertIn("default-src 'none'", html)

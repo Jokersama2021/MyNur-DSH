@@ -121,7 +121,7 @@ fieldset,legend { padding:0; border:0; min-width:0 }
 #notice[data-error=true] { color:var(--warn) }
 dialog { margin:auto; max-width:min(90%,390px); padding:24px; border:0; border-radius:16px; color:var(--ink) }
 dialog::backdrop { background:#0c23297a }
-dialog p { font-size:15px; color:var(--sub); margin:12px 0 22px }
+dialog p { font-size:15px; color:var(--sub); margin:12px 0 22px; overflow-wrap:anywhere; white-space:pre-line }
 dialog form { display:flex; gap:10px; justify-content:end }
 #replace { background:var(--brand); color:white; padding-inline:14px; font-size:15px }
 noscript { display:block; text-align:center; padding:20px }
@@ -132,7 +132,7 @@ noscript { display:block; text-align:center; padding:20px }
   .settings { gap:18px }
 }
 @media(max-width:889px) {
-  :root { scroll-padding-top:77px }
+  :root { scroll-padding-top:var(--header-offset,77px) }
   header { position:sticky; top:0; z-index:2 }
   .wrap { max-width:770px; width:92% }
   main { grid-template-columns:minmax(0,1fr); gap:24px; padding-block:16px 26px }
@@ -289,6 +289,14 @@ noscript { display:block; text-align:center; padding:20px }
   const frame = byId('game'), title = byId('title'), threshold = byId('threshold');
   const download = byId('download'), graph = byId('graph'), prediction = byId('prediction');
   const picker = byId('file'), notice = byId('notice'), confirm = byId('confirm');
+  // The sticky header can grow by several lines after a download or an error.
+  const header = document.querySelector('header');
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => {
+      const offset = Math.ceil(header.getBoundingClientRect().height) + 10;
+      document.documentElement.style.setProperty('--header-offset', offset + 'px');
+    }).observe(header);
+  }
   const decoder = new TextDecoder('utf-8', {fatal:true});
   for (const game of Object.values(games)) {
     game.parts = game.parts.map(text => decoder.decode(Uint8Array.from(atob(text), c => c.charCodeAt(0))));
@@ -333,6 +341,10 @@ noscript { display:block; text-align:center; padding:20px }
   function readWork(games, text) {
     // Never parse the document as HTML. Accept only a complete canonical Lab export.
     if (text.includes('<script type="application/json" id="lab-data">')) return {editor:true};
+    if (text.includes('<script type="application/json" id="values">') &&
+        text.includes('<title>第五颗星 · MyNur 体验课</title>')) return {lesson:true};
+    if (text.includes('<script id="replay" type="application/json">') &&
+        text.includes('<title>MyNur · 从信号到动作</title>')) return {replay:true};
     const page = text.replace(/\r\n/g, '\n');
     for (const [key, game] of Object.entries(games)) {
       const [head, tail] = game.parts;
@@ -356,6 +368,18 @@ noscript { display:block; text-align:center; padding:20px }
   function message(text, error = false) {
     notice.dataset.error = String(error);
     notice.textContent = text;
+  }
+
+  function downloadName(projectId) {
+    // Separate classmates' copies without adding identifiers to the game or storing them.
+    let suffix;
+    try {
+      suffix = globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
+    } catch {
+      // A filename hint only. Some offline viewers do not expose Web Crypto.
+      suffix = Math.floor(Math.random() * 0x100000000);
+    }
+    return projectId + '-' + suffix.toString(16).padStart(8, '0') + '.html';
   }
 
   function sliderLimit(frames, goal) {
@@ -404,6 +428,8 @@ noscript { display:block; text-align:center; padding:20px }
   }
 
   function refresh(delay = 0) {
+    // Editing, changing templates or saving takes precedence over a slow file read.
+    ++openRequest;
     clearTimeout(timer);
     const game = games[key], config = game.draft;
     const length = Array.from(config.title).length;
@@ -476,32 +502,44 @@ noscript { display:block; text-align:center; padding:20px }
     };
     const draft = JSON.stringify(game.draft);
     if (draft === JSON.stringify(game.original) || draft === JSON.stringify(config)) return apply();
-    byId('question').textContent = '「' + game.data.config.title + '」有改动。'
-      + (reset ? '恢复默认设置' : '打开所选作品') + '会替换这份草稿。'
-      + (key === next ? '想先下载它，请选「保留草稿」。' : '想先保存修改，请保留草稿，再切到该模板下载。');
+    const describe = item => [
+      validTitle(item.title) ? '「' + item.title + '」' : '未命名作品',
+      Math.round(item.threshold * 100) + '%', item.goal + ' 星', item.palette === 'aurora' ? '极光' : '晚霞'
+    ].join(' · ');
+    byId('question').textContent = '草稿　' + describe(game.draft) + '\n'
+      + (reset ? '默认　' : '打开　') + describe(config) + '\n\n'
+      + (key === next ? '想先下载当前草稿，请选「保留草稿」。'
+         : '想先下载草稿，请选「保留草稿」，再切到「' + game.data.config.title + '」。');
     byId('replace').textContent = reset ? '恢复默认' : '替换草稿';
-    confirm.returnValue = 'cancel';
-    confirm.addEventListener('close', () => {
-      if (confirm.returnValue === 'replace') apply();
-    }, {once:true});
+    // Opening the dialog can itself blur the title and flush its last change.
     confirm.showModal();
+    const request = openRequest;
+    confirm.querySelector('form').onsubmit = event => {
+      if (request === openRequest && event.submitter === byId('replace')) apply();
+    };
   }
 
   byId('reset').addEventListener('click', () => {
     ++openRequest;
     replaceDraft(key, games[key].data.config, true);
   });
-  byId('reopen').addEventListener('click', () => picker.click());
+  byId('reopen').addEventListener('click', () => {
+    ++openRequest;
+    picker.click();
+  });
   picker.addEventListener('change', async () => {
     const file = picker.files[0];
     picker.value = '';
     if (!file) return;
     const request = ++openRequest;
+    const zipHint = '选到了 ZIP 压缩包。请先解压，再选单个游戏 HTML。若只有工坊，先打开它并点「下载作品」。';
+    if (/\.zip$/i.test(file.name)) return message(zipHint, true);
     if (file.size > 256 * 1024) return message('文件过大，请选择从工坊下载的单个作品 HTML。', true);
     let work;
     try {
       const bytes = await file.arrayBuffer();
       if (request !== openRequest) return;
+      if (bytes.byteLength >= 4 && new DataView(bytes).getUint32(0) === 0x504b0304) return message(zipHint, true);
       const text = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(bytes);
       work = readWork(games, text);
     } catch {
@@ -509,6 +547,9 @@ noscript { display:block; text-align:center; padding:20px }
       return message('读取失败，请重新选择本机的作品 HTML 文件。', true);
     }
     if (work?.editor) return message('选到了工坊本身，请改选点「下载作品」得到的游戏 HTML。', true);
+    if (work?.lesson || work?.replay) {
+      return message('选到了' + (work.lesson ? '课堂练习' : '信号回放') + '页。请在工坊点「下载作品」，再选下载的游戏 HTML。', true);
+    }
     if (!work) return message('未通过作品校验，请选择工坊下载的灯塔或飞车 HTML。文件名可以改。', true);
     replaceDraft(work.key, work.config);
   });
@@ -518,13 +559,13 @@ noscript { display:block; text-align:center; padding:20px }
     const file = new Blob([current], {type:'text/html;charset=utf-8'});
     const url = URL.createObjectURL(file);
     const link = document.createElement('a');
-    link.download = games[key].data.project_id + '.html';
+    link.download = downloadName(games[key].data.project_id);
     link.href = url;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    message('请在下载列表查看 ' + link.download + '。HTML 只用合成信号。有设备时可另用 MyNur-Connect 在本机连接。');
+    message('请在下载列表查看 ' + link.download + '。离线试玩用合成信号，接设备请用 MyNur-Connect。');
   });
   select(key);
 })();
