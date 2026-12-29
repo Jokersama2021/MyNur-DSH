@@ -71,7 +71,12 @@ class Setup(unittest.TestCase):
         for line in body.splitlines():
             columns = sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in line)
             self.assertLessEqual(columns, 60, line)
-        self.assertIn("游戏未通关", detail)
+        self.assertIn("仅试算组的游戏未通关", detail)
+        saved, preview = body.split("试算 · 灯塔门槛")
+        self.assertIn("依次选中、断流恢复　上一页 → 下一页", saved)
+        self.assertIn("空闲、双目标　无命令", saved)
+        self.assertIn("全部 4 个场景　无命令", preview)
+        self.assertNotIn("上一页", preview)
         self.assertIn("动作自检和按轮验证未通过", detail)
         self.assertIn("符合预期", detail)
         self.assertIn("临时示例", detail)

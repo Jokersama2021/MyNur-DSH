@@ -64,13 +64,19 @@ async function checkSharedProjects(output, game, trial, call) {
   try {
     const original = await snapshot(game)
     await client.connect(new StdioClientTransport({ command: server.command, args: server.args }))
-    const direct = async (name, args) => {
-      const result = await client.callTool({ name, arguments: args })
+    const direct = async (name, args, hostClient = client) => {
+      const result = await hostClient.callTool({ name, arguments: args })
       assert.equal(result.structuredContent?.ok, true, name)
       return result.structuredContent
     }
     const project_id = game.project_id
-    assert.equal((await direct('validate_project', { project_id })).valid, true)
+    const checkedGame = await call('validate_project', { project_id })
+    assert.equal(checkedGame.valid, true)
+    assert.equal(checkedGame.project_id, project_id)
+    assert.equal(checkedGame.template_id, game.template_id)
+    assert.deepEqual(checkedGame.config, game.config)
+    assert.equal(checkedGame.entry, `${project_id}/index.html`)
+    assert.deepEqual(await direct('validate_project', { project_id }), checkedGame)
     assert.deepEqual(await direct('simulate_project', { project_id, scenario: 'all' }), game)
     assert.deepEqual(await direct('simulate_project', { project_id, ...comparison }), trial)
     await direct('create_ssvep_project', { ...reader, preset: 'reader', config: { min_margin: 0.2 } })
@@ -90,6 +96,22 @@ async function checkSharedProjects(output, game, trial, call) {
     assert.equal(report.preview.min_margin, 0.2)
     assert.deepEqual(report, await direct(rehearsal, experiment))
     assert.deepEqual(await snapshot(reader), before)
+    // Matching IDs, relative entries, titles and scores need not mean the same game.
+    assert.equal(server.args.at(-1), output)
+    const other = new Client({ name: 'mynur-other', version: '1' })
+    try {
+      const args = [...server.args.slice(0, -1), join(output, 'other')]
+      await other.connect(new StdioClientTransport({ command: server.command, args }))
+      const config = { ...game.config, palette: 'sunset' }
+      await direct('create_project', { project_id, template_id: 'racer', config }, other)
+      const second = await direct('validate_project', { project_id }, other)
+      assert.deepEqual(second, { ...checkedGame, template_id: 'racer', config })
+      assert.deepEqual(await direct('simulate_project', { project_id, ...comparison }, other),
+        { ...trial, template_id: 'racer', config })
+      assert.deepEqual(await call('validate_project', { project_id }), checkedGame)
+    } finally {
+      await other.close()
+    }
     assert.deepEqual(await snapshot(game), original)
   } finally {
     await client.close()
@@ -155,7 +177,7 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
     assert.equal(result.value.structuredContent?.ok, true, name)
     const text = result.content.find(block => block.type === 'text' && block.text.trim())?.text
     assert.ok(text, name)
-    if (name === 'simulate_project' || name === rehearsal) assert.deepEqual(JSON.parse(text), result.value.structuredContent)
+    if (name === 'validate_project' || name === 'simulate_project' || name === rehearsal) assert.deepEqual(JSON.parse(text), result.value.structuredContent)
     return result.value.structuredContent
   }
 
@@ -202,7 +224,7 @@ test('DeepSeek Harness loads, runs and removes the MyNur stdio tools', { timeout
     assert.equal(await readFile(page, 'utf8'), html, `Preview modified ${project_id}`)
     if (mcp && project_id === 'harbor') {
       await checkSharedProjects(output, all, trial, call)
-      t.diagnostic('DSH and unpacked MCP shared an unchanged game and reader')
+      t.diagnostic('DSH and MCP verified shared projects and distinguished same-ID games in different roots')
     }
     await call('create_project', { ...args, config: { ...config, title: '另一项目' } }, 'MCP_TOOL_ERROR')
     assert.equal(await readFile(page, 'utf8'), html, `Duplicate creation modified ${project_id}`)

@@ -89,6 +89,18 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
             for path in self.sandbox.rglob("*")
         }
 
+    async def test_new_project_prompts_explain_name_conflicts_without_creating_the_root(self):
+        self.root.rmdir()
+        prompts = (await self.request("prompts/list", {}))["prompts"]
+        self.assertEqual(len(prompts), 3)
+        for prompt in prompts:
+            with self.subTest(name=prompt["name"]):
+                reply = await self.request("prompts/get", {"name": prompt["name"]})
+                text = reply["messages"][0]["content"]["text"]
+                for hint in ("输出根目录", "上一级", "没指定新短名时先问我", "重名就停下", "不自动换名"):
+                    self.assertIn(hint, text)
+                self.assertFalse(self.root.exists())
+
     async def test_discovery(self):
         before = self.snapshot()
         tools = (await self.request("tools/list", {}))["tools"]
@@ -343,6 +355,26 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
                         self.assertIn(expected, {frame["state"] for frame in run["frames"]})
                 self.assertEqual(self.snapshot(), before)
 
+    async def test_same_short_name_in_different_output_folders(self):
+        first = await self.call("create_project", project_id="star", template_id="lighthouse")
+        self.assertEqual(first["template_id"], "lighthouse")
+        # Keep the first copy beside the configured root. A short name is local to its parent.
+        self.root.rename(self.sandbox / "other")
+        self.root.mkdir()
+        missing = await self.call("validate_project", project_id="star", error=True)
+        self.assertEqual(missing["error"]["code"], "not_found")
+        self.assertFalse((self.root / "star").exists())
+        self.assertNotIn(self.sandbox.name, str(missing))
+
+        await self.call("create_project", project_id="star", template_id="racer")
+        before = self.snapshot()
+        for tool in ("validate_project", "simulate_project"):
+            result = await self.call(tool, project_id="star")
+            self.assertEqual(result["entry"], first["entry"])
+            self.assertEqual(result["template_id"], "racer")
+            self.assertNotIn(self.sandbox.name, str(result))
+        self.assertEqual(self.snapshot(), before)
+
     async def test_game_preview_keeps_original_results_and_files(self):
         async def run(**options):
             return await self.call("simulate_project", project_id="lesson", **options)
@@ -375,6 +407,16 @@ class McpStdioTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(combined, summary)
         self.assertEqual(await run(), original)
         self.assertEqual(self.snapshot(), before)
+
+    async def test_same_star_count_can_win_only_the_original(self):
+        await self.call("create_project", project_id="night", template_id="racer",
+                        config={"title": "晚潮", "threshold": 0.84, "goal": 5})
+        data = await self.call("simulate_project", project_id="night", scenario="all", preview={"goal": 6})
+        trial = data["preview"]
+        self.assertEqual((data["goal"], trial["goal"]), (5, 6))
+        self.assertEqual(data["results"]["mixed"], dict(stars=5, completed=True, completed_at=26))
+        self.assertEqual(trial["results"]["mixed"], dict(stars=5, completed=False, completed_at=None))
+        self.assertTrue(trial["results"]["steady"]["completed"])
 
     async def test_game_preview_boundaries_and_invalid_changes(self):
         await self.call("create_project", project_id="track", template_id="racer", config={"goal": 6})

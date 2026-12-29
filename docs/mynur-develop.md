@@ -19,7 +19,7 @@
 | 非方向自定义命令 | `create_ssvep_project`，`preset=grid`，`config.adapter=console` | 配对等长的 `frequencies_hz` 和 `commands`，再接应用回调。可参考 DSH 插件包内的[课堂提词器](stage.md)（`docs/stage.md`） |
 | 星港灯塔、逐光飞车 | `create_project`，`template_id=lighthouse` 或 `racer` | 标题、配色、星数、阈值 |
 
-作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。中文游戏名填 `config.title`，另取英文短名。不要使用路径、设备名、身份信息。新建会写入文件，未指定新短名时先请用户确认。已有作品直接核对，跳过创建。遇 `already_exists` 保留占用该短名的文件或目录。意图不明时先问要复用还是另建，不自动换名重试。
+作品短名 `project_id` 以小写字母开头，限 1–40 位小写英文、数字、下划线或连字符。中文游戏名填 `config.title`，另取英文短名。不要使用路径、设备名、身份信息。新建会写入文件。提醒用户在本机核对输出根目录（作品文件夹的上一级），无需发送路径。仅在未指定新短名时请用户确认。已有作品直接核对，跳过创建。遇 `already_exists` 先停下，保留占用该短名的文件或目录。意图不明时先问要复用还是另建，不自动换名重试。
 
 新建后沿用返回的 `project_id`，已有作品用用户确认的短名。核对、试跑和实验都用同一个短名，核实返回的 `project_id` 和 `entry`。例如新建四向作品 `maze` 后，下文的 `book` 都要换成 `maze`。失败时不改用示例短名。
 
@@ -65,6 +65,8 @@
 3. 用户想知道「哪种信号最快集齐星星」时，先看宿主展示的 `mcp__mynur__simulate_project` 参数。若 `scenario` 选项含 `all`，用 `{"project_id":"harbor","scenario":"all"}` 一次对照。按 `results` 下的 `mixed`、`steady`、`poor_quality`、`dropout` 报告合成星数 `stars` 和通关秒数 `completed_at`。`completed=false` 时说未通关，不把 `null` 当零秒。汇总没有 `frames`。看不到 `all` 时逐项调用，需要看逐秒变化也用单项（默认 `mixed`，共 36 帧）。`list_templates` 的 `scenarios` 只列四种实际场景。连续 5 秒有效输入后每秒更新一次，达到阈值加星。
 
    用户问「改成 84% 会怎样」时，先看宿主是否列出 `preview`。若没有，说明未试算，不新建作品代试。若有，用核对过的短名代入 `{"project_id":"harbor","scenario":"mixed","preview":{"threshold":0.84}}` 试改门槛。只改目标星数时，未指定星数就先问。试 6 星时用 `{"project_id":"harbor","preview":{"goal":6}}`，沿用原门槛。顶层是原作，单场读 `preview`，四场读 `preview.results`。以上面的 `harbor` 为例，原作 60% 第 22 秒集齐五星，试算 84% 第 26 秒集齐。按实际结果回答。试算不写文件。
+
+   改目标时，按场景分别列出原作和试算的「所得星数 / 各自目标」，用各自的 `completed` 判断通关。比如综合场景同得 5 星，原作 5/5 已通关，试算 5/6 还差 1 星。
 
    **保存试算结果。** 只有用户要求保存时才确认新短名。沿用原作核对结果的 `template_id` 和完整 `config`，只将 `config.threshold` 和 `config.goal` 换成这次返回的 `preview.threshold` 和 `preview.goal`，保留原始数值精度。不要把含有试跑结果的整个 `preview` 当成配置。用 `create_project` 另建副本，用 `validate_project` 核对新短名下的模板、标题、配色、门槛和目标。核对一致后再给出新入口，保留原作。
 

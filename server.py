@@ -47,6 +47,9 @@ INSTRUCTIONS = (
     "Never run custom code or ask for recordings or device IDs. "
     "Live setup requires local consent. Reply in the user's language. "
     "Tool success alone does not mean a check passed or a game was won. "
+    "Check validated settings against any project details the user gave. "
+    "On not_found or mismatch, pause without recreating. Ask the user to check the folder name and parent locally. "
+    "DSH uses outputRoot before MYNUR_HARNESS_OUTPUT. Direct MCP uses --output-root. "
     "Compare the project ID, entry and original settings with the validated result. "
     "If they differ, pause and confirm the project before rechecking. "
     "For a game goal of N stars, use scenario=mixed and preview on the confirmed project. "
@@ -56,27 +59,31 @@ INSTRUCTIONS = (
 
 
 # Discovery returns text only. Creating anything still takes an explicit tool call.
+NEW_PROJECT_NOTE = (
+    "\n\n新建前请提醒我在本机核对输出根目录（作品文件夹的上一级）。"
+    "没指定新短名时先问我。重名就停下，保留原件，不自动换名或改用旧作。"
+)
 PROMPTS = {
     "mynur_reader": (
         "新建翻页器 · New page turner · 对照断流前后",
         "用 MyNur 新建默认双目标翻页器，核对通过后只用四种合成场景测试（scenario=all）。"
         "用 preview 把最低得分临时调到 1 做只读试算。先解释信号中断期间和恢复后分别会怎样。"
         "并排列出原作和试算在正常、空闲、断流、双目标四项中的命令和通过情况，解释差异。"
-        "不要运行控制端。最后告诉我在哪个文件夹运行 python selftest.py。",
+        "不要运行控制端。最后告诉我在哪个文件夹运行 python selftest.py。" + NEW_PROJECT_NOTE,
     ),
     "mynur_game": (
         "新建灯塔游戏 · New HTML game · 挑战五星",
         "用 MyNur 新建星港灯塔游戏「晚潮」，门槛 60%，目标 5 星。核对通过后，"
         "在同一组合成信号上用 preview 把门槛临时调到 85% 做只读试算。"
         "先说综合演示能否通关，再按四种场景（scenario=all）并排列出原作和试算的星数、通关秒数。"
-        "没通关就说还差几星。最后告诉我双击哪个 index.html 试玩原作。",
+        "没通关就说还差几星。最后告诉我双击哪个 index.html 试玩原作。" + NEW_PROJECT_NOTE,
     ),
     "mynur_experiment": (
         "新建四向实验 · New experiment · 比较有无标记",
         "用 MyNur 新建四向控制项目，先核对，再做四项合成动作自检（scenario=all）。都通过后才演练有标记和无标记的合成实验。"
         "先说哪组能验证结果、为什么。只在带标记组用 preview 把最低得分临时调到 1 做只读试算。"
         "并排比较原作和试算。说明按轮验证是否通过，列出每个方向的召回率和拒判次数。"
-        "说明哪组在内存中拟合了最终模型，最后建议我先检查哪项结果。",
+        "说明哪组在内存中拟合了最终模型，最后建议我先检查哪项结果。" + NEW_PROJECT_NOTE,
     ),
 }
 
@@ -473,9 +480,10 @@ def _check_text(report):
     pairs = report["comparisons"]
     lines = [
         "临时示例中，试算提高了门槛。结果符合预期。",
-        "游戏未通关，动作自检和按轮验证未通过。",
+        "仅试算组的游戏未通关，动作自检和按轮验证未通过。",
     ]
     names = {"sequence": "依次选中", "idle": "空闲", "dropout": "断流恢复", "ambiguous": "双目标"}
+    page_names = {"previous": "上一页", "next": "下一页"}
     for side, label in (("saved", "原作"), ("preview", "试算")):
         game = pairs["game"][side]
         actions = pairs["actions"][side]
@@ -484,17 +492,28 @@ def _check_text(report):
         failed = [names.get(key, key) for key, item in actions["scenarios"].items() if not item["passed"]]
         count = len(actions["scenarios"])
         detail = f"，未通过的场景为{'、'.join(failed)}" if failed else ""
+        # A passing scenario can legitimately be silent. Show what would be
+        # issued, grouping identical sequences rather than counting page turns.
+        groups = {}
+        for key, item in actions["scenarios"].items():
+            groups.setdefault(tuple(item["commands"]), []).append(names.get(key, key))
+        sequences = []
+        for commands, cases in groups.items():
+            group = f"全部 {count} 个场景" if len(cases) == count else "、".join(cases)
+            steps = " → ".join(page_names[c] for c in commands) or "无命令"
+            sequences.append(f"    {group}　{steps}")
         fit = "已在内存拟合" if marked["fit"] else "未拟合最终模型"
         lines.extend([
             "",
             f"{label} · 灯塔门槛 {game['threshold']:.0%}，翻页器最低得分 {actions['min_score']:g}",
             f"  灯塔综合演示  {game['stars']}/{game['goal']} 星，{status}",
             f"  翻页动作自检  {count - len(failed)}/{count} 项通过{detail}",
+            *sequences,
             f"  按轮验证  正确率 {marked['accuracy']:.0%}，拒判 "
             f"{marked['abstentions']}/{marked['trials']} 次",
             f"            {fit}",
         ])
-    lines.extend(["动作自检统计通过的场景，未实际翻页。", "带标记实验单独验证，未保存模型。"])
+    lines.extend(["空闲和双目标都应保持静默。自检未实际翻页。", "带标记实验单独验证，未保存模型。"])
     return "\n".join(lines)
 
 
