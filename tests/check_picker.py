@@ -37,6 +37,75 @@ class PickerTest(unittest.TestCase):
         return next(w for w in self.picker.frame.winfo_children()
                     if isinstance(w, connect_ui.ttk.Button) and w.cget("text") == "查找 LSL 来源")
 
+    def test_page_down_hint_reuses_the_header_only_for_hidden_game_details(self):
+        picker = self.picker
+        path = picker.game.path.with_name("课堂文件" * 14 + " (2).html")
+        path.write_bytes(picker.game.page)
+        picker.select(path)
+        width, height = self.root.minsize()
+        self.root.geometry(f"{width}x{height}")
+        self.root.update()
+        self.assertIn("Page Down", picker.header.cget("text"))
+        line = picker.header.winfo_reqheight()
+        picker.select(path)
+        self.root.update()
+        self.assertIn("Page Down", picker.header.cget("text"))
+        self.root.geometry(f"{width}x{self.root.winfo_pixels('4i')}")
+        self.root.update()
+        self.assertNotIn("Page Down", picker.header.cget("text"))
+        self.assertEqual(picker.header.winfo_reqheight(), line)
+        self.root.geometry(f"{width}x{height}")
+        picker.select()
+        self.root.update()
+        self.assertNotIn("Page Down", picker.header.cget("text"))
+
+    def test_wrapped_filename_preserves_the_extension_and_keeps_the_actions_clear(self):
+        picker = self.picker
+        path = picker.game.path.with_name("SpringStudyExperimental" * 3 + ".HTML")
+        path.write_bytes(picker.game.page)
+        picker.select(path)
+        for width in ("3.3i", "4.2i", "5i"):
+            self.root.geometry(f"{self.root.winfo_pixels(width)}x300")
+            self.root.update()
+            label = picker.filename
+            text = label.cget("text")
+            self.assertEqual(text.replace("\n", ""), "所选文件  " + path.name)
+            height = label.winfo_reqheight()
+            label.configure(text=text[:-4])
+            self.assertEqual(label.winfo_reqheight(), height)
+            label.configure(text=text)
+            self.assertLessEqual(picker.view.winfo_rooty() + picker.view.winfo_height(),
+                                 picker.go.winfo_rooty())
+
+    def test_review_keeps_the_mixed_result_first_and_actions_visible_when_resized(self):
+        picker = self.picker
+        self.check_forecast(["混合信号", "稳定信号", "质量不佳", "信号中断"])
+        path = picker.game.path.with_name("Racer 飞车.html")
+        path.write_bytes(projects._render("racer", "lighthouse", projects._config("lighthouse", {
+            "title": "逐光飞车 · Race", "threshold": .85, "goal": 5,
+        })))
+        picker.select(path)
+        self.root.update()
+        self.check_forecast(["综合演示", "稳定信号", "质量较差", "中途断流"])
+
+    def check_forecast(self, names):
+        picker = self.picker
+        board = next(w for w in picker.frame.winfo_children() if w.grid_slaves())
+        cells = board.winfo_children()
+        for width in ("3.3i", "5i"):
+            self.root.geometry(f"{self.root.winfo_pixels(width)}x300")
+            self.root.update()
+            shown = [tuple(w.cget("text") for w in c.winfo_children()) for c in cells]
+            self.assertEqual([name for name, _ in shown], names)
+            original = dict(picker.game.forecast)
+            self.assertEqual([outcome for _, outcome in shown],
+                             [original[key] for key in ("综合", "稳定", "质量异常", "断流")])
+            for cell in cells[1:]:
+                self.assertGreaterEqual(cell.winfo_y(), cells[0].winfo_height())
+            for widget in [picker.go, picker.back, *(w for c in cells for w in c.winfo_children())]:
+                self.assertEqual(widget.winfo_width(), widget.winfo_reqwidth())
+            self.assertIs(self.root.focus_lastfor(), picker.go)
+
     def test_failed_replacement_preserves_the_game_and_focuses_the_file_button(self):
         picker = self.picker
         width, height = (self.root.winfo_pixels(size) for size in ("3.9i", "2.7i"))

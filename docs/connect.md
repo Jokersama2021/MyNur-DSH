@@ -41,9 +41,11 @@ py -3 .\connect.py --gui
 
 还没有游戏？打开课堂包的 `Lab.html` 或连接包的 `MyNur-Lab-*.html`，点「下载作品」。回到 Connect，选择刚下载的 HTML。
 
-点「选择游戏 HTML」，核对标题、门槛和目标。四组 36 秒合成预测中，「综合」显示第几秒集齐目标星数，或最后只得了几星。离线试玩请双击游戏 HTML。
+在 MyNur Connect 窗口点「选择游戏 HTML」，核对游戏标题、门槛和目标。四组 36 秒合成预测显示第几秒集齐目标星数，未达标时显示所得星数。离线试玩请双击游戏 HTML。
 
-**看到「离线核对完成」时**，先对照「所选文件」和配色。这里只显示文件名，不显示父目录。同名时点「换个游戏」，从确认过的目录重选。点默认按钮「完成并关闭」即可结束核对。正式版 0.3.2 和早期候选版可直接关窗。
+**当前源码窗口**按游戏菜单显示场景。灯塔依次为「综合演示、稳定信号、质量较差、中途断流」，飞车为「混合信号、稳定信号、质量不佳、信号中断」。终端里分别叫「综合、稳定、质量异常、断流」。用 0.3.2 时，选好游戏后在核对区找「综合」，对应新版首行。
+
+**看到「离线核对完成」时**，对照「所选文件」和配色。这里只显示文件名，不显示父目录。同名时点「换个游戏」，从确认过的目录重选。点默认按钮「完成并关闭」即可。正式版 0.3.2 和早期候选版核对后直接关窗，无需点「查找 LSL 来源」。
 
 | 遇到的情况 | 下一步 |
 | --- | --- |
@@ -130,9 +132,11 @@ On Windows, extract the entire ZIP and open PowerShell in the folder containing 
 
 Need a game first? Open `Lab.html` from the Classroom ZIP or `MyNur-Lab-*.html` from the Connect ZIP. Click 下载作品 (Download game), then select the downloaded HTML in Connect.
 
-Click 选择游戏 HTML and check the title, threshold and goal. Of the four 36-second simulations, 综合 (Mixed) shows when you reach the goal or how many stars you earn if you fall short. Double-click the game HTML to play offline.
+In MyNur Connect, click 选择游戏 HTML and check the game title, threshold and goal. Each 36-second simulation shows when you reach the goal or how many stars you earn if you fall short. Double-click the game HTML to play offline.
 
-**If you see 离线核对完成**, check the filename and palette. The window omits the parent folder. For identical filenames, use 换个游戏 (Change game) to select the file from the intended folder. 未更换作品 means the previous game is still selected. The default button 完成并关闭 (Finish and close) ends the check. On 0.3.2 and earlier candidate builds, just close the window.
+**The current source build** uses the game menu labels for mixed, steady, poor quality and dropout. The lighthouse shows 综合演示, 稳定信号, 质量较差 and 中途断流. The racer shows 混合信号, 稳定信号, 质量不佳 and 信号中断. Terminal reports call these 综合, 稳定, 质量异常 and 断流. In 0.3.2, look for 综合 in the results after selecting a game. It matches the first row in the new window.
+
+**If you see 离线核对完成**, check 所选文件 (selected filename) and the palette. The window omits the parent folder. For identical filenames, use 换个游戏 (Change game) to select the file from the intended folder. 未更换作品 means the previous game is still selected. The default button 完成并关闭 (Finish and close) ends the check. On 0.3.2 and earlier candidate builds, close the window without clicking 查找 LSL 来源.
 
 With Python 3.10+, run `python connect.py --check` to test the installation and `python connect.py --inspect "your-game.html"` to check your own game offline. Standalone games use simulated input.
 

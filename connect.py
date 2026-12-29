@@ -42,6 +42,8 @@ NO_LSL = ("查找失败。请按连接包 README.md 或源码 docs/connect.md �
 BAD_GAME = "未通过作品校验。请选择原版游戏项目的 index.html 或在工坊点「下载作品」，不要用浏览器另存网页。"
 MISSING_GAME = "找不到作品，文件可能已移动或改名。请从下载目录或新位置重新选择游戏 HTML。"
 CHANGED_GAME = "游戏已移动或内容有变，请重新选择文件。"
+TERMINAL_HINT = ('离线核对请用 python connect.py --inspect "我的游戏.html"（换成游戏路径）。\n'
+                 '需要连接时，请在交互式终端运行 python connect.py --text。')
 SINGLE_GAME_HINT = "若是单个游戏文件，请确认文件名以 .html 结尾。"
 
 
@@ -71,6 +73,7 @@ class Game:
     preview_summary: str = ""
     preview_forecast: tuple[tuple[str, str], ...] = ()
     palette: str = ""
+    template: str = ""
 
     def verify(self):
         """Check before discovery. GameServer also checks before binding."""
@@ -174,10 +177,10 @@ def inspect_game(path, *, preview=None):
         run = simulate("all", level, goal, preview=preview)
         report = _forecast(run["results"])
         if not preview:
-            return Game(path, page, title, summary, report, palette=config["palette"])
+            return Game(path, page, title, summary, report, palette=config["palette"], template=template)
         trial = run["preview"]
         return Game(path, page, title, summary, report, _settings(trial["threshold"], trial["goal"]),
-                    _forecast(trial["results"]), palette=config["palette"])
+                    _forecast(trial["results"]), palette=config["palette"], template=template)
     except (KeyError, TypeError):
         # A partial update may leave an older signals module without previews.
         raise Notice(INCOMPLETE) from None
@@ -361,11 +364,12 @@ def _preview_args(parser, args):
 
 
 def main(argv=None):
-    parser = _Parser(prog="connect.py", description="用 MyNur Studio 的本机 LSL 玩自己的游戏。", allow_abbrev=False)
+    parser = _Parser(prog="connect.py", allow_abbrev=False,
+                     description="双击游戏 HTML 即可离线试玩。Connect 可离线核对作品，也可接入 MyNur Studio 的本机 LSL。")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="离线自检安装内容")
     mode.add_argument("--inspect", action="store_true", help="只核对游戏并试跑合成输入")
-    mode.add_argument("--text", action="store_true", help="在终端按编号选择")
+    mode.add_argument("--text", action="store_true", help="在交互式终端核对游戏，按需选择 LSL 来源")
     mode.add_argument("--gui", action="store_true", help="打开本机选择窗口")
     parser.add_argument("--preview-threshold", action="append", metavar="LEVEL",
                         help="仅限 --inspect，临时得星门槛 0 到 1，例如 0.84")
@@ -399,9 +403,9 @@ def main(argv=None):
                 if connect_ui and connect_ui.run(args.game):
                     return 0
                 if args.gui or sys.stdin is None:
-                    raise Notice("当前无法打开选择窗口。请改用 python connect.py --text。")
+                    raise Notice("当前无法打开选择窗口。双击游戏 HTML 即可离线试玩。\n" + TERMINAL_HINT)
             if sys.stdin is None:
-                raise Notice("当前没有输入流。请在终端运行 python connect.py --text。")
+                raise Notice("当前没有输入流。" + TERMINAL_HINT)
             text_mode(args.game)
     except (KeyboardInterrupt, Cancelled):
         print("已退出。若已开启共享，请在 Studio 关闭。")

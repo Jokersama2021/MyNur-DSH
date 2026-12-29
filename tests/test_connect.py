@@ -406,6 +406,29 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             picker.launch(demo_source(), "CH1")
             self.assertIn("回环", picker.message.configure.call_args.kwargs["text"])
 
+    def test_file_dialog_error_keeps_selection_and_allows_retry_without_echoing_paths(self):
+        with patch.dict(sys.modules, {"tkinter": Mock()}):
+            import connect_ui
+
+        picker = connect_ui.Picker.__new__(connect_ui.Picker)
+        picker.game = None
+        picker.root, picker.review, picker.back = Mock(), Mock(), Mock()
+        with patch.object(connect_ui.tk, "TclError", RuntimeError), \
+                patch.object(connect_ui.filedialog, "askopenfilename", side_effect=[
+                    RuntimeError("private-marker"), str(self.file), OSError("private-marker"), "",
+                ]):
+            picker.browse()
+            self.assertIn("重试", picker.review.call_args.args[0])
+            picker.browse()
+            chosen = picker.game
+            self.assertIsNotNone(chosen)
+            picker.browse()
+            self.assertIn("未更换作品", picker.review.call_args.args[0])
+            picker.back.focus_set.assert_called_once()
+            picker.browse()
+            self.assertIs(picker.game, chosen)
+            self.assertNotIn("private-marker", str(picker.review.call_args_list))
+
     def test_failed_replacement_keeps_only_a_still_valid_or_busy_selection(self):
         with patch.dict(sys.modules, {"tkinter": Mock()}):
             import connect_ui
@@ -478,13 +501,16 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         picker = connect_ui.Picker.__new__(connect_ui.Picker)
         picker.game = connect.inspect_game(self.file)
         picker.frame, picker.session, picker.scan = Mock(), Mock(), Mock()
-        picker.pad, picker.width, picker.heading, picker.small = 18, 440, None, None
+        picker.pad, picker.width, picker.heading, picker.small = 18, 440, None, ("sans", 10)
+        picker.body = picker.emphasis = None
         picker.reset, picker.label, picker.actions, picker._forecast = Mock(), Mock(), Mock(), Mock()
+        picker.label.return_value.winfo_reqheight.side_effect = (20, 40)
         with patch.object(connect_ui, "tk"), patch.object(connect_ui, "ttk") as ttk:
             picker.review()
         picker.reset.assert_called_once_with("离线核对完成", note="")
         labels = [call.args[0] for call in picker.label.call_args_list]
         self.assertTrue(any(text.endswith(self.file.name) for text in labels))
+        picker.filename.configure.assert_called_with(text="所选文件  " + self.file.stem + "\n.html")
         self.assertNotIn(str(self.root), "".join(labels))
         self.assertTrue(any("可选" in text for text in labels))
         self.assertIs(ttk.Button.call_args.kwargs["command"], picker.scan)
@@ -510,11 +536,14 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.assertEqual(connect_ui._review_summary(second), second.summary + " · 晚霞")
         preview = connect.inspect_game(self.file, preview={"goal": 6})
         self.assertEqual(preview.palette, "sunset")
+        self.assertEqual((first.template, preview.template), ("racer", "racer"))
         fields = (first.path, first.page, first.title, first.summary, first.forecast)
         old = connect.Game(*fields, preview.preview_summary, preview.preview_forecast)
         self.assertEqual((old.preview_summary, old.preview_forecast), (preview.preview_summary, preview.preview_forecast))
-        for game in (old, connect.Game(*fields), connect.Game(*fields, palette="unknown")):
+        for game in (old, connect.Game(*fields), connect.Game(*fields, palette="unknown", template="other")):
             self.assertEqual(connect_ui._review_summary(game), first.summary)
+            self.assertEqual({name: result for _, name, result in connect_ui._review_forecast(game)},
+                             dict(first.forecast))
 
     def test_display_filename_keeps_download_suffix_and_removes_controls(self):
         with patch.dict(sys.modules, {"tkinter": Mock()}):
@@ -537,6 +566,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         picker.game = None
         picker.session, picker.reset, picker.label, picker.actions = Mock(), Mock(), Mock(), Mock()
         picker.heading, picker.small, picker.pad = None, None, 18
+        picker.emphasis = None
         with patch.object(connect_ui, "__file__", str(self.root / "connect_ui.py")), \
                 patch.object(connect_ui.webbrowser, "open") as browser:
             picker.review()
@@ -568,6 +598,20 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                     self.assertIn("双击 MyNur-Lab-*.html", note)
                     self.assertNotIn("private-marker", note)
                     self.assertNotIn(str(self.root), note)
+
+    def test_unavailable_window_offers_offline_options_without_echoing_the_game_path(self):
+        gui = Mock()
+        gui.run.return_value = False
+        with patch.object(connect, "text_mode") as text:
+            for module in (None, gui):
+                with patch.dict(sys.modules, {"connect_ui": module}):
+                    status, message = self.run_cli("--gui", str(self.file))
+                self.assertEqual(status, 1)
+                self.assertNotIn(self.file.name, message)
+                self.assertIn("双击游戏 HTML", message)
+                self.assertIn('--inspect "我的游戏.html"', message)
+                self.assertIn("--text", message)
+            text.assert_not_called()
 
     def test_windowless_python_tries_the_gui_without_falling_back_to_input(self):
         gui = Mock()
@@ -613,6 +657,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             code, log = self.run_cli()
             self.assertEqual(code, 0)
             self.assertIn("--inspect", log)
+            self.assertIn("离线试玩", log)
             gui.run.assert_not_called()
             text.assert_not_called()
 

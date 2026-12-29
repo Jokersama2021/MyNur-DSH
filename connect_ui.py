@@ -9,7 +9,7 @@ import tkinter as tk
 from tkinter import filedialog, font, ttk
 import webbrowser
 
-from connect import InvalidGame, Notice, PRECAUTIONS, describe, discover, inspect_game
+from connect import InvalidGame, Notice, PRECAUTIONS, SCENES, describe, discover, inspect_game
 
 
 PAPER, INK, TEAL = "#f8faf7", "#102e2b", "#145649"
@@ -27,10 +27,25 @@ def _review_summary(game):
     return f"{game.summary} · {theme}" if theme else game.summary
 
 
+def _review_forecast(game):
+    """Match the workshop and game menus without changing the CLI report."""
+    order = ("mixed", "steady", "poor_quality", "dropout")
+    labels = {
+        "lighthouse": ("综合演示", "稳定信号", "质量较差", "中途断流"),
+        "racer": ("混合信号", "稳定信号", "质量不佳", "信号中断"),
+    }.get(getattr(game, "template", ""))
+    report = dict(game.forecast)
+    for index, key in enumerate(order):
+        name = SCENES[key]
+        yield key, labels[index] if labels else name, report[name]
+
+
 class Picker:
     def __init__(self, root):
         self.root = root
         self.game = None
+        self.filename = None
+        self.details = None
         self.session = ExitStack()
         self.generation = 0
         root.title("MyNur Connect")
@@ -43,6 +58,7 @@ class Picker:
         family = next((f for f in ("Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC")
                        if f in families), default.cget("family"))
         self.body = (family, 11)
+        self.emphasis = (family, 11, "bold")
         self.heading = (family, 19, "bold")
         self.small = (family, 10)
         self.width = min(int(root.winfo_fpixels("4.65i")), root.winfo_screenwidth() - 96)
@@ -53,8 +69,9 @@ class Picker:
         style.configure("TButton", background=PAPER, foreground=TEAL, font=self.body,
                         bordercolor=HAIRLINE, lightcolor=PAPER, darkcolor=PAPER, padding=(12, 7))
         style.map("TButton", background=[("active", "#e4f0ea")])
-        style.configure("Go.TButton", foreground="white", background=TEAL, bordercolor=TEAL,
+        style.configure("Go.TButton", font=self.emphasis, foreground="white", background=TEAL, bordercolor=TEAL,
                         lightcolor=TEAL, darkcolor=TEAL)
+        style.configure("Optional.TButton", font=self.small, padding=(8, 4), foreground=SUBTLE)
         style.map("Go.TButton", background=[("disabled", "#cfdbd6"), ("active", "#0a4036")],
                   foreground=[("disabled", "#506760")])
         style.configure("TCombobox", padding=5, bordercolor=HAIRLINE, arrowsize=14)
@@ -63,11 +80,11 @@ class Picker:
                   selectforeground=[("readonly", INK)])
         root.option_add("*TCombobox*Listbox.font", self.body)
         # Keep the actions reachable even when the text is taller than the screen.
-        self.bar = tk.Frame(root, bg=PAPER, padx=self.pad, pady=self.pad)
+        self.bar = tk.Frame(root, bg="#e9f1ec", padx=self.pad, pady=2 * self.pad // 3)
         self.bar.pack(side="bottom", fill="x")
         self.view = tk.Canvas(root, bg=PAPER, highlightthickness=0, takefocus=False,
                               width=self.width + 2 * self.pad, height=1)
-        self.view.pack(fill="both", expand=True)
+        self.view.pack(fill="both", expand=True, pady=(0, self.pad // 2))
         self.scroll = ttk.Scrollbar(root, command=self.view.yview, takefocus=False)
         self.view.configure(yscrollcommand=self._scroll)
         self.frame = tk.Frame(self.view, bg=PAPER, padx=self.pad)
@@ -89,6 +106,18 @@ class Picker:
             self.scroll.pack(side="right", fill="y", before=self.view)
         self.scroll.set(first, last)
 
+    def _review_hint(self, event):
+        if self.details is not None:
+            # Reuse the status line so the hint cannot push the details out of view.
+            hidden = self.details.winfo_y() + self.details.winfo_height() > self.view.winfo_height()
+            text = "MyNur   /   离线核对完成"
+            if hidden:
+                hint = "离线核对完成 · Page Down 查看详情"
+                if self.root.tk.call("font", "measure", self.header.cget("font"), hint) <= self.width:
+                    text = hint
+            if self.header.cget("text") != text:
+                self.header.configure(text=text)
+
     def _bind_wheel(self, widget):
         widget.bind("<MouseWheel>", self._wheel)
         if widget.tk.call("tk", "windowingsystem") == "x11":
@@ -103,11 +132,23 @@ class Picker:
         self.view.itemconfigure(self.window, width=event.width)
         self.width = max(1, event.width - 2 * self.pad)
         for child in self.frame.winfo_children():
-            if isinstance(child, tk.Label):
+            if child is self.filename:
+                self._wrap_filename()
+            elif isinstance(child, tk.Label):
                 child.configure(wraplength=self.width)
+        self._review_hint(event)
+
+    def _wrap_filename(self):
+        # Tk splits long, unspaced names anywhere. Keep the extension on one line.
+        text = "所选文件  " + _game_filename(self.game.path)
+        self.filename.configure(wraplength=self.width, text=text[:-4])
+        dot_height = self.filename.winfo_reqheight()
+        self.filename.configure(text=text)
+        if self.filename.winfo_reqheight() > dot_height:
+            self.filename.configure(text=text[:-5] + "\n" + text[-5:])
 
     def _content(self, event):
-        limit = self.root.winfo_screenheight() - self.bar.winfo_reqheight() - 100
+        limit = self.root.winfo_screenheight() - self.bar.winfo_reqheight() - self.pad // 2 - 100
         self.view.configure(scrollregion=(0, 0, event.width, event.height),
                             height=min(event.height, max(100, limit)))
 
@@ -123,6 +164,8 @@ class Picker:
             self.view.yview_moveto((top if top < y else bottom - height) / self.frame.winfo_height())
 
     def reset(self, step, escape=None, *, note=""):
+        self.filename = None
+        self.details = None
         self.generation += 1
         self.escape = escape or self.close
         for parent in (self.frame, self.bar):
@@ -133,7 +176,7 @@ class Picker:
             # A long title can push the reason for a failed action off-screen.
             self.label(note, WARNING, face=self.small, space=self.pad // 2)
         else:
-            self.label(f"MyNur   /   {step}", TEAL, face=self.small, space=self.pad)
+            self.header = self.label(f"MyNur   /   {step}", TEAL, face=(*self.small, "bold"), space=self.pad)
         tk.Frame(self.frame, height=1, width=self.width, bg=HAIRLINE).pack(fill="x", pady=(8, 12))
 
     def label(self, text, color=INK, *, face=None, space=0):
@@ -194,7 +237,7 @@ class Picker:
             labs = [p for p in Path(__file__).parent.glob("MyNur-Lab-*.html")
                     if p.is_file() and not p.is_symlink()]
             if len(labs) == 1:
-                self.label("只有 MyNur-Lab 文件？", TEAL, space=self.pad)
+                self.label("只有 MyNur-Lab 文件？", TEAL, face=self.emphasis, space=self.pad)
                 self.label("打开作品工坊，点「下载作品」，再回这里选择下载的游戏。", SUBTLE, face=self.small, space=4)
                 self.actions("选择游戏 HTML", self.browse, "打开作品工坊",
                              lambda: self.open_lab(labs[0]))
@@ -203,25 +246,31 @@ class Picker:
                 self.actions("选择游戏 HTML", self.browse)
             return
         self.label(self.game.title, face=self.heading)
-        self.label("所选文件  " + _game_filename(self.game.path), TEAL, space=6)
-        self.label(_review_summary(self.game), SUBTLE, face=self.small, space=4)
-        self.label("36 秒合成试跑 · 未连接设备", TEAL, space=self.pad)
+        self.filename = self.label("所选文件  " + _game_filename(self.game.path), TEAL, space=6)
+        self._wrap_filename()
+        details = self.label(_review_summary(self.game), SUBTLE, face=self.small, space=4)
+        if not note:
+            self.details = details
+            details.bind("<Configure>", self._review_hint)
+        self.label("36 秒合成试跑 · 未连接设备", TEAL, face=self.emphasis, space=self.pad)
         board = tk.Frame(self.frame, bg=PAPER)
         board.pack(fill="x", pady=(6, 0))
-        for name, outcome in self.game.forecast:
-            mixed = name == "综合"
-            cell = tk.Frame(board, bg=TEAL if mixed else "#e9f1ec", padx=9, pady=6)
+        for key, name, outcome in _review_forecast(self.game):
+            mixed = key == "mixed"
+            cell = tk.Frame(board, bg=TEAL if mixed else "#e9f1ec", padx=10 if mixed else 4, pady=5)
             tk.Label(cell, text=name, fg="white" if mixed else TEAL, bg=cell["bg"],
-                     font=self.small).pack(side="left")
+                     font=self.body if mixed else self.small).pack(side="left" if mixed else "top")
             tk.Label(cell, text=outcome, fg="white" if mixed else INK, bg=cell["bg"],
-                     font=self.small).pack(side="right", padx=(6, 0))
+                     font=self.emphasis if mixed else (*self.small, "bold")).pack(side="right" if mixed else "top")
         board.bind("<Configure>", lambda event: self._forecast(board, event.width))
         self._forecast(board, self.width)
-        self.label("离线试玩请在文件夹中双击游戏 HTML，无需连接设备。", space=12)
+        self.label("可直接关闭此窗口，双击所选游戏 HTML 离线试玩。", space=12)
         tk.Frame(self.frame, height=1, bg=HAIRLINE).pack(fill="x", pady=(self.pad, 12))
-        self.label("可选 · 连接设备", TEAL)
-        self.label(PRECAUTIONS, SUBTLE, face=self.small, space=6)
-        scan = ttk.Button(self.frame, text="查找 LSL 来源", command=self.scan)
+        self.label("可选 · 连接设备", SUBTLE, face=self.small)
+        # Give Tk word breaks at the boundaries between Chinese clauses.
+        self.label(PRECAUTIONS.replace("。", "。 ").replace("，", "， ").rstrip(),
+                   SUBTLE, face=self.small, space=6)
+        scan = ttk.Button(self.frame, text="查找 LSL 来源", command=self.scan, style="Optional.TButton")
         scan.pack(anchor="w", pady=(8, 2))
         scan.bind("<Return>", self._activate)
         scan.bind("<KP_Enter>", self._activate)
@@ -229,16 +278,29 @@ class Picker:
 
     @staticmethod
     def _forecast(board, width):
-        cells = board.winfo_children()
-        columns = 2 if width >= 2 * (max(c.winfo_reqwidth() for c in cells) + 3) else 1
-        board.columnconfigure(0, weight=1, uniform="pair")
-        board.columnconfigure(1, weight=columns - 1, uniform="pair" if columns == 2 else "")
+        mixed, *cells = board.winfo_children()
+        # Width of a stacked result stays independent of the current layout.
+        tile = max(w.winfo_reqwidth() for c in cells for w in c.winfo_children()) + 8
+        wide = width >= len(cells) * (tile + 6)
+        mixed.grid(row=0, column=0, columnspan=len(cells) if wide else 1, sticky="ew", pady=(0, 3))
         for index, cell in enumerate(cells):
-            cell.grid(row=index // columns, column=index % columns, sticky="ew", padx=(0, 3), pady=1)
+            board.columnconfigure(index, weight=int(wide or index == 0), uniform="pair" if wide else "")
+            name, result = cell.winfo_children()
+            name.pack_configure(side="top" if wide else "left")
+            result.pack_configure(side="top" if wide else "right")
+            cell.grid(row=1 if wide else index + 1, column=index if wide else 0, sticky="ew",
+                      padx=3 if wide and index == 1 else 0, pady=1)
 
     def browse(self):
-        path = filedialog.askopenfilename(parent=self.root, title="选择下载的游戏或项目里的 index.html",
-                                          filetypes=(("游戏 HTML", "*.html *.HTML"),))
+        try:
+            path = filedialog.askopenfilename(parent=self.root, title="选择下载的游戏或项目里的 index.html",
+                                              filetypes=(("游戏 HTML", "*.html *.HTML"),))
+        except (tk.TclError, OSError):
+            note = "文件选择窗口暂时不可用，请重试或用 --inspect 离线核对。"
+            self.review(("未更换作品。" if self.game else "") + note)
+            if self.game:
+                self.back.focus_set()
+            return
         if path:
             self.select(path)
 
