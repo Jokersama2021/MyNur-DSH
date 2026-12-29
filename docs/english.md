@@ -38,6 +38,8 @@ Try asking DSH to do the following.
 
 In the mixed simulation, four valid scores reach 85% in 36 seconds, leaving you one star short. The other three runs finish at second 25. The DSH plugin and MCP server on the current main branch can [compare all four scenarios](mcp.md#quick-start) in one call. Version 0.3.2 and earlier candidates run them separately.
 
+Try asking “What happens in the mixed scenario at 84%? Keep my original unchanged.” If the tool offers `preview`, the trial reaches five stars at second 26. The saved game still uses 85%.
+
 With the default output folder, open `~/MyNur/Projects/nightport/index.html`. If `nightport` already exists, choose a new folder name for this example and open the returned entry. To retest an existing game, skip creation and use its saved threshold. The optional `mynur-develop` skill guides the host through eight tools under `mcp__mynur__`. They list templates, create an offline project, validate saved content against installed templates and simulate synthetic input. No hardware or account is required to run the standalone games.
 
 Set `MYNUR_HARNESS_PYTHON` to an absolute interpreter path or `MYNUR_HARNESS_OUTPUT` to an absolute output directory before starting DSH if needed. Uninstall with `dsh plugin --profile web remove dsh-mynur`. The projects remain on disk.

@@ -37,7 +37,7 @@ py -3 .\connect.py --check
 py -3 .\connect.py --gui
 ```
 
-第一行应显示 Python 3.10 或更新版本。找不到 `py` 时，可以把这三行里的 `py -3` 换成 `python`。如果两个命令都不可用，仍可直接打开游戏离线玩。需要连接时，请先让电脑管理员准备带 Tk 的 Python。第二行显示 `MyNur Connect OK` 表示连接包自检通过，未检查设备或可选依赖。第三行打开选择窗口。
+第一行应显示 Python 3.10 或更新版本。找不到 `py` 时，可以把这三行里的 `py -3` 换成 `python`。如果两个命令都不可用，仍可直接打开游戏离线玩。第二行显示 `MyNur Connect OK` 表示连接包自检通过，未检查设备或可选依赖。第三行打开选择窗口。只有图形窗口需要 Tk。没有 Tk 时可用下文的 `--inspect` 核对作品或 `--text` 连接。
 
 在窗口中点「选择游戏 HTML」，先看标题、门槛和四组合成结果，核对完成可以直接关窗。换错文件时，0.3.2 需要重新选择游戏，0.3.3-rc.1 会保留上次选中的作品。文件已移动或内容已变时，请重新选择确认。
 
@@ -113,7 +113,7 @@ Connect 0.3.2 rejects the original racer. The editor linked on its error screen 
 
 In the mixed simulation, the original earns four stars while the 84% copy earns its fifth at 26 seconds. The lighthouse changes from 81.8% to 82%, moving the fifth star from 22 to 23 seconds.
 
-On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Pick the game itself. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1. If the search fails or finds no usable source, text mode exits. Check sharing and the optional dependencies, then run the command again.
+On Windows, extract the entire ZIP and open PowerShell in the folder containing `connect.py`. Run `py -3 --version`, `py -3 connect.py --check`, then `py -3 connect.py --gui`. Only the graphical window needs Tk. Without it, use `--inspect` to check the game or `--text` to connect. Pick the game itself. Quote each full path when running from another folder. Avoid `..` in the game path. If you renamed the project folder, select the `index.html` inside it. Use `--text` without a filename to paste a path. If the file is rejected, run the command again on 0.3.2 or enter another path on 0.3.3-rc.1. If the search fails or finds no usable source, text mode exits. Check sharing and the optional dependencies, then run the command again.
 
 With Python 3.10+, run `python connect.py --check` to test the installation and `python connect.py --inspect "your-game.html"` to check your own game offline. Standalone games use simulated input.
 

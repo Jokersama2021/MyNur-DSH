@@ -4,7 +4,9 @@
 
 ## 先选项目
 
-调用 `mcp__mynur__list_templates`。笼统的「做一个脑机控制项目」默认选 `grid`，明确是合成数据。想要打开浏览器就能玩，选 `lighthouse`。不要猜设备型号、通道、来源 ID 或训练效果。
+调用 `mcp__mynur__list_templates`。正常时没有 `output_root_error`。若有，即使列出了模板也不要新建。请用户按提示修正输出根目录，重启对应的 DSH 配置，再次核对。`server.py --check` 只测试临时项目。
+
+笼统的「做一个脑机控制项目」默认选 `grid`，明确是合成数据。想要打开浏览器就能玩，选 `lighthouse`。不要猜设备型号、通道、来源 ID 或训练效果。
 
 | 用户想要 | 入口 | 最少改什么 |
 | --- | --- | --- |
@@ -44,7 +46,11 @@
 
 ## HTML 游戏流程
 
+若只有工坊下载的单个 HTML，不要从文件名猜 `project_id` 或模拟同名旧项目。请用户在 Connect 目录用 `python connect.py --inspect "游戏文件的完整路径"` 离线核对该文件。
+
 1. 仅在用户要求新建时运行 `mcp__mynur__create_project`，例如 `{"project_id":"harbor","template_id":"lighthouse","config":{"title":"晚潮","goal":5,"threshold":0.6,"palette":"sunset"}}`。
-2. 运行 `mcp__mynur__validate_project`，参数只需 `{"project_id":"harbor"}`。只与原版比对，不运行 HTML。核对失败时停止。若用户要求改标题，保留原作，沿用核对返回的 `template_id` 和 `config`，只改 `config.title`，用新短名创建并核对副本。
+2. 运行 `mcp__mynur__validate_project`，参数只需 `{"project_id":"harbor"}`。只与原版比对，不运行 HTML。核对失败时停止。改标题时保留原作。要保留门槛精度，沿用核对返回的 `template_id` 和 `config`，只改 `config.title`，用新短名创建并核对副本。若只需单个 HTML，可在候选版工坊点「打开作品」，选原项目的 `index.html`，确认是否接受门槛取整后再「下载作品」。0.3.2 工坊只支持重新编辑工坊导出的作品。
 3. 用户想知道「哪种信号最快集齐星星」时，先看宿主展示的 `mcp__mynur__simulate_project` 参数。若 `scenario` 选项含 `all`，用 `{"project_id":"harbor","scenario":"all"}` 一次对照。按 `results` 下的 `mixed`、`steady`、`poor_quality`、`dropout` 报告合成星数 `stars` 和通关秒数 `completed_at`。`completed=false` 时说未通关，不把 `null` 当零秒。汇总没有 `frames`。看不到 `all` 时逐项调用，需要看逐秒变化也用单项（默认 `mixed`，共 36 帧）。`list_templates` 的 `scenarios` 只列四种实际场景。连续 5 秒有效输入后每秒更新一次，达到阈值加星。
+
+   用户问「改成 84% 会怎样」时，先看宿主是否列出 `preview`。若没有，说明未试算，不新建作品代试。若有，用核对过的短名代入 `{"project_id":"nightport","scenario":"mixed","preview":{"threshold":0.84}}` 试改门槛。也可试改 `goal`，未填项沿用原值。顶层是原作，单场读 `preview`，四场读 `preview.results`。例如原作 85% 五星得 4 星，试算 84% 第 26 秒集齐。按实际结果回答。试算不写文件，只有用户要求保存时才确认新短名并另建副本。
 4. 给出 `entry` 并说明可双击 `index.html` 离线打开。希望接入 Studio 时，引导用户在本机按[游戏连接说明](connect.md)选择游戏文件，自行核对来源和通道。不要向用户索取来源 ID，不要代为启动共享或接收器。振幅、CCA 得分和动作结果都不能用于判断注意力、心理状态或疾病。

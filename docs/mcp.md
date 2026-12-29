@@ -14,7 +14,7 @@
 python -I -B -X utf8 server.py --check
 ```
 
-在 macOS 或 Linux 上可把 `python` 换成 `python3`。Windows 装了启动器时可用 `py -3`。看到 `OK · 8 tools · 3 prompts`，说明安装自检通过。`--check` 只测试临时样例，不会核对你的作品，也不需要客户端或设备。
+在 macOS 或 Linux 上可把 `python` 换成 `python3`。Windows 装了启动器时可用 `py -3`。看到 `OK · 8 tools · 3 prompts`，说明安装自检通过。`--check` 只测试临时项目，不检查你的输出根目录或作品，也不需要客户端或设备。
 
 **先离线做个作品也可以。** 正式版 MCP ZIP 不含创建脚本，可用[完整示例](https://github.com/Jokersama2021/MyNur-DSH/releases/download/v0.3.2/MyNur-SSVEP-0.3.2.zip)或继续第 2 步。已有作品可跳过创建。若随包提供创建脚本，可在 `server.py` 旁选一条命令新建。`starter` 里只有模板。
 
@@ -45,6 +45,8 @@ python -I -B -X utf8 server.py --print-config json
 
 生成器只打印配置，不改文件。配置含本机绝对路径，请勿公开粘贴。`--print-config` 不读取 `MYNUR_HARNESS_OUTPUT`。若用过自定义根目录，请在打印配置的命令末尾加 `--output-root "作品所在父目录的绝对路径"`，与创建脚本保持一致。移动了解压目录或换了解释器，请重新生成配置。
 
+先让客户端调用 `list_templates`。旧版可能不检查输出目录，未返回 `output_root_error` 也不能保证目录可写。若返回这个字段，即使能看到模板，也先别新建。按提示修正输出根目录，重启客户端后再查一次。
+
 **已有作品报 `not_found` 时，不要同名新建。** 若把 `Projects/book` 设成输出根目录，请改回上一级 `Projects`。移动作品后也要更新根目录。重启客户端，再用原短名核对。`index.html` 用 `validate_project`，`main.py` 和 `config.json` 用 `validate_ssvep_project`。网页作品的文件夹若改过名，请恢复原短名。同名目录即使为空也不会被覆盖。
 
 ## 3. 说一句，试一次
@@ -61,13 +63,18 @@ python -I -B -X utf8 server.py --print-config json
 | `mynur_game` | 做一款灯塔游戏，比较综合演示（`mixed`）和中途断流（`dropout`）等场景的星数和通关时间 |
 | `mynur_experiment` | 用合成数据对照有无标记，查看按轮验证和离线拟合条件 |
 
-已有网页游戏时，把下面的 `harbor` 换成作品短名。
+已有网页游戏项目时，把下面的 `harbor` 换成原短名。若只有工坊下载的单个 HTML，请用 Connect 的 `--inspect` 直接核对文件。不要从文件名猜短名，以免试跑同名旧项目。
 
 > 先核对游戏 harbor，再比较综合演示、稳定信号、质量较差和中途断流。每种合成场景拿了几颗星？第几秒通关？没通关就写未通关。
 
 先看 `tools/list` 中 `simulate_project` 的 `scenario` 枚举。若有 `all`，用 `{"project_id":"harbor","scenario":"all"}` 一次对照。按 `results` 下的 `mixed`、`steady`、`poor_quality`、`dropout` 读取 `stars`、`completed`、`completed_at`（未通关为 `null`）。汇总不含 `frames`。若看不到 `all`（如正式版 0.3.2 和早期候选版），请逐项调用。单项返回 36 帧，默认 `mixed`。
 
-从输出根目录按工具返回的相对路径打开作品。网页游戏双击 `index.html`。要改标题，请先核对原作，用新短名另建一份，沿用原模板和其他设置。
+**只试算，不改作品。** 若宿主列出 `simulate_project` 的 `preview` 参数，把 `nightport` 换成已有游戏短名后试算 `{"project_id":"nightport","scenario":"mixed","preview":{"threshold":0.84}}`。例如 85% 五星原作得 4 星，临时调到 84% 后第 26 秒集齐。可改 `threshold` 或 `goal`，未填项沿用原值。顶层始终是原作。单场看 `preview` 下的 `threshold`、`goal`、`stars`、`completed`、`completed_at`，四场看 `preview.results`。试算不写文件。旧版无此参数时不能试算。要保存新设置，请先确认新短名，再另建副本。
+
+从输出根目录按工具返回的相对路径打开作品。网页游戏双击 `index.html` 试玩。改标题时保留原件，有两种做法。
+
+- 先核对项目，沿用原模板和其他设置，用新短名另建一份，**保留原门槛精度**。
+- 要**另存单个 HTML**，打开候选版 Connect 的 `MyNur-Lab-*.html` 或候选课堂包的 `Lab.html`，点「打开作品」，选原项目的 `index.html`。若提示门槛取整，确认接受后再继续。改好标题，点「下载作品」。0.3.2 工坊只能重新编辑工坊导出的作品。
 
 Python 作品先运行 `python selftest.py`，想逐帧查看合成判定可用 `python main.py --jsonl`。两者都跳过控制端。
 
@@ -121,7 +128,9 @@ For a first installation, extract the [stable 0.3.2 MCP ZIP](https://github.com/
 
 Extract each version into its own folder. Use the scripts in the folder you chose, even if the bundled guide links to an earlier archive.
 
-Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This checks temporary samples only. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. The default output root is `~/MyNur/Projects`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
+Open a terminal next to the chosen `server.py`. Run `python -I -B -X utf8 server.py --check` with Python 3.10+. This tests temporary projects only and skips your output root and projects. Run the same command with `--print-config codex` or `--print-config json` in place of `--check`. The default output root is `~/MyNur/Projects`. To use another projects folder, append `--output-root "absolute path to the parent folder"` to the configuration command. Back up the old entry, merge the displayed `mynur` entry and restart the client. Keep local paths private. If you already created a project, use the same root for the creation script and the client. The creation scripts honor `MYNUR_HARNESS_OUTPUT`, but `--print-config` needs an explicit `--output-root` to match a custom folder.
+
+Ask the client to call `list_templates`. Older versions may skip the output check. An absent `output_root_error` does not guarantee write access. If it appears, even alongside a list of templates, correct the output root, restart the client and check again before creating anything.
 
 If you get `not_found`, avoid creating another project with the same name. For `Projects/book/main.py`, set the output root to `Projects`, one level above `book`. Update the root after a move, too. Restart the client and check the original ID (`book`). Use `validate_ssvep_project` for Python projects and `validate_project` for `index.html` games. Keep each game folder’s original name.
 
@@ -129,11 +138,18 @@ For an existing reader, ask “Validate book and simulate idle, competing signal
 
 The stable MCP ZIP omits both creation scripts. Skip creation for existing projects. If your folder includes the scripts, create a reader with `python create_ssvep.py book --preset reader` next to `server.py`. Open the folder containing `main.py` at the printed path and run `python selftest.py`. Both this check and `python main.py --jsonl` skip the controller. Once the check passes, review any edits to `controls.py` before running `python main.py`, which executes the controller.
 
-For a new browser game, use `python create.py harbor` in the same folder. Creation scripts print full paths. Resolve tool entries such as `harbor/index.html` from the output root. To change the title, validate the original and create a copy with a new ID, keeping the template and other settings.
+For a new browser game, use `python create.py harbor` in the same folder. Creation scripts print full paths. Resolve tool entries such as `harbor/index.html` from the output root. Double-click `index.html` to play. To change the title while keeping the original, choose one of these options.
+
+- **Keep the exact threshold.** Validate the project and create a copy with a new ID, keeping the template and other settings.
+- **Save a standalone HTML file.** Open `MyNur-Lab-*.html` from the candidate Connect ZIP or `Lab.html` from the candidate classroom kit. Click 打开作品 and select the project’s `index.html`. If prompted, review the rounded threshold before accepting. Edit the title and click 下载作品. The 0.3.2 editor only reopens editor exports.
+
+For an existing game project, replace `harbor` below with its ID. If you only have a downloaded HTML file, check it directly with Connect’s `--inspect`. Guessing an ID from the filename could simulate an older project instead.
 
 > Validate the game harbor, then compare mixed, steady, poor quality and dropout simulations. Report stars and the first winning second for each, or say the goal was missed.
 
 Check the `scenario` enum for `simulate_project` in `tools/list`. If it includes `all`, send `{"project_id":"harbor","scenario":"all"}`. Each entry under `results` (`mixed`, `steady`, `poor_quality`, `dropout`) gives `stars`, `completed` and `completed_at` (`null` if unfinished). The summary omits `frames`. If `all` is absent, as in 0.3.2 and earlier candidates, request each scenario separately. A single run returns 36 frames and defaults to `mixed`.
+
+**Preview without saving.** If `simulate_project` offers `preview`, substitute your existing game ID for `nightport` in `{"project_id":"nightport","scenario":"mixed","preview":{"threshold":0.84}}`. A five-star game earns four stars at 85%. At 84% it wins at second 26. Change `threshold` or `goal` temporarily. Omitted settings stay unchanged. Top-level results describe the original. For one scenario, `preview` gives `threshold`, `goal`, `stars`, `completed` and `completed_at`. For all four, read `preview.results`. No files change. Hosts without this parameter cannot preview changes. To save a copy, confirm a new ID first.
 
 ### Check an existing project
 
