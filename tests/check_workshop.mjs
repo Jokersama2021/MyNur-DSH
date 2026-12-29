@@ -153,18 +153,32 @@ try {
   await enter('[data-game="racer"]');
   await checkDraft(...racer);
 
-  for (const [name, hint] of [['Replay.html','信号回放'], ['00-Start.html','课堂练习']]) {
+  const wrongPage = async (name, hint) => {
     await file.setInputFiles(join(folder, name));
-    await page.locator('#notice').filter({hasText:hint}).waitFor();
+    await page.locator('#notice[data-error="true"]').filter({hasText:hint}).waitFor();
+    const notice = await text('#notice');
+    assert.match(notice, /(?:之前|已)下载.*HTML/i);
+    assert.match(notice, /index\.html/i);
+    assert.doesNotMatch(notice, /点「下载作品」/);
     await checkDraft(...racer);
+    return notice;
+  };
+  await wrongPage('Replay.html','信号回放');
+  await wrongPage('00-Start.html','课堂练习');
+  for (const buffer of [Buffer.from('\ufeff<html>', 'utf16le'), Buffer.from([0x80])]) {
+    await file.setInputFiles({name:'课堂作品.html', mimeType:'text/html', buffer});
+    await page.locator('#notice[data-error="true"]').filter({hasText:/编码|UTF-8/i}).waitFor();
+    assert.match(await text('#notice'), /重新获取|重新下载|原始/);
+    await checkDraft(...racer);
+    await enter('[data-game="lighthouse"]');
+    await checkDraft(...lighthouse);
+    await enter('[data-game="racer"]');
   }
   // The title has already lost focus. A late change triggered by the modal
   // would otherwise clear the error and mask the regression.
   const dialog = page.locator('#confirm');
   for (const action of ['cancel', 'Escape']) {
-    await file.setInputFiles(join(folder, 'Lab.html'));
-    await page.locator('#notice[data-error="true"]').filter({hasText:'工坊本身'}).waitFor();
-    const error = await text('#notice');
+    const error = await wrongPage('Lab.html','工坊本身');
     const checkNotice = async () => {
       assert.notEqual(await page.getAttribute('#notice', 'data-error'), 'true');
       assert(!(await text('#notice')).includes(error));
@@ -305,6 +319,34 @@ try {
   await dialog.waitFor({state:'hidden'});
   assert.equal(await text('#percent'), '77%');
   await checkLeaveGuard(false); // The accepted, rounded copy is the new baseline.
+
+  // Cancel pinyin while the field is empty. Neither the candidate nor the
+  // cancellation should restart the last valid preview after the debounce.
+  const game = page.frameLocator('#game');
+  await game.locator('#target').filter({hasText:'77%'}).waitFor({state:'attached'});
+  const preview = await page.locator('#game').elementHandle();
+  const lastTitle = await title.inputValue();
+  await page.clock.install();
+  await title.fill('');
+  await title.evaluate(input => {
+    input.dispatchEvent(new CompositionEvent('compositionstart', {bubbles:true}));
+    input.value = 'dengta';
+    input.dispatchEvent(new InputEvent('input', {bubbles:true, isComposing:true, data:input.value}));
+  });
+  await page.clock.fastForward(500);
+  const saveButton = page.locator('#download');
+  assert(await saveButton.isDisabled());
+  // Committing an IME candidate on blur must not turn this press into a download.
+  assert.equal(await saveButton.evaluate(button => getComputedStyle(button).pointerEvents), 'none');
+  assert.equal(await game.locator('#title').textContent(), lastTitle);
+  await title.evaluate(input => {
+    input.value = '';
+    input.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true, data:''}));
+  });
+  await page.clock.fastForward(500);
+  assert(await preview.evaluate(frame => frame === document.querySelector('#game')));
+  assert.equal(await game.locator('#title').textContent(), lastTitle);
+  assert(await page.locator('#download').isDisabled());
   assert.deepEqual(errors, []);
   console.log('Classroom handoff, project copies, offline downloads and draft protection passed.');
 } finally {

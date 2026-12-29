@@ -44,6 +44,8 @@ h1 { display:flex; align-items:center; gap:18px; font-size:19px; font-weight:660
 .origin,.hint { display:inline-flex; gap:7px; align-items:center; font-size:14px; color:var(--sub) }
 #download { background:var(--brand); color:white; padding:0 20px; min-height:45px; font-size:15px; border-radius:10px }
 #download:not(:disabled):hover { background:#084e40 }
+/* Finishing an IME edit on blur can enable this button midway through a click. */
+#download:disabled { pointer-events:none }
 main { padding-block:clamp(18px,2.3vw,36px); display:grid; align-items:start;
   grid-template-columns:minmax(0,1fr) clamp(290px,27vw,356px); gap:clamp(26px,3.2vw,48px) }
 main > * { min-width:0 }
@@ -489,14 +491,14 @@ noscript { display:block; text-align:center; padding:20px }
   }
 
   // Starting a download cannot tell us whether the browser saved the file.
-  let leaveGuard = false;
+  let leaveGuard = false, composingTitle = false;
   function confirmLeave(event) {
     event.preventDefault();
     event.returnValue = true;
   }
 
   function updateLeaveGuard() {
-    const changed = Object.values(games).some(game => JSON.stringify(game.draft) !== JSON.stringify(game.original));
+    const changed = composingTitle || Object.values(games).some(game => JSON.stringify(game.draft) !== JSON.stringify(game.original));
     if (changed === leaveGuard) return;
     if (changed) window.addEventListener('beforeunload', confirmLeave);
     else window.removeEventListener('beforeunload', confirmLeave);
@@ -516,7 +518,7 @@ noscript { display:block; text-align:center; padding:20px }
     const error = byId('error');
     if (error.hidden !== valid) error.hidden = valid;
     setText(error, valid ? '' : '请写 1–32 个可见字符。试玩暂用上一次有效标题。');
-    download.disabled = !valid;
+    download.disabled = composingTitle || !valid;
     message('');
     for (const button of palettes) button.setAttribute('aria-pressed', String(button.dataset.palette === config.palette));
     setText(byId('goal'), config.goal + ' 星');
@@ -548,6 +550,8 @@ noscript { display:block; text-align:center; padding:20px }
   }
 
   function select(next) {
+    // A late compositionend must not write into the newly selected draft.
+    composingTitle = false;
     key = next;
     for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.game === key));
     const config = games[key].draft;
@@ -557,16 +561,42 @@ noscript { display:block; text-align:center; padding:20px }
     refresh();
   }
 
+  // When focus leaves an IME, Chrome can scroll the title back into view
+  // between mousedown and mouseup. Keep the chosen control under the pointer.
+  document.addEventListener('mousedown', event => {
+    if (!composingTitle || event.button !== 0 || !event.target.closest('button, a.mobile')) return;
+    const {scrollX, scrollY} = window;
+    title.blur();
+    window.scrollTo(scrollX, scrollY);
+  });
   for (const button of tabs) button.addEventListener('click', () => select(button.dataset.game));
   for (const button of palettes) button.addEventListener('click', () => {
     games[key].draft.palette = button.dataset.palette;
     refresh();
   });
-  title.addEventListener('input', () => {
+  // Keep IME candidates out of the draft, including the last valid preview title.
+  title.addEventListener('compositionstart', () => {
+    composingTitle = true;
+    ++openRequest;
+    clearTimeout(timer);
+    download.disabled = true;
+    updateLeaveGuard();
+  });
+  function commitTitle() {
     games[key].draft.title = title.value;
     refresh(180);
+  }
+  title.addEventListener('input', event => {
+    if (!composingTitle && !event.isComposing) commitTitle();
   });
-  title.addEventListener('change', () => refresh());
+  title.addEventListener('compositionend', () => {
+    if (!composingTitle) return;
+    composingTitle = false;
+    commitTitle();
+  });
+  title.addEventListener('change', () => {
+    if (!composingTitle) refresh();
+  });
   for (const [id, delta] of [['minus', -1], ['plus', 1]]) byId(id).addEventListener('click', () => {
     const config = games[key].draft;
     config.goal = Math.max(1, Math.min(20, config.goal + delta));
@@ -657,20 +687,25 @@ noscript { display:block; text-align:center; padding:20px }
     const zipHint = '选到了 ZIP 压缩包。请先解压，再选单个游戏 HTML。若只有工坊，先打开它并点「下载作品」。';
     if (/\.zip$/i.test(file.name)) return message(zipHint, true);
     if (file.size > 256 * 1024) return message('文件过大，请选择从工坊下载的单个作品 HTML。', true);
-    let work;
+    let bytes;
     try {
-      const bytes = await file.arrayBuffer();
-      if (request !== openRequest) return;
-      if (bytes.byteLength >= 4 && new DataView(bytes).getUint32(0) === 0x504b0304) return message(zipHint, true);
-      const text = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(bytes);
-      work = readWork(games, text, file.name);
+      bytes = await file.arrayBuffer();
     } catch {
       if (request !== openRequest) return;
-      return message('读取失败，请重新选择本机的作品 HTML 文件。', true);
+      return message('无法读取文件，请检查它是否仍在本机，关闭占用文件的程序后重试。', true);
     }
-    if (work?.editor) return message('选到了工坊本身，请改选点「下载作品」得到的游戏 HTML。', true);
-    if (work?.lesson || work?.replay) {
-      return message('选到了' + (work.lesson ? '课堂练习' : '信号回放') + '页。请在工坊点「下载作品」，再选下载的游戏 HTML。', true);
+    if (request !== openRequest) return;
+    if (bytes.byteLength >= 4 && new DataView(bytes).getUint32(0) === 0x504b0304) return message(zipHint, true);
+    let text;
+    try {
+      text = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(bytes);
+    } catch {
+      return message('编码不符或内容已损坏，请重新获取原始的 UTF-8 游戏 HTML。', true);
+    }
+    const work = readWork(games, text, file.name);
+    if (work?.editor || work?.lesson || work?.replay) {
+      const kind = work.editor ? '工坊本身' : work.lesson ? '课堂练习页' : '信号回放页';
+      return message('选到了' + kind + '。要继续编辑，请选择之前下载的游戏 HTML 或原项目的 index.html。', true);
     }
     if (!work) return message('未通过作品校验。请选择工坊下载的灯塔或飞车 HTML，或原版项目的 index.html。', true);
     if (notice.dataset.error === 'true') message('');
