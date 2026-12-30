@@ -60,14 +60,17 @@ python -B teaching/build.py dist/preview --unpack
 
 ## 可选的完整工作台
 
-需要 DSH 和 MCP 工具时，在同一份源码的根目录打包本地插件。此操作不安装插件，也不向市场提交内容。
+需要 DSH 和 MCP 工具时，在同一份源码的根目录运行下面的命令。需要本机已安装 npm。脚本会在私有临时目录中把插件文件副本的权限统一为 `0644`，离线运行 `npm pack --ignore-scripts` 并核对 SHA-256。不会修改源码权限、安装插件或向市场提交内容。
 
 ```sh
-npm pack --ignore-scripts
-python -B teaching/build.py dist/workspace --plugin dsh-mynur-0.3.3-rc.1.tgz
+python -B teaching/build.py dist/workspace --pack-plugin --unpack
 ```
 
-完整解压 `MyNur-Workspace-82f3514d.zip` 后打开最外层 `00-Start.html`。接入工具前请读 `Offline/本机接入.txt`。在带有 `--plugin` 的命令末尾加上 `--unpack`，构建完成后即可直接打开输出目录下的 `00-Start.html`。组包脚本只接受已核对的插件字节，哈希见 `build.py`。若 npm 版本或源文件导致打包内容变化，可以省略 `--plugin` 先生成两份课堂材料。每个 ZIP 都有独立的 SHA-256 清单。
+直接打开 `dist/workspace/00-Start.html`。也可将 `MyNur-Workspace-82f3514d.zip` 完整解压到新目录，打开最外层的 `00-Start.html`。接入工具前请读 `Offline/本机接入.txt`。
+
+已有插件包时，将 `--pack-plugin` 换成 `--plugin dsh-mynur-0.3.3-rc.1.tgz`。与 `build.py` 中的哈希一致时无需 npm。若仅因源码权限较严而产生差异，脚本会用本机 npm 从源码重建并比对，只分发与原哈希完全一致的包。原文件保留不动。其他内容差异会中止构建。
+
+若构建失败，请核对源码版本和 npm 环境。已实测 Node.js 22.24.0 和 npm 10.9.9。只需课堂材料时，去掉插件参数即可生成学生包和教师包。每个 ZIP 都有独立的 SHA-256 清单。
 
 ### 核对自己的作品
 
@@ -85,9 +88,11 @@ Run the first command from the repository root with Python 3.10 or later. Choose
 
 Teachers open `Start-Teacher.html` in the extracted handouts, choose English and select **Present questions** before sharing their screen. Use the arrow keys to navigate and B to blank the screen. The two question PDFs are also safe to project. The illustrated guide and teacher handout include answers.
 
-Add `--unpack` to either build command to open `Student/00-Open.html` and `Teacher/Start-Teacher.html` directly in the new output folder. The ZIPs are still included. With `--plugin`, you can also open `00-Start.html` at the top level.
+Add `--unpack` to open `Student/00-Open.html` and `Teacher/Start-Teacher.html` directly in the new output folder. The ZIPs are still included.
 
-The npm and Python commands under the full workspace heading build the optional workspace with the checked DSH package and all seven offline kits. Extract the entire `MyNur-Workspace-82f3514d.zip` into a new folder and open the outermost `00-Start.html`. If you used `--unpack`, open that page directly in the output folder. The builder does not launch a browser. Read the bilingual setup guide in the Offline folder before configuring a client. Setup is optional and no hardware is used for this lesson.
+For the full workspace, run `python -B teaching/build.py dist/workspace --pack-plugin --unpack`. This runs npm offline on private copies with mode `0644`, leaving source permissions intact. Open `dist/workspace/00-Start.html` or extract the entire `MyNur-Workspace-82f3514d.zip` and open the outermost `00-Start.html`. Read the bilingual setup guide in the Offline folder before configuring a client. Setup is optional and no hardware is used for this lesson.
+
+If you already have the plugin, replace `--pack-plugin` with `--plugin dsh-mynur-0.3.3-rc.1.tgz`. An exact SHA-256 match needs no npm. For restricted read permissions, the builder can compare the supplied archive with an offline rebuild from source. Only the pinned bytes are distributed. Other content changes fail the build. The tested versions are Node.js 22.24.0 and npm 10.9.9. Omit both plugin options to build the handouts alone.
 
 Open **Check an existing project** on the workspace home page. Choose the folder type and enter its short ID. This prepares text locally. Check the request and copy it to your configured MyNur client. If you have a standalone Workshop file, choose **One HTML file** for offline Connect instructions.
 

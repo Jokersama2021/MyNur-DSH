@@ -2,12 +2,19 @@
 """Build the student and teacher kits, optionally including the offline workspace."""
 
 import argparse
+import gzip
 from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
+import shutil
+import stat
+import subprocess
 import sys
+import tarfile
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
+import zlib
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,7 +25,7 @@ from projects import ToolError, _read_regular
 from tools import build_classroom, build_offline
 from tools.build_mcp import (
     BundleError, _bundle_error, _configure_output, _output_directory,
-    _publish_file, _version,
+    _plain, _publish_file, _version,
 )
 
 
@@ -27,6 +34,8 @@ BASE = "82f3514d"
 VERSION = "0.3.3-rc.1"
 PLUGIN = f"dsh-mynur-{VERSION}.tgz"
 PLUGIN_SHA256 = "2c3a1cd56eb1caa2200e0a6b36be55b1e96b08d99700f6cf6b0fe20c079f5d69"
+PLUGIN_LIMIT = 8 * 1024 * 1024
+PLUGIN_ERROR = "This plugin differs from the checked course package. Omit --plugin for handouts."
 STUDENT_ZIP = f"MyNur-Student-Kit-{BASE}.zip"
 TEACHER_ZIP = f"MyNur-Handouts-{BASE}.zip"
 WORKSPACE_ZIP = f"MyNur-Workspace-{BASE}.zip"
@@ -71,6 +80,85 @@ def _members(archive):
         return {name: bundle.read(name) for name in bundle.namelist()}
 
 
+def _pack_plugin():
+    """Run npm only on private copies of the public package files."""
+    npm = shutil.which("npm")
+    if not npm:
+        raise BundleError("Packing the checked plugin requires npm. Omit the plugin for handouts.")
+    manifest = json.loads(_read_regular(ROOT / "package.json", PLUGIN_LIMIT))
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    if not isinstance(files, list) or not all(isinstance(item, str) and item for item in files):
+        raise BundleError("Expected the plugin file list in package.json.")
+    # npm includes these two files even though they are not in package.json's files list.
+    patterns = [*files, "package.json", "README.md"]
+    with TemporaryDirectory(prefix="mynur-plugin-") as folder:
+        stage = Path(folder).resolve()
+        for pattern in patterns:
+            if Path(pattern).anchor or ".." in Path(pattern).parts:
+                raise BundleError("Expected a relative package file pattern.")
+            for source in ROOT.glob(pattern):
+                relative = source.relative_to(ROOT)
+                for parent in reversed(relative.parents):
+                    _plain(ROOT / parent, stat.S_ISDIR)
+                target = stage / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(_read_regular(source, PLUGIN_LIMIT))
+                # npm preserves 0600 on POSIX. Never chmod a checkout or change the process umask.
+                target.chmod(0o644)
+        try:
+            subprocess.run(
+                [npm, "pack", "--offline", "--ignore-scripts", "--silent", "--pack-destination=."],
+                cwd=stage, check=True, timeout=60, stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            raise BundleError("Offline npm pack failed. Check npm or build just the handouts.") from None
+        package = _read_regular(stage / PLUGIN, PLUGIN_LIMIT)
+    if sha256(package).hexdigest() != PLUGIN_SHA256:
+        raise BundleError("The rebuilt plugin differs from the checked package. "
+                          "Check the lesson source and npm version.")
+    return package
+
+
+def _only_read_modes_differ(supplied, checked):
+    """Compare to the pinned tar, without extracting or following any supplied paths."""
+    expected = gzip.decompress(checked)
+    decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        actual = bytearray(decoder.decompress(supplied, len(expected) + 1))
+        if not decoder.eof or decoder.unused_data or len(actual) != len(expected):
+            return False
+        changed = False
+        # Only the verified package supplies offsets. A tar mode change also changes
+        # the header checksum. Compare every other byte, including names and padding.
+        with tarfile.open(fileobj=BytesIO(expected), mode="r:") as archive:
+            for member in archive:
+                offset = member.offset
+                header = bytes(actual[offset:offset + tarfile.BLOCKSIZE])
+                info = tarfile.TarInfo.frombuf(header, "utf-8", "strict")
+                if info.mode == member.mode:
+                    continue
+                if member.mode != 0o644 or info.mode not in (0o600, 0o604, 0o640):
+                    return False
+                for start, end in ((100, 108), (148, 156)):
+                    actual[offset + start:offset + end] = expected[offset + start:offset + end]
+                changed = True
+        return changed and actual == expected
+    except (tarfile.TarError, UnicodeError, zlib.error):
+        return False
+
+
+def _checked_plugin(path):
+    package = _read_regular(Path(path), PLUGIN_LIMIT)
+    if sha256(package).hexdigest() == PLUGIN_SHA256:
+        return package
+    if package.startswith(b"\x1f\x8b"):
+        checked = _pack_plugin()
+        if _only_read_modes_differ(package, checked):
+            return checked
+    raise BundleError(PLUGIN_ERROR)
+
+
 def _write_pages(destination, pages):
     # Write the same in-memory members as the ZIPs, never an archive supplied by a user.
     folders = {Path(name).parent for name in pages}
@@ -83,15 +171,15 @@ def _write_pages(destination, pages):
         _publish_file(destination / name, data)
 
 
-def build(output, plugin=None, *, unpack=False):
+def build(output, plugin=None, *, unpack=False, pack_plugin=False):
     """Return only ZIP paths. Optionally place ready-to-open pages beside them."""
     if _version() != VERSION:
         raise BundleError("Use the lesson source revision documented in teaching/README.md.")
-    package = None
+    if pack_plugin and plugin is not None:
+        raise BundleError("Choose either --pack-plugin or --plugin.")
+    package = _pack_plugin() if pack_plugin else None
     if plugin is not None:
-        package = _read_regular(Path(plugin), 8 * 1024 * 1024)
-        if sha256(package).hexdigest() != PLUGIN_SHA256:
-            raise BundleError("This plugin differs from the checked course package. Omit --plugin for handouts.")
+        package = _checked_plugin(plugin)
 
     # Use only the named source files and freshly built public bundles. Never walk a
     # download directory or include a student's saved work in the distribution.
@@ -146,7 +234,9 @@ if __name__ == "__main__":
         epilog='Example: python -B teaching/build.py "dist/My Lesson" --unpack',
     )
     parser.add_argument("output", help="new local folder, created by this command")
-    parser.add_argument("--plugin", help=f"checked {PLUGIN} for the optional workspace")
+    plugins = parser.add_mutually_exclusive_group()
+    plugins.add_argument("--plugin", help=f"checked {PLUGIN} for the optional workspace")
+    plugins.add_argument("--pack-plugin", action="store_true", help="build the workspace with offline npm pack")
     parser.add_argument("--unpack", action="store_true", help="also write local pages beside the ZIPs")
     # Do not echo fragments of unquoted private paths in error reports.
     args, extra = parser.parse_known_args()
@@ -157,13 +247,13 @@ if __name__ == "__main__":
     if args.plugin is not None and not args.plugin.strip():
         parser.error(f"Name the checked {PLUGIN} file or omit --plugin.")
     try:
-        for path in build(args.output, args.plugin, unpack=args.unpack):
+        for path in build(args.output, args.plugin, unpack=args.unpack, pack_plugin=args.pack_plugin):
             print(path.name, sha256(path.read_bytes()).hexdigest())
         if args.unpack:
             print("Open these files in the output folder / 请在输出目录中打开")
             print("Students: Student/00-Open.html")
             print("Teachers: Teacher/Start-Teacher.html")
-            if args.plugin:
+            if args.plugin or args.pack_plugin:
                 print("Workspace: 00-Start.html")
     except (OSError, ValueError, BadZipFile, ToolError) as error:
         parser.error(_bundle_error(error))
